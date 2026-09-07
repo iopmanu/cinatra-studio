@@ -1,0 +1,24 @@
+# VCS / editor
+.git
+.gitignore
+
+# Node
+node_modules
+
+# Python
+slicer/.venv
+**/__pycache__
+**/*.pyc
+
+# Secrets (provided at runtime via env_file / compose environment)
+.env
+slicer/.env
+
+# Bulky / local-only assets not needed in images
+videos
+*.tar.gz
+slicer/uploads/*
+db/pgdata
+
+# Logs
+*.log

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>cinatra · upload</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      background: radial-gradient(1200px 800px at 20% 0%, #2a1b4e, #0b0716 60%);
+      color: #f1ecff;
+      display: flex; align-items: flex-start; justify-content: center;
+      padding: 48px 16px;
+    }
+    .card {
+      width: 100%; max-width: 560px;
+      background: rgba(20, 14, 40, 0.7);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 18px;
+      padding: 28px 26px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.45);
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    .sub { color: #b8a8e0; font-size: 13px; margin-bottom: 22px; }
+    label { display: block; font-size: 12px; color: #b8a8e0; margin: 14px 0 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+    input, select, textarea {
+      width: 100%; font: inherit; color: #f1ecff;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      padding: 10px 12px;
+      outline: none;
+      transition: border-color .15s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: #8a6cff; }
+    textarea { min-height: 80px; resize: vertical; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    button {
+      margin-top: 22px; width: 100%;
+      background: linear-gradient(135deg, #8a6cff, #ff6cb1);
+      color: white; border: none; border-radius: 12px;
+      padding: 13px 14px; font-weight: 600; font-size: 15px;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status { margin-top: 16px; font-size: 13px; min-height: 1.2em; }
+    .ok  { color: #6cffa6; }
+    .err { color: #ff6c8a; }
+    a { color: #b8a8e0; }
+    .back { display: inline-block; margin-bottom: 18px; font-size: 13px; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <a class="back" href="/">← к ленте</a>
+    <h1>загрузить клип</h1>
+    <div class="sub">видео уйдёт в S3, метаданные — в Postgres.</div>
+
+    <form id="form">
+      <label for="file">видео (mp4 / webm / mov)</label>
+      <input id="file" name="file" type="file" accept="video/*" required>
+
+      <label for="movie">фильм / источник</label>
+      <input id="movie" name="movie" type="text" placeholder="Бригада">
+
+      <div class="row">
+        <div>
+          <label for="start">start (сек)</label>
+          <input id="start" name="start" type="number" step="0.01" min="0" placeholder="0">
+        </div>
+        <div>
+          <label for="end">end (сек)</label>
+          <input id="end" name="end" type="number" step="0.01" min="0" placeholder="13">
+        </div>
+      </div>
+
+      <label for="description">описание</label>
+      <textarea id="description" name="description" placeholder="Что происходит в кадре"></textarea>
+
+      <label for="key_entities">ключевые сущности</label>
+      <input id="key_entities" name="key_entities" type="text" placeholder="Sergey Bezrukov, archery, apple">
+
+      <div class="row">
+        <div>
+          <label for="emotional_tone">tone</label>
+          <select id="emotional_tone" name="emotional_tone">
+            <option value="">—</option>
+            <option>EXCITING</option><option>FUNNY</option><option>DRAMATIC</option>
+            <option>SAD</option><option>ROMANTIC</option><option>SCARY</option><option>SATISFYING</option>
+          </select>
+        </div>
+        <div>
+          <label for="tiktok_appeal">appeal</label>
+          <select id="tiktok_appeal" name="tiktok_appeal">
+            <option value="">—</option>
+            <option>HIGH</option><option>MEDIUM</option><option>LOW</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="moment_type">moment_type</label>
+      <input id="moment_type" name="moment_type" type="text" placeholder="VISUAL_SCENE">
+
+      <label for="tags">теги (через запятую)</label>
+      <input id="tags" name="tags" type="text" placeholder="#viral, #cinematic">
+
+      <button type="submit" id="submit">загрузить</button>
+      <div class="status" id="status"></div>
+    </form>
+  </div>
+
+  <script src="/upload.js"></script>
+</body>
+</html>

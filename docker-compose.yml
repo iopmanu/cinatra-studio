@@ -1,0 +1,98 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: cinatra
+      POSTGRES_PASSWORD: cinatra
+      POSTGRES_DB: cinatra
+    ports:
+      - "5452:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cinatra -d cinatra"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9020:9000"   # S3 API  (S3_ENDPOINT / S3_PUBLIC_URL)
+      - "9021:9001"   # web console
+    volumes:
+      - miniodata:/data
+
+  # One-shot: create the bucket and make it publicly readable so the feed
+  # can serve videos straight from S3_PUBLIC_URL/<bucket>/<key>.
+  createbuckets:
+    image: minio/mc:latest
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 minioadmin minioadmin; do
+        echo 'waiting for minio...'; sleep 2;
+      done;
+      mc mb --ignore-existing local/cinatra-videos;
+      mc anonymous set download local/cinatra-videos;
+      echo 'minio bucket cinatra-videos ready (public read)';
+      exit 0;
+      "
+
+  feed:
+    build:
+      context: .
+      dockerfile: Dockerfile.feed
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3020"
+      DATABASE_URL: postgres://cinatra:cinatra@postgres:5432/cinatra
+      S3_ENDPOINT: http://minio:9000          # server-side (uploads, head-bucket)
+      S3_PUBLIC_URL: http://localhost:9020     # browser-facing video URLs
+      S3_REGION: us-east-1
+      S3_BUCKET: cinatra-videos
+      S3_ACCESS_KEY: minioadmin
+      S3_SECRET_KEY: minioadmin
+    ports:
+      - "3020:3020"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      createbuckets:
+        condition: service_completed_successfully
+
+  slicer:
+    build:
+      context: .
+      dockerfile: slicer/Dockerfile
+    env_file:
+      - ./slicer/.env                          # TL_API_KEY
+    environment:
+      SLICER_HOST: 0.0.0.0
+      SLICER_PORT: "8020"
+      PORT: "3020"                             # feeds FEED_URL default + CORS origin
+      FEED_URL: http://localhost:3020/         # "Открыть ленту" button target
+      DATABASE_URL: postgres://cinatra:cinatra@postgres:5432/cinatra
+      S3_ENDPOINT: http://minio:9000           # server-side (uploads, head-bucket)
+      S3_PUBLIC_URL: http://localhost:9020     # browser-facing video URLs
+      S3_REGION: us-east-1
+      S3_BUCKET: cinatra-videos
+      S3_ACCESS_KEY: minioadmin
+      S3_SECRET_KEY: minioadmin
+    ports:
+      - "8020:8020"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      createbuckets:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+  miniodata:

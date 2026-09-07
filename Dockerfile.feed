@@ -1,0 +1,19 @@
+# cinatra feed server (server.js) — TikTok-style vertical feed
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Install deps first for better layer caching.
+# (npm install, not ci: the committed lockfile is out of sync with package.json)
+COPY package.json ./
+RUN npm install --omit=dev --no-audit --no-fund
+
+# App code
+COPY server.js ./
+COPY public ./public
+
+ENV HOST=0.0.0.0 \
+    PORT=3020
+
+EXPOSE 3020
+CMD ["node", "server.js"]
