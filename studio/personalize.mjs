@@ -13,13 +13,26 @@ function overlap(a, b) {
 }
 export const weights = {open: 0.3, finish: 0.65, select: 1, deselect: -0.35, download: 0.9};
 
+// Rows are newest first. Keep one signal per type for affinity but count replays.
+export function recentSignals(rows) {
+  const signals=new Map();
+  for (const row of rows) {
+    const key=row.jobId+'/'+row.clipId+'/'+(row.type==='deselect'?'select':row.type);
+    if (!signals.has(key)) signals.set(key,{...row,count:1});
+    else signals.get(key).count++;
+  }
+  return [...signals.values()];
+}
+
 export function candidatesFor(job, clips, history, now=Date.now()) {
   const sourceScore = job.source?.score ?? 0.5;
   return clips.map(clip => {
     let seen=0, signal=0, mass=0;
     for (const event of history) {
       if (event.jobId === job.id && event.clip.id === clip.id) {
-        if (event.type === 'open' || event.type === 'finish') seen++;
+        // A finish pairs with an open. If the open fell out of the window, keep
+        // the finish as evidence of at least one viewing.
+        if (event.type === 'open' || event.type === 'finish') seen=Math.max(seen,event.count??1);
         continue;
       }
       // A one-week half-life and prior shrink weak evidence on a cold start.

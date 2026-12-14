@@ -5,7 +5,7 @@ import {writeFile} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {randomBytes, randomUUID,createHash} from 'node:crypto';
 import {resolve,join,extname} from 'node:path';
-import {candidatesFor, requestRanking, weights} from './personalize.mjs';
+import {candidatesFor, recentSignals, requestRanking, weights} from './personalize.mjs';
 import {lookupSource} from './source.mjs';
 
 const env=process.env, base=import.meta.dirname;
@@ -148,13 +148,9 @@ async function upload(req,owner){
   }finally{receiving--}
 }
 function history(owner){
-  const rows=query('SELECT * FROM events WHERE owner=? ORDER BY at DESC LIMIT 80').all(owner);
-  const recent=[], known=new Set();
-  for(const row of rows){
-    // Repeated clicks and toggles count once per type, the most recent selection wins.
-    const k=row.jobId+'/'+row.clipId+'/'+(row.type==='deselect'?'select':row.type);
-    if(known.has(k))continue;
-    known.add(k);
+  const rows=query('SELECT * FROM events WHERE owner=? ORDER BY at DESC, rowid DESC LIMIT 80').all(owner);
+  const recent=[];
+  for(const row of recentSignals(rows)){
     const job=getJob(owner,row.jobId);
     if(job?.status!=='ready')continue;
     const clip=load(job.id).clips.find(c=>c.id===row.clipId);

@@ -84,6 +84,10 @@ def run(base, sample, check_source):
             new=a.call(feed)
             report['feedback_example']={'before':[x['id'] for x in original], 'after':[x['id'] for x in new['clips']]}
             check('History affects feed',new['historyCount']==3 and new['clips'][0]['id']!=original[0]['id'])
+            def views(response):
+                return next(x['seen'] for x in response['clips'] if x['id']==original[0]['id'])
+            a.call('/api/events','POST',{'jobId':job,'clipId':original[0]['id'],'type':'open'})
+            check('One completion is one view, replay is two',views(new)==1 and views(a.call(feed))==2)
             check('Editor order independent', a.call(route+'/clips')['clips']==clips)
             a.call('/api/events','DELETE')
             check('Reset restores feed',a.call(feed)['clips']==original)

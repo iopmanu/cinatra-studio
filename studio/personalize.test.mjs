@@ -1,11 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { candidatesFor } from './personalize.mjs';
+import { candidatesFor, recentSignals } from './personalize.mjs';
 
 const clip=(id,v)=>({id,start:0,end:4,appeal:0.6,quality:0.7,imageEmbedding:v,videoEmbedding:v,textEmbedding:v});
 const scene=clip('A',[1,0]), near=clip('B',[1,0]), far=clip('C',[0,1]);
 const job={id:'film',source:{id:'7',genres:['Drama'],score:.72}};
 const ev={at:1,jobId:'film',clip:scene,type:'finish',source:job.source};
+
+test('A finish is not a second view and intentional replays do not amplify affinity',()=>{
+  const events=types=>recentSignals(types.map(type=>({...ev,clipId:scene.id,type})));
+  const run=types=>candidatesFor(job,[scene,near],events(types),1);
+  const once=run(['finish','open']), three=run(['open','finish','open','finish','open']);
+  assert.equal(once[0].seen,1);
+  assert.equal(three[0].seen,3);
+  assert.equal(three[1].affinity,once[1].affinity);
+  assert.deepEqual(events(['deselect','select']).map(e=>e.type),['deselect']);
+});
 
 test('No history, no metadata gives neutral features',()=>{
   const c=candidatesFor({id:'new'},[scene],[])[0];

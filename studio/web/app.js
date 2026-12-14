@@ -198,8 +198,12 @@ video.onplaying = () => {
   }
 };
 video.onended = () => {
-  if (current && opened) track(current, 'finish');
+  const ranges = video.played;
+  let watched = 0;
+  for (let i = 0; i < ranges.length; i++) watched += ranges.end(i) - ranges.start(i);
+  if (current && opened && video.duration > 0 && watched >= video.duration * .9) track(current, 'finish');
   opened = false;
+  video.load();
 };
 video.onerror = () => { if (video.error) $('videoError').hidden = false; };
 $('clip').onclick = () => track(current, 'download');
