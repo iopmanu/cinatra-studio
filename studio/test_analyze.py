@@ -1,0 +1,95 @@
+"""Deterministic local media tests. RUN_CLIP_TEST=1 also loads the real models."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+import numpy as np
+
+import analyze as worker
+
+
+class SceneTests(unittest.TestCase):
+    def test_shift_to_visual_cut(self):
+        frames = np.zeros((30, 32, 32, 3), np.uint8)
+        frames[9:] = 255  # A single jump at t=4.5, near the regular boundary t=5.
+        self.assertEqual(worker.segments(frames, 15), [(0, 4.5), (4.5, 10), (10, 15)])
+
+    def test_grid_is_contiguous(self):
+        for seconds in (6, 15, 30, 60, 90, 180):
+            frames = np.zeros((2 * seconds, 32, 32, 3), np.uint8)
+            regions = worker.segments(frames, seconds)
+            self.assertTrue(3 <= len(regions) <= 12)
+            self.assertEqual((regions[0][0], regions[-1][1]), (0, seconds))
+            self.assertTrue(all(a < b for a, b in regions))
+            self.assertTrue(all(x[1] == y[0] for x, y in zip(regions, regions[1:])))
+
+    def test_absent_audio_and_silence_are_different(self):
+        pixels = np.zeros((3, 24, 24, 3), np.uint8)
+        _, missing = worker.frame_features(pixels, None, 0, 1)
+        _, silent = worker.frame_features(pixels, np.zeros(8000), 0, 1)
+        self.assertIsNone(missing["audioDb"])
+        self.assertFalse(missing["hasAudio"])
+        self.assertTrue(silent["hasAudio"])
+        self.assertEqual(silent["audioDb"], -100)
+
+
+class MediaTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+
+    def generate(self, size="640x360", seconds=8):
+        destination = self.root / "recording.bin"  # Web gateway assigns its own name.
+        worker.run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color=white:size={size}:r=24:d={seconds}",
+                   "-f", "lavfi", "-i", f"sine=frequency=440:sample_rate=16000:duration={seconds}",
+                   "-codec:v", "libx264", "-threads", "1", "-codec:a", "aac", "-shortest",
+                   "-f", "mp4", "-y", str(destination))
+        return destination
+
+    def test_regression_no_black_padding(self):
+        for size in ("640x360", "360x640"):
+            video = self.generate(size=size)
+            frames, audio = worker.decode(video, *worker.probe(video))
+            quality, features = worker.frame_features(frames, audio, 0, 8)
+            self.assertGreater(features["brightness"], .98)
+            self.assertLess(features["contrast"], .01)
+            self.assertLess(quality, .02)
+            self.assertAlmostEqual(features["audioDb"], -21, delta=1)
+
+    def test_too_short(self):
+        with self.assertRaises(ValueError):
+            worker.probe(self.generate(seconds=2))
+
+    def test_corrupt_container(self):
+        path = self.root / "broken.mp4"
+        path.write_bytes(b"Not a video")
+        with self.assertRaises(subprocess.CalledProcessError):
+            worker.probe(path)
+
+    @unittest.skipUnless(os.environ.get("RUN_CLIP_TEST") == "1", "Set RUN_CLIP_TEST=1 for inference")
+    def test_end_to_end(self):
+        out = self.root / "result"
+        worker.run(sys.executable, worker.__file__, str(self.generate()), str(out),
+                   "--title", "Тест", "--description", "White frame")
+        data = json.loads((out / "analysis.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(data["clips"]), 3)
+        for clip in data["clips"]:
+            self.assertTrue(0 <= clip["appeal"] <= 1)
+            for key in ("videoEmbedding", "imageEmbedding", "textEmbedding"):
+                self.assertEqual(len(clip[key]), 512)
+                self.assertAlmostEqual(np.linalg.norm(clip[key]), 1, delta=.00001)
+            for ext in (".mp4", ".jpg"):
+                self.assertGreater((out / (clip["id"] + ext)).stat().st_size, 100)
+            streams = worker.run("ffprobe", "-v", "error", "-show_entries",
+                                 "stream=codec_name", "-of", "csv=p=0", str(out / (clip["id"] + ".mp4")))
+            self.assertIn(b"h264", streams)
+            self.assertIn(b"aac", streams)
+
+
+if __name__ == "__main__":
+    unittest.main()

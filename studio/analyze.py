@@ -18,7 +18,7 @@ from PIL import Image, ImageOps
 
 REV = "6b7c523703ae26e39be4b03774966f8571c7f523"
 BASE = "https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/" + REV
-MODELS = Path(os.environ.get("CINATRA_MODELS", Path(__file__).parent / "models"))
+MODELS = Path(os.environ.get("CINATRA_MODELS", Path.home() / ".cache" / "cinatra" / "models"))
 WEIGHTS = {
     "tokenizer.json": "f7f3b7af117d467b58374797691a6438d3e6b9e9cef800dfd5dced7f697a90cd",
     "onnx/vision_model_quantized.onnx": "583fd1110a514667812fee7d684952aaf82a99b959760c8d7dca7e0ab9839299",
@@ -73,26 +73,36 @@ def probe(path):
     if not path.is_file() or path.stat().st_size > 250 * 1024 ** 2:
         raise ValueError("Ожидается локальное видео до 250 МиБ")
     data = json.loads(run("ffprobe", *FF_INPUT, "-show_entries",
-                          "stream=codec_type,width,height,duration:stream_disposition=attached_pic:format=duration",
+                          "stream=codec_type,width,height,duration:stream_disposition=attached_pic:"
+                          "stream_side_data=rotation:format=duration",
                           "-of", "json", str(path)))
     streams = data.get("streams", [])
     video = next((s for s in streams if s["codec_type"] == "video"), None)
     if not video or video.get("disposition", {}).get("attached_pic"):
         raise ValueError("В файле нет видеодорожки")
-    duration = float(video.get("duration") or data.get("format", {}).get("duration", 0))
+    seconds = video.get("duration")
+    if seconds is None or seconds == "N/A":
+        seconds = data.get("format", {}).get("duration", 0)
+    duration = float(seconds)
     if not 6 <= duration <= 180:
         raise ValueError("Длительность видео должна быть от 6 до 180 секунд")
-    if not 1 <= video["width"] * video["height"] <= 4096 * 2160:
+    width, height = video["width"], video["height"]
+    if min(width, height) < 16 or max(width, height) > 4096 or width * height > 4096 * 2160:
         raise ValueError("Поддерживается разрешение до 4K")
-    return duration, any(s["codec_type"] == "audio" for s in streams)
+    if any(abs(m.get("rotation", 0)) % 180 == 90 for m in video.get("side_data_list", [])):
+        width, height = height, width
+    scale = 320 / max(width, height)
+    size = max(16, round(width * scale)), max(16, round(height * scale))
+    return duration, any(s["codec_type"] == "audio" for s in streams), size
 
 
-def decode(path, duration, has_audio):
-    # Sample whole letterboxed frames for cut detection. No raw video is sent to a model server.
+def decode(path, duration, has_audio, size):
+    # Do not pad with black bars: these bias exposure, motion and cut scores.
+    width, height = size
     data = run(*FF, "-i", str(path), "-map", "0:v:0", "-t", str(duration),
-               "-vf", f"fps={FPS},scale=320:320:force_original_aspect_ratio=decrease,pad=320:320:(ow-iw)/2:(oh-ih)/2",
+               "-vf", f"fps={FPS},scale={width}:{height}",
                "-frames:v", str(int(duration * FPS) + 1), "-pix_fmt", "rgb24", "-f", "rawvideo", "-")
-    frames = np.frombuffer(data, dtype=np.uint8).reshape(-1, 320, 320, 3)
+    frames = np.frombuffer(data, dtype=np.uint8).reshape(-1, height, width, 3)
     if len(frames) < int(duration * FPS) - 1:
         raise ValueError("Видео повреждено или неполно")
     audio = None
@@ -196,10 +206,10 @@ def export(path, target, start, end):
 
 def analyze(path, out, title="", description=""):
     started = time.monotonic()
-    duration, has_audio = probe(path)
+    duration, has_audio, size = probe(path)
     models()
     out.mkdir(parents=True, exist_ok=True)
-    frames, audio = decode(path, duration, has_audio)
+    frames, audio = decode(path, duration, has_audio, size)
     regions = segments(frames, duration)
     image, text = clip_model()
     prompts = ["a photo of " + cue for cue in LABELS.values()]
