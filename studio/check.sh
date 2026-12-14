@@ -20,7 +20,7 @@ run() {
   fi
 }
 run java "$MVN" -B -ntp -f "$CINATRA_RANKER_REPO/pom.xml" -pl services/clips -am test
-run node node --test source.test.mjs personalize.test.mjs
+run node node --test catalog.test.mjs
 run model env RUN_CLIP_TEST=1 "$PYTHON" -m unittest -v test_analyze.py
 extra=''
 if [ -n "${CINATRA_MOVIELENS:-}" ]; then extra='--with-source'; fi

@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {aliasIds,movieProfile,activeSelections} from './catalog.mjs';
+import {candidate,encodeVector,createRanker} from './ranker.mjs';
+
+const jobId='film',sources=new Map([['film','1'],['other','2']]);
+const events=(...names)=>names.map(type=>({jobId,clipId:'c01',type}));
+test('Russian search ignores case and punctuation, exact and prefix matches first',()=>{
+  assert.equal(aliasIds('МАТР')[0],'2571');
+  assert.equal(aliasIds('Крестный отец')[0],'858');
+  assert.equal(aliasIds('ВАЛЛ И')[0],'60069');
+  assert.equal(aliasIds('Начало')[0],'79132');
+  assert.deepEqual(aliasIds('Inception'),[]);
+  assert.deepEqual(aliasIds('1'),[]);
+});
+test('Manual decisions override implicit ones for the same title',()=>{
+  const result=movieProfile([{id:'1',weight:-1}],events('open','finish','select'),sources);
+  assert.deepEqual(result,[{id:'1',weight:-1,origin:'manual'}]);
+});
+test('A click cannot count as an explicit film decision; replay does not inflate it',()=>{
+  const p=(...types)=>movieProfile([],events(...types),sources)[0].weight;
+  assert.equal(p('open'),p('open','open'));
+  assert.ok(p('finish','open')>p('open'));
+  assert.ok(p('dislike','finish','open')<0);
+  assert.ok(p('select','dislike')>0);
+  assert.deepEqual(movieProfile([],events('undislike','dislike'),sources),[]);
+});
+test('Excluded sources have no effect, selections are unique within jobs',()=>{
+  assert.deepEqual(movieProfile([],events('open'),new Map()),[]);
+  assert.equal(activeSelections(events('select','select'),jobId),1);
+  assert.equal(activeSelections(events('dislike','select'),jobId),0);
+  assert.equal(activeSelections(events('select'),'other'),0);
+});
+test('80 film maximum, repeated interactions do not exceed implicit threshold',()=>{
+  const rows=Array.from({length:100},(_,i)=>({...events('finish')[0],clipId:'c'+i}));
+  assert.equal(movieProfile([],rows,sources)[0].weight,.9);
+  assert.equal(movieProfile(rows.map((r,i)=>({id:String(i+5),weight:1})),rows,sources).length,80);
+});
+test('Compact transfer preserves signed normalized directions and vector dimensions',()=>{
+  const vec=Array.from({length:512},(_,i)=>Math.sin(i/7));
+  const bytes=Buffer.from(encodeVector(vec),'base64');
+  assert.equal(bytes.length,512);
+  assert.ok(vec.every((v,i)=>Math.abs(bytes.readInt8(i)/127-v)<.005));
+  assert.throws(()=>encodeVector([3,4]));
+  assert.throws(()=>encodeVector([...vec.slice(1),NaN]));
+});
+test('No frames, titles, descriptions or embeddings in editorial payload',()=>{
+  const c=candidate({id:'abc',title:'hidden'},{id:'c01',start:0,end:2,appeal:.6,quality:.7,imageEmbedding:[1]},'editor');
+  assert.equal(c.id,'abc:c01');
+  assert.equal(c.image,'');
+  assert.equal(c.sourceScore,.5);
+  assert.ok(!JSON.stringify(c).includes('hidden'));
+});
+test('Never accept partial data from an incompatible ranker',async()=>{
+  const s=createRanker('http://test',async()=>Response.json({engine:'wrong',items:[{id:'c1',score:12}]}));
+  await assert.rejects(s.scenes('editor',[{id:'c1'}],[],[]),{status:503});
+  await assert.rejects(s.movies(),{status:503});
+});
+test('Java only gets matching events; rejects repeated scene IDs in responses',async()=>{
+  const s=createRanker('http://test',async(url,params)=>{
+    const body=JSON.parse(params.body);
+    assert.equal(body.events.length,1);
+    assert.deepEqual(Object.keys(body.events[0]),['id','type','ageSec']);
+    const item={id:'film:c01',score:.4,reason:'sample',affinity:0,seen:1,selected:false,disliked:false};
+    return Response.json({engine:'v2',items:[item,item]});
+  });
+  await assert.rejects(s.scenes('feed',[{id:'film:c01'}],[...events('open'),{jobId:'other',clipId:'c01',type:'open'}],[]),{status:503});
+});
+test('Metadata cache never reuses personalized results',async()=>{
+  let requests=0;
+  const s=createRanker('http://test',async(url,params)=>{
+    requests++;
+    const body=JSON.parse(params.body);
+    return Response.json({engine:'v2',available:true,total:1,genres:['Drama'],items:[{id:'1',title:'Toy Story',genres:[],sourceScore:.65,score:body.signals.length ? .9:.65}]});
+  });
+  assert.equal((await s.source('1')).score,.65);
+  assert.equal((await s.movies({signals:[{id:'2',weight:1}]})).items[0].score,.9);
+  assert.equal((await s.source('1')).score,.65);
+  assert.equal(requests,2);
+});

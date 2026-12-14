@@ -5,13 +5,28 @@ import {writeFile} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {randomBytes, randomUUID,createHash} from 'node:crypto';
 import {resolve,join,extname} from 'node:path';
-import {candidatesFor, recentSignals, requestRanking, weights} from './personalize.mjs';
-import {lookupSource} from './source.mjs';
+import {candidate,createRanker} from './ranker.mjs';
+import {eventTypes,movieProfile,activeSelections} from './catalog.mjs';
 
 const env=process.env, base=import.meta.dirname;
 const storage=resolve(env.STUDIO_DIR || join(base,'.data'));
 const demo=resolve(env.STUDIO_DEMO || join(base,'demo'));
 const rank=env.RANK_URL || 'http://127.0.0.1:8791';
+const client=createRanker(rank);
+const library=resolve(env.STUDIO_SHOWCASE||join(base,'showcase'));
+const samples=new Map();
+const manifest=join(library,'manifest.json');
+if(existsSync(manifest)){
+  const items=JSON.parse(readFileSync(manifest,'utf8'));
+  if(!Array.isArray(items)||items.length>50)throw new Error('Bad sample manifest');
+  for(const m of items){
+    if(!/^[a-z][a-z0-9-]{0,30}$/.test(m.id)||m.id==='demo'||samples.has(m.id)
+       ||!/^[1-9][0-9]{0,9}$/.test(m.sourceId)||!m.title||!m.credit||!/^https:\/\//.test(m.url))
+      throw new Error('Invalid film manifest entry');
+    samples.set(m.id,{id:m.id,title:m.title,description:m.description,sourceId:String(m.sourceId),
+      credit:m.credit,url:m.url,demo:true,status:'ready',progress:100});
+  }
+}
 const day=86400000, maxBytes=80*1024*1024;
 mkdirSync(storage,{recursive:true,mode:0o700});
 const db=new DatabaseSync(join(storage,'studio.sqlite'));
@@ -20,13 +35,21 @@ db.exec(
  'CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,owner TEXT,at INTEGER,meta TEXT);'+
  'CREATE TABLE IF NOT EXISTS events(owner TEXT,at INTEGER,jobId TEXT,clipId TEXT,type TEXT);'+
  'CREATE INDEX IF NOT EXISTS own_events ON events(owner,at DESC);'+
+ 'CREATE TABLE IF NOT EXISTS opinions(owner TEXT, movie TEXT, weight INTEGER, at INTEGER, PRIMARY KEY(owner,movie));'+
  'CREATE TABLE IF NOT EXISTS feedback(at INTEGER,difficulty TEXT,comment TEXT,selected INTEGER);'
 );
 const query=sql=>db.prepare(sql);
 const save=(id,meta)=>query('UPDATE jobs SET meta=? WHERE id=?').run(JSON.stringify(meta),id);
 const cleanText=(s,n=180)=>String(s??'').replace(/[\x00-\x1f]/g,' ').trim().slice(0,n);
 const analyses=new Map();
-function folder(id){return id==='demo'?demo:join(storage,id)}
+function folder(id){return id==='demo'?demo:join(samples.has(id)?library:storage,id)}
+for(const [id,meta] of samples){
+  const dir=folder(id);
+  const a=load(id);
+  if(!a.clips.length||!a.clips.every(c=>/^c\d+$/.test(c.id)&&['.jpg','.mp4'].every(ext=>existsSync(join(dir,c.id+ext)))))
+    throw new Error('Missing clips for '+id);
+  Object.assign(meta,{duration:a.duration,count:a.clips.length});
+}
 function load(id) {
   if (!analyses.has(id)) {
     if (analyses.size>=24) analyses.delete(analyses.keys().next().value);
@@ -38,10 +61,12 @@ function demoMeta(){
   if(!existsSync(join(demo,'analysis.json'))) return null;
   const m=load('demo');
   return {id:'demo',title:env.DEMO_TITLE || 'Земля с орбиты',description:'Демонстрационный материал',demo:true,
+    credit:'Съёмка с МКС · Earth Science and Remote Sensing Unit, NASA Johnson Space Center',url:'https://eol.jsc.nasa.gov/',
     status:'ready',progress:100,count:m.clips.length,duration:m.duration};
 }
 function getJob(owner,id) {
   if(id==='demo')return demoMeta();
+  if(samples.has(id))return samples.get(id);
   const r=query('SELECT meta FROM jobs WHERE owner=? AND id=?').get(owner,id);
   return r?JSON.parse(r.meta):null;
 }
@@ -55,6 +80,7 @@ function expire(){
   const now=Date.now();
   for(const {id} of query('SELECT id FROM jobs WHERE at<?').all(now-day))purge(id);
   query('DELETE FROM events WHERE at<?').run(now-7*day);
+  query('DELETE FROM opinions WHERE at<?').run(now-7*day);
   query('DELETE FROM feedback WHERE at<?').run(now-30*day);
 }
 expire();
@@ -135,7 +161,7 @@ async function upload(req,owner){
     ensure(f.size<=maxBytes,413,'Размер видео превышает 80 МБ.');
     const sourceId=cleanText(form.get('sourceId'),32);
     ensure(!sourceId||/^\d{1,10}$/.test(sourceId),400,'Нужен числовой MovieLens ID.');
-    const source=sourceId?lookupSource(sourceId):null;
+    const source=sourceId?await client.source(sourceId):null;
     const id=randomUUID();
     const meta={id,title:cleanText(form.get('title'),100)||cleanText(f.name,100),
       description:cleanText(form.get('description'),600),demo:false,sourceId,source,
@@ -148,46 +174,68 @@ async function upload(req,owner){
   }finally{receiving--}
 }
 function history(owner){
-  const rows=query('SELECT * FROM events WHERE owner=? ORDER BY at DESC, rowid DESC LIMIT 80').all(owner);
-  const recent=[];
-  for(const row of recentSignals(rows)){
-    const job=getJob(owner,row.jobId);
-    if(job?.status!=='ready')continue;
-    const clip=load(job.id).clips.find(c=>c.id===row.clipId);
-    if(clip)recent.push({...row,clip,source:job.source});
-  }
-  return recent;
+  return query('SELECT at,jobId,clipId,type FROM events WHERE owner=? AND at>? ORDER BY at DESC, rowid DESC LIMIT 80')
+    .all(owner,Date.now()-7*day);
+}
+function manual(owner){
+  return query('SELECT movie AS id,weight FROM opinions WHERE owner=? AND at>? ORDER BY at DESC,rowid DESC LIMIT 80')
+    .all(owner,Date.now()-7*day);
 }
 function listJobs(owner){
   const rows=query('SELECT meta FROM jobs WHERE owner=? ORDER BY at DESC').all(owner);
-  return [...rows.map(r=>JSON.parse(r.meta)),demoMeta()].filter(Boolean);
+  return [...rows.map(r=>JSON.parse(r.meta)),demoMeta(),...samples.values()].filter(Boolean);
+}
+async function discover(owner,params){
+  const genre=cleanText(params.get('genre'),40),search=cleanText(params.get('q'),100);
+  const mode=params.get('mode')??'personal',limit=Number(params.get('limit')??24),offset=Number(params.get('offset')??0);
+  ensure(['personal','popular'].includes(mode)&&Number.isInteger(limit)&&limit>=1&&limit<=60
+    &&Number.isInteger(offset)&&offset>=0&&offset<=10000,400,'Проверьте режим и размер страницы.');
+  const jobs=listJobs(owner).filter(j=>j.status==='ready');
+  const signals=movieProfile(manual(owner),history(owner),new Map(jobs.map(j=>[j.id,j.sourceId])));
+  const [data,metadata]=await Promise.all([
+    client.movies({query:search,genre,signals,mode,limit,offset}),client.lookupMovies(signals.map(s=>s.id))
+  ]);
+  const byId=new Map(metadata.map(m=>[m.id,m]));
+  const profile=signals.filter(s=>byId.has(s.id)).map(s=>({...byId.get(s.id),...s}));
+  const showcase=jobs.filter(j=>j.demo||j.sourceId).map(j=>{
+    const a=load(j.id),poster=a.clips[Math.floor(a.clips.length/2)];
+    const url='/media/'+j.id+'/'+poster.id;
+    return {jobId:j.id,title:j.title,sourceId:j.sourceId||null,poster:url+'.jpg',src:url+'.mp4',
+      count:j.count,credit:j.credit||null,url:j.url||null};
+  });
+  return {...data,mode,profile,showcase};
 }
 async function getClips(jobs,owner,mode){
   const recent=mode==='feed'?history(owner):[];
+  const opinions=mode==='feed'?manual(owner):[];
+  const preferences=opinions.map(({id,weight})=>({id,weight,genres:[]}));
+  const metadata=await client.lookupMovies([...jobs.map(j=>j.sourceId),...opinions.map(m=>m.id)]);
+  const films=new Map(metadata.map(m=>[m.id,m]));
+  for(const p of preferences)p.genres=films.get(p.id)?.genres??[];
   const input=[], mapping=new Map(),models=new Set();
-  for (const job of jobs) {
+  for (const original of jobs) {
+    const film=films.get(original.sourceId);
+    const job=film?{...original,source:{...film,score:film.sourceScore}}:original;
     const a=load(job.id);
     models.add(a.engine);
-    const candidates=candidatesFor(job,a.clips,recent);
-    for(const [idx,features] of candidates.entries()){
-      // Overlap checks apply within a single timeline. Two uploads can share a movieId.
-      const key=job.id+':'+features.id;
-      mapping.set(key,{job,features,clip:a.clips[idx]});
-      input.push({...features,id:key,sourceId:job.id});
+    for(const c of a.clips){
+      const features=candidate(job,c,mode);
+      mapping.set(features.id,{job,c,features});
+      input.push(features);
     }
   }
   if (!input.length) return {model:'',engine:'',clips:[],historyCount:recent.length};
-  let result;
-  try{result=await requestRanking(rank,input,mode)}
-  catch(e){console.warn(e.message);ensure(false,503,'Сервис рекомендаций временно недоступен. Повторите запрос.')}
-  const clips=result.items.map(({id,score,reason})=>{
-    const {job,features,clip:c}=mapping.get(id);
+  const result=await client.scenes(mode,input,recent,preferences);
+  const clips=result.items.map(({id,score,reason,affinity,seen,selected,disliked})=>{
+    const {job,features,c}=mapping.get(id);
     const src='/media/'+job.id+'/'+c.id;
-    const selected=recent.some(e=>e.jobId===job.id && e.clipId===c.id && e.type==='select');
-    return {...features,selected,jobId:job.id,jobTitle:job.title,title:c.title,reason:c.reason,features:c.features,score,rankReason:reason,
-      src:src+'.mp4',poster:src+'.jpg'};
+    return {id:c.id,start:c.start,end:c.end,quality:c.quality,appeal:c.appeal,sourceScore:features.sourceScore,
+      selected,disliked,affinity,seen,jobId:job.id,jobTitle:job.title,movieId:features.movieId,
+      credit:job.credit||null,url:job.url||null,title:c.title,reason:c.reason,features:c.features,
+      score,rankReason:reason,src:src+'.mp4',poster:src+'.jpg'};
   });
-  return {model:[...models].join(', '),engine:result.engine,historyCount:recent.length,clips};
+  return {model:[...models].join(', '),engine:result.engine,historyCount:recent.length,
+    opinionCount:opinions.length,clips};
 }
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.jpg':'image/jpeg',
   '.mp4':'video/mp4','.gif':'image/gif','.zip':'application/zip','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp'};
@@ -234,6 +282,28 @@ const server=createServer(async(req,res)=>{
       try{ready=(await fetch(rank+'/health',{signal:AbortSignal.timeout(1800)})).ok}catch{}
       return reply({status:ready?'ok':'degraded',ranker:ready,demo:!!demoMeta()},ready?200:503);
     }
+    if(route==='/api/movies'&&read)return reply(await discover(owner,url.searchParams));
+    if(route==='/api/movies/signals'&&method==='POST'){
+      const {id,weight}=await json(req);
+      ensure(typeof id==='string'&&/^[1-9]\d{0,9}$/.test(id)&&[-1,0,1].includes(weight),400,'Проверьте фильм и оценку.');
+      if(weight===0)query('DELETE FROM opinions WHERE owner=? AND movie=?').run(owner,id);
+      else{
+        ensure(await client.source(id),404,'Нет такого фильма.');
+        query('INSERT INTO opinions VALUES(?,?,?,?) ON CONFLICT(owner,movie) DO UPDATE SET weight=excluded.weight,at=excluded.at')
+          .run(owner,id,weight,Date.now());
+        query('DELETE FROM opinions WHERE rowid IN (SELECT rowid FROM opinions WHERE owner=? ORDER BY at DESC,rowid DESC LIMIT -1 OFFSET 80)').run(owner);
+      }
+      return reply({ok:true});
+    }
+    if(route==='/api/movies/signals'&&method==='DELETE'){
+      db.exec('BEGIN');
+      try{
+        query('DELETE FROM opinions WHERE owner=?').run(owner);
+        query('DELETE FROM events WHERE owner=?').run(owner);
+        db.exec('COMMIT');
+      }catch(e){db.exec('ROLLBACK');throw e}
+      return reply({ok:true});
+    }
     if(route==='/api/jobs' && read)return reply({jobs:listJobs(owner)});
     if(route==='/api/feed' && read) return reply(await getClips(listJobs(owner).filter(j=>j.status==='ready'),owner,'feed'));
     if(route==='/api/jobs' && method==='POST')return reply(await upload(req,owner),202);
@@ -257,11 +327,11 @@ const server=createServer(async(req,res)=>{
       const job=typeof b.jobId==='string' && getJob(owner,b.jobId);
       ensure(job?.status==='ready',404,'Нет такой загрузки.');
       if(route==='/api/events'){
-        ensure(Object.hasOwn(weights,b.type)&&typeof b.type==='string'&&load(job.id).clips.some(c=>c.id===b.clipId),400,'Неизвестное событие или сцена.');
+        ensure(eventTypes.has(b.type)&&load(job.id).clips.some(c=>c.id===b.clipId),400,'Неизвестное событие или сцена.');
         query('INSERT INTO events VALUES(?,?,?,?,?)').run(owner,Date.now(),job.id,b.clipId,b.type);
       }else{
         ensure(['easy','medium','hard'].includes(b.difficulty),400,'Укажите сложность.');
-        const n=history(owner).filter(x=>x.jobId===job.id&&x.type==='select').length;
+        const n=activeSelections(history(owner),job.id);
         query('INSERT INTO feedback VALUES(?,?,?,?)').run(Date.now(),b.difficulty,cleanText(b.comment,800),n);
       }
       return reply({ok:true});
@@ -271,15 +341,15 @@ const server=createServer(async(req,res)=>{
       ensure(getJob(owner,media[1])?.status==='ready',404,'Нет доступа к клипу.');
       return sendFile(req,res,join(folder(media[1]),media[2]));
     }
-    if (read && route==='/feed'){res.writeHead(302,{location:'/feed/'+url.search});return res.end();}
+    if (read && ['/feed','/movies'].includes(route)){res.writeHead(302,{location:route+'/'+url.search});return res.end();}
     if (read && env.COURSE_DIR && route==='/course/'){res.writeHead(302,{location:'/course'});return res.end();}
     if(read && env.COURSE_DIR && route==='/demo.html')res.setHeader('content-security-policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:");
-    if(read && env.COURSE_DIR && ['/demo.html','/demo.gif','/CINATRA.zip','/course/','/course','/demo.mp4','/semester.zip','/defense.mp4','/studio.zip'].includes(route)){
+    if(read && env.COURSE_DIR && ['/demo.html','/demo.gif','/CINATRA.zip','/course/','/course','/demo.mp4','/semester.zip','/catalog.mp4','/defense.mp4','/studio.zip'].includes(route)){
       return sendFile(req,res,join(env.COURSE_DIR,route.startsWith('/course')?'index.html':route.slice(1)));
     }
-    if(read && /^\/(?:feed\/)?(?:[\w-]+\.(?:js|css|html|svg|webp|woff2))?$/.test(route)){
-      const feed=route.startsWith('/feed/');
-      return sendFile(req,res,join(base,feed?'feed':'web',route.split('/').at(-1)||'index.html'));
+    if(read && /^\/(?:(?:feed|movies)\/)?(?:[\w-]+\.(?:js|css|html|svg|webp|woff2))?$/.test(route)){
+      const root=route.startsWith('/feed/')?'feed':route.startsWith('/movies/')?'movies':'web';
+      return sendFile(req,res,join(base,root,route.split('/').at(-1)||'index.html'));
     }
     ensure(false,404,'Страница не найдена.');
   }catch(e){

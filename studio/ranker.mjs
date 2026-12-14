@@ -1,0 +1,95 @@
+import {aliasIds,localized} from './catalog.mjs';
+
+// This is the only HTTP boundary with the Java service. No user IDs, cookies,
+// video frames, private notes or arbitrary URLs are sent across it.
+const failure=()=>Object.assign(new Error('Сервис рекомендаций временно недоступен. Повторите запрос.'),{status:503});
+const validId=id=>typeof id==='string'&&/^[1-9]\d{0,9}$/.test(id);
+const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
+function requireReply(ok){if(!ok)throw failure()}
+export function encodeVector(values){
+  if(!values?.length)return '';
+  if(values.length!==512||!values.every(Number.isFinite))throw new Error('Invalid CLIP vector');
+  const scale=Math.max(...values.map(Math.abs))||1;
+  return Buffer.from(Int8Array.from(values,v=>Math.round(127*v/scale)).buffer).toString('base64');
+}
+export function candidate(job,c,mode) {
+  const vector=key=>mode==='feed'?encodeVector(c[key]):'';
+  return {id:job.id+':'+c.id,sourceId:job.id,movieId:job.source?.id||job.sourceId||null,
+    genres:job.source?.genres??[],sourceScore:job.source?.score??.5,start:c.start,end:c.end,
+    quality:c.quality,appeal:c.appeal,image:vector('imageEmbedding'),
+    video:vector('videoEmbedding'),text:vector('textEmbedding')};
+}
+
+export function createRanker(url,request=fetch){
+  async function invoke(path,payload,validate){
+    try{
+      const response=await request(url+path,{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify(payload),signal:AbortSignal.timeout(6000)});
+      if(!response.ok)throw new Error('HTTP '+response.status);
+      const result=await response.json();
+      requireReply(typeof result.engine==='string'&&Array.isArray(result.items));
+      validate(result);
+      return result;
+    }catch(e){
+      console.warn('Ranker '+path,e.message);
+      throw failure();
+    }
+  }
+  async function movies({query='',limit=24,offset=0,genre='',signals=[],lookup=[],mode='personal'}={}){
+    const aliases=query?aliasIds(query):[];
+    const params=aliases.length
+      ? {query:'',genre:'',signals:[],mode:'popular',limit:60,offset:0,lookup:aliases}
+      : {query,limit,offset,genre,signals:signals.map(({id,weight})=>({id,weight})),lookup,mode};
+    const data=await invoke('/v2/movies',params,r=>{
+      requireReply(typeof r.available==='boolean'&&Array.isArray(r.genres)&&Number.isInteger(r.total)
+        &&r.items.length<=Math.max(params.limit,params.lookup.length));
+      const seen=new Set();
+      for(const m of r.items){
+        requireReply(validId(m.id)&&!seen.has(m.id)&&typeof m.title==='string'
+          &&Array.isArray(m.genres)&&unit(m.sourceScore));
+        seen.add(m.id);
+      }
+    });
+    if(aliases.length){
+      const rows=data.items.filter(m=>!genre||m.genres.includes(genre));
+      data.total=rows.length;
+      data.items=rows.slice(offset,offset+limit).map((m,i)=>({...m,rank:offset+i+1,
+        baseRank:offset+i+1,reason:'Совпадение с русским названием'}));
+    }
+    data.items=data.items.map(localized);
+    return data;
+  }
+
+  const cache=new Map();
+  async function lookupMovies(ids){
+    const keys=[...new Set(ids.filter(validId))];
+    const missing=keys.filter(id=>!cache.has(id));
+    for(let i=0;i<missing.length;i+=100){
+      const lookup=missing.slice(i,i+100);
+      const {items,available}=await movies({lookup});
+      if(!available)break;
+      for(const id of lookup){
+        // Cache catalogue metadata only. Never cache a user's recommendations.
+        if(cache.size>=1024)cache.delete(cache.keys().next().value);
+        cache.set(id,items.find(m=>m.id===id)??null);
+      }
+    }
+    return keys.map(id=>cache.get(id)).filter(Boolean);
+  }
+  async function source(id){
+    const [m]=await lookupMovies([id]);
+    return m?{id:m.id,title:m.title,ruTitle:m.ruTitle,year:m.year,genres:m.genres,score:m.sourceScore,ratingsCount:m.ratingsCount}:null;
+  }
+  async function scenes(mode,candidates,rows,preferences){
+    const pending=new Set(candidates.map(c=>c.id)),now=Date.now();
+    const events=rows.map(e=>({id:e.jobId+':'+e.clipId,type:e.type,
+      ageSec:Math.max(0,Math.floor((now-e.at)/1000))})).filter(e=>pending.has(e.id));
+    return invoke('/v2/clips',{mode,candidates,events,preferences},r=>{
+      requireReply(r.items.length>0);
+      for(const m of r.items)requireReply(pending.delete(m.id)&&unit(m.score)
+        &&Number.isFinite(m.affinity)&&Math.abs(m.affinity)<=1&&Number.isInteger(m.seen)&&m.seen>=0
+        &&typeof m.reason==='string'&&typeof m.selected==='boolean'&&typeof m.disliked==='boolean');
+    });
+  }
+  return {source,lookupMovies,movies,scenes};
+}
