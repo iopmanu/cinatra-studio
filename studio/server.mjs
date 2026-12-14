@@ -83,7 +83,12 @@ async function work(){
       const child=spawn(env.PYTHON||'python3',args,{stdio:['ignore','ignore','pipe'],detached:true});
       let err='';
       child.stderr.on('data',chunk=>{err=(err+chunk).slice(-1500);});
-      const timer=setTimeout(()=>{try{process.kill(-child.pid,'SIGKILL')}catch{}},300000);
+      const timer=setTimeout(()=>{if(child.pid)try{process.kill(-child.pid,'SIGKILL')}catch{}},300000);
+      const progress=setInterval(()=>{
+        const count=Array.from({length:12},(_,idx)=>join(dir,'c'+String(idx+1).padStart(2,'0')+'.jpg')).filter(existsSync).length;
+        if(count){meta.progress=10+7*count;save(meta.id,meta)}
+      },1000);
+      child.once('close',()=>clearInterval(progress));
       child.once('error',e=>{clearTimeout(timer);fail(e)});
       child.once('close',code=>{clearTimeout(timer);if(code===0)ok();else fail(new Error(err || 'Timeout'))});
     });
@@ -157,20 +162,36 @@ function history(owner){
   }
   return recent;
 }
-async function getClips(job,owner,mode){
-  const a=load(job.id), recent=mode==='feed'?history(owner):[];
-  const cs=candidatesFor(job,a.clips,recent);
+function listJobs(owner){
+  const rows=query('SELECT meta FROM jobs WHERE owner=? ORDER BY at DESC').all(owner);
+  return [...rows.map(r=>JSON.parse(r.meta)),demoMeta()].filter(Boolean);
+}
+async function getClips(jobs,owner,mode){
+  const recent=mode==='feed'?history(owner):[];
+  const input=[], mapping=new Map(),models=new Set();
+  for (const job of jobs) {
+    const a=load(job.id);
+    models.add(a.engine);
+    const candidates=candidatesFor(job,a.clips,recent);
+    for(const [idx,features] of candidates.entries()){
+      // Overlap checks apply within a single timeline. Two uploads can share a movieId.
+      const key=job.id+':'+features.id;
+      mapping.set(key,{job,features,clip:a.clips[idx]});
+      input.push({...features,id:key,sourceId:job.id});
+    }
+  }
+  if (!input.length) return {model:'',engine:'',clips:[],historyCount:recent.length};
   let result;
-  try{result=await requestRanking(rank,cs,mode)}
+  try{result=await requestRanking(rank,input,mode)}
   catch(e){console.warn(e.message);ensure(false,503,'Сервис рекомендаций временно недоступен. Повторите запрос.')}
   const clips=result.items.map(({id,score,reason})=>{
-    const c=a.clips.find(x=>x.id===id), features=cs.find(x=>x.id===id);
-    const src='/media/'+job.id+'/'+id;
-    const selected=recent.some(e=>e.jobId===job.id && e.clipId===id && e.type==='select');
-    return {...features,selected,title:c.title,reason:c.reason,features:c.features,score,rankReason:reason,
+    const {job,features,clip:c}=mapping.get(id);
+    const src='/media/'+job.id+'/'+c.id;
+    const selected=recent.some(e=>e.jobId===job.id && e.clipId===c.id && e.type==='select');
+    return {...features,selected,jobId:job.id,jobTitle:job.title,title:c.title,reason:c.reason,features:c.features,score,rankReason:reason,
       src:src+'.mp4',poster:src+'.jpg'};
   });
-  return {model:a.engine,engine:result.engine,historyCount:recent.length,clips};
+  return {model:[...models].join(', '),engine:result.engine,historyCount:recent.length,clips};
 }
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.jpg':'image/jpeg',
   '.mp4':'video/mp4','.gif':'image/gif','.zip':'application/zip','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp'};
@@ -217,10 +238,8 @@ const server=createServer(async(req,res)=>{
       try{ready=(await fetch(rank+'/health',{signal:AbortSignal.timeout(1800)})).ok}catch{}
       return reply({status:ready?'ok':'degraded',ranker:ready,demo:!!demoMeta()},ready?200:503);
     }
-    if(route==='/api/jobs' && read){
-      const rows=query('SELECT meta FROM jobs WHERE owner=? ORDER BY at DESC').all(owner);
-      return reply({jobs:[...rows.map(r=>JSON.parse(r.meta)),demoMeta()].filter(Boolean)});
-    }
+    if(route==='/api/jobs' && read)return reply({jobs:listJobs(owner)});
+    if(route==='/api/feed' && read) return reply(await getClips(listJobs(owner).filter(j=>j.status==='ready'),owner,'feed'));
     if(route==='/api/jobs' && method==='POST')return reply(await upload(req,owner),202);
     const jobUrl=/^\/api\/jobs\/([a-z0-9-]+)(\/clips)?$/.exec(route);
     if(jobUrl){
@@ -232,7 +251,7 @@ const server=createServer(async(req,res)=>{
         purge(job.id);return reply({ok:true});
       }
       ensure(read&&job.status==='ready',409,'Подождите завершения анализа.');
-      return reply(await getClips(job,owner,url.searchParams.get('mode')==='feed'?'feed':'editor'));
+      return reply(await getClips([job],owner,url.searchParams.get('mode')==='feed'?'feed':'editor'));
     }
     if(route==='/api/events'&&method==='DELETE'){
       query('DELETE FROM events WHERE owner=?').run(owner);return reply({ok:true});
@@ -256,7 +275,10 @@ const server=createServer(async(req,res)=>{
       ensure(getJob(owner,media[1])?.status==='ready',404,'Нет доступа к клипу.');
       return sendFile(req,res,join(folder(media[1]),media[2]));
     }
-    if(read && env.COURSE_DIR && ['/demo.html','/demo.gif','/CINATRA.zip','/course/','/course'].includes(route)){
+    if (read && route==='/feed'){res.writeHead(302,{location:'/feed/'+url.search});return res.end();}
+    if (read && env.COURSE_DIR && route==='/course/'){res.writeHead(302,{location:'/course'});return res.end();}
+    if(read && env.COURSE_DIR && route==='/demo.html')res.setHeader('content-security-policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:");
+    if(read && env.COURSE_DIR && ['/demo.html','/demo.gif','/CINATRA.zip','/course/','/course','/demo.mp4','/semester.zip','/defense.mp4','/studio.zip'].includes(route)){
       return sendFile(req,res,join(env.COURSE_DIR,route.startsWith('/course')?'index.html':route.slice(1)));
     }
     if(read && /^\/(?:feed\/)?(?:[\w-]+\.(?:js|css|html|svg|webp|woff2))?$/.test(route)){

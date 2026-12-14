@@ -1,0 +1,177 @@
+:root {
+  color-scheme: dark;
+  --bg: #0e1012;
+  --panel: #17191d;
+  --rim: #303338;
+  --light: #f7f8f5;
+  --muted: #b9bec5;
+  --lime: #d0fa72;
+  --header: 76px;
+  --gap: clamp(14px, 2.5vh, 26px);
+}
+* { box-sizing: border-box }
+[hidden], #toast:empty, p:empty { display: none !important }
+body {
+  margin: 0; background: var(--bg); color: var(--light); overflow: hidden;
+  font: 15px/1.45 "OpenAI Sans", Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+h1,h2,p { margin: 0; overflow-wrap: anywhere }
+h2 { line-height: 1.2; letter-spacing: -.035em; font-weight: 650 }
+a { color: var(--lime); text-underline-offset: 4px }
+button,a { touch-action: manipulation }
+button,.brand,.header-actions,.meta,.eyebrow,.dialog-actions {
+  display: flex; align-items: center; gap: 10px;
+}
+button {
+  appearance: none; cursor: pointer; background: #202328; border: 1px solid #36393e;
+  font: inherit; font-size: 14px; font-weight: 550; border-radius: 10px;
+  justify-content: center; gap: 7px; color: inherit; min-height: 42px; padding: 9px 14px;
+}
+button:not(:disabled):hover { background: #2b2e35; border-color: #4f5256 }
+button:disabled { cursor: default; opacity: .46 }
+:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px }
+svg {
+  width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
+  stroke-linejoin: round; stroke-linecap: round; stroke-width: 1.8;
+}
+.app-header {
+  display: flex; align-items: center; justify-content: space-between;
+  height: var(--header); padding: 0 clamp(18px,4.6vw,76px);
+  background: #121417; border-bottom: 1px solid var(--rim);
+}
+.brand {
+  color: inherit; font-size: 19px; text-decoration: none; font-weight: 800;
+  letter-spacing: .13em; line-height: 1; min-height: 42px;
+}
+.brand i { margin-left: 8px; width: 22px; height: 20px; transform: skew(-21deg); border-inline: 8px solid var(--lime) }
+.brand:hover { color: var(--lime) }
+#history { background: transparent; border-color: transparent; color: var(--muted) }
+#history:hover { color: var(--light) }
+#refresh span { margin-left: -3px }
+.feed {
+  height: calc(100dvh - var(--header)); overflow-y: auto; overflow-x: hidden;
+  scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain;
+}
+.feed:focus-visible { outline-offset: -3px }
+.card {
+  position: relative; isolation: isolate; overflow: hidden;
+  min-height: 100%; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center;
+  scroll-snap-align: start; scroll-snap-stop: always;
+  padding: var(--gap) 80px calc(var(--gap) + env(safe-area-inset-bottom));
+}
+.ambient-bg {
+  position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1;
+  object-fit: cover; opacity: .28; filter: blur(60px) saturate(1.6);
+  transform: scale(1.15); pointer-events: none;
+}
+.scene {
+  width: min(100%, 1100px, max(520px, (100dvh - var(--header) - 240px) * 1.7778));
+  min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap);
+}
+.eyebrow {
+  min-width: 0; color: var(--muted); font-weight: 600; font-size: 12px;
+  letter-spacing: .07em; text-transform: uppercase; gap: 14px;
+}
+.counter { color: var(--lime); white-space: nowrap }
+.source { display: block; min-width: 0; color: var(--light); font-size: 14px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; text-transform: none; letter-spacing: normal; text-decoration-thickness: 1px }
+.source:hover { color: var(--lime) }
+.time { margin-left: auto; font: 14px/1.4 ui-monospace, monospace; color: var(--light); white-space: nowrap }
+.video-wrap {
+  position: relative; overflow: hidden; border-radius: 18px; background: #07080a;
+  aspect-ratio: 16 / 9; box-shadow: 0 18px 60px -30px #000b; width: 100%;
+  display: grid; place-items: center;
+}
+.video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
+.play-overlay {
+  position: absolute; border: none; border-radius: 0; inset: 0; background: transparent;
+}
+.play-overlay:not(:disabled):hover { background: transparent }
+.play-overlay:focus-visible { outline-offset: -4px }
+.play-overlay svg {
+  width: clamp(56px, 6vw, 76px); height: auto; padding: 15px; border-radius: 50%;
+  color: var(--light); background: #0e101291; backdrop-filter: blur(14px);
+  border: 1px solid #ffffff75; box-shadow: 0 3px 20px #0003;
+}
+.play-overlay:is(:hover,:focus-visible) svg { color: #19200e; background: var(--lime); border-color: transparent }
+.unavailable { padding: 15px; text-align: center; color: var(--muted) }
+.meta { align-items: start; justify-content: space-between; gap: 16px }
+.meta h2 { font-size: clamp(22px, 2.2vw, 32px) }
+.caption { margin-top: 8px }
+.why { color: var(--muted); margin-top: 5px; font-size: 14px }
+.credit { color: var(--muted); margin-top: 8px; font-size: 11px }
+.interest { min-width: 138px; flex: none }
+.interest[aria-pressed=true], #close { background: var(--lime); color: #19200e; border-color: transparent }
+.interest[aria-pressed=true]:hover, #close:hover { background: #e2ffa3 }
+.interest[aria-pressed=true] svg { fill: currentColor }
+nav {
+  display: grid; gap: 10px; position: fixed; right: 20px;
+  top: calc(50% + var(--header) / 2); transform: translateY(-50%);
+}
+nav button { width: 44px; height: 44px; padding: 0; border-radius: 50% }
+dialog { width: min(92vw,465px); padding: 24px; border: 1px solid var(--rim); border-radius: 18px; background: var(--panel) }
+dialog::backdrop { background: #050609bf; backdrop-filter: blur(6px) }
+dialog p { margin-top: 12px; color: var(--muted) }
+.dialog-actions { margin-top: 24px; justify-content: space-between; flex-wrap: wrap }
+#reset { color: #ffc2b1 }
+#empty {
+  position: fixed; inset: var(--header) 0 0; padding: 16px;
+  display: grid; gap: 14px; justify-items: center; align-content: center; text-align: center;
+}
+#toast {
+  position: fixed; bottom: max(25px, env(safe-area-inset-bottom)); left: 50%;
+  width: max-content; max-width: 92vw; text-align: center; transform: translateX(-50%);
+  background: var(--panel); padding: 12px 18px; pointer-events: none;
+  border: 1px solid var(--rim); border-radius: 12px; box-shadow: 0 10px 30px #0006;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .feed { scroll-behavior: smooth }
+  button,.play-overlay svg { transition: color .15s, background-color .15s, border-color .15s }
+}
+@media (max-width: 720px) {
+  :root { --header: 62px }
+  .app-header { padding: 0 14px }
+  .brand { font-size: 15px; gap: 6px }
+  .brand i { display: none }
+  .header-actions { gap: 0 }
+  #history,#refresh { font-size: 13px; padding-inline: 9px }
+  #refresh span,#history svg { display: none }
+  .card { padding: 18px 16px calc(80px + env(safe-area-inset-bottom)) }
+  .scene { width: 100%; gap: 18px }
+  .eyebrow { font-size: 11px; gap: 10px }
+  .source { font-size: 13px }
+  .source:not([hidden]) + .seen { display: none }
+  .time { font-size: 12px; letter-spacing: 0 }
+  .video-wrap { border-radius: 13px; aspect-ratio: auto; height: clamp(48vw,40dvh,100vw) }
+  .meta { display: grid; font-size: 14px }
+  .why { font-size: 13px }
+  nav {
+    inset: auto 16px calc(16px + env(safe-area-inset-bottom)) auto;
+    transform: none; display: flex; gap: 8px;
+  }
+  #toast { bottom: calc(68px + env(safe-area-inset-bottom)); font-size: 14px }
+}
+@media (max-width: 365px) {
+  .app-header { padding: 0 9px }
+  #history,#refresh { padding-inline: 6px }
+  .brand { letter-spacing: .04em }
+  .seen { display: none }
+}
+@media (max-width: 720px) and (max-height: 730px) {
+  .video-wrap { height: 31dvh }
+}
+@media (max-height: 600px) {
+  :root { --header: 52px; --gap: 10px }
+  .scene { gap: 10px }
+  .video-wrap { height: max(150px, 45dvh); aspect-ratio: auto }
+  .feed { scroll-snap-type: y proximity }
+}
+@media (max-height: 500px) and (min-width: 721px) {
+  .scene { width: min(100%, 950px); grid-template-columns: 1.35fr 1fr; align-items: center; gap: 12px 20px }
+  .eyebrow { grid-column: 1 / -1 }
+  .video-wrap { height: 62dvh }
+  .meta { display: grid; font-size: 13px; gap: 12px }
+  .why { font-size: 13px }
+  .interest { justify-self: start }
+}

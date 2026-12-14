@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101113">
+  <title>CINATRA · Короткие видео</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" type="module"></script>
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="/" aria-label="CINATRA, в студию">
+      <svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+      <i></i><span>CINATRA</span>
+    </a>
+    <div class="header-actions">
+      <button id="history">
+        <svg viewBox="0 0 24 24"><path d="M3 9a9 9 0 1 1 1 8M3 3v6h6m3-2v5l3 2"/></svg>
+        История
+      </button>
+      <button id="refresh" disabled>
+        <svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 0 1 17-2m0-5v6h-6m7 5A9 9 0 0 1 4 16m0 5v-6h6"/></svg>
+        Обновить<span>ленту</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="feed" class="feed" aria-label="Короткие видео" tabindex="0"></main>
+  <section id="empty" role="status">
+    <h1>Открываем ленту…</h1>
+    <p></p>
+    <a href="/">В студию</a>
+  </section>
+  <nav aria-label="Перелистывание сцен" hidden>
+    <button id="prev" aria-label="Предыдущая сцена" title="Предыдущая сцена">
+      <svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg>
+    </button>
+    <button id="next" aria-label="Следующая сцена" title="Следующая сцена">
+      <svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg>
+    </button>
+  </nav>
+
+  <template id="card-template">
+    <article class="card">
+      <img class="ambient-bg" alt="" loading="lazy" hidden>
+      <div class="scene">
+        <div class="eyebrow">
+          <span class="counter"></span>
+          <a class="source" href="/feed/" hidden>Все видео</a>
+          <span class="seen" hidden>Просмотрено</span>
+          <span class="time"></span>
+        </div>
+        <div class="video-wrap">
+          <video class="video" playsinline preload="none"></video>
+          <button class="play-overlay" aria-label="Смотреть сцену">
+            <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7Z" fill="currentColor"/></svg>
+          </button>
+          <p class="unavailable" role="alert" hidden>
+            Эта сцена не воспроизводится. Перейдите к следующей.
+          </p>
+        </div>
+        <footer class="meta">
+          <div>
+            <h2></h2>
+            <p class="caption"></p>
+            <p class="why"></p>
+            <p class="credit" hidden>Earth Science and Remote Sensing Unit, NASA Johnson Space Center · eol.jsc.nasa.gov</p>
+          </div>
+          <button class="interest" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M12 21 3.5 12C-2 5 6 0 12 6c6-6 14-1 8.5 6Z"/></svg>
+            <span>Интересно</span>
+          </button>
+        </footer>
+      </div>
+    </article>
+  </template>
+
+  <dialog aria-labelledby="privacy-title">
+    <h2 id="privacy-title">История просмотров</h2>
+    <p id="history-count"></p>
+    <p>Когда вы запускаете сцену, досматриваете её или меняете отметку «Интересно», студия сохраняет это действие на сервере для вашего браузера. Прокрутка не учитывается. История хранится до семи дней, для загруженных видео — до 24 часов.</p>
+    <p>Нажмите «Обновить ленту», чтобы учесть новые действия. Сброс удалит историю и отметки для всех видео этого браузера.</p>
+    <div class="dialog-actions">
+      <button id="reset">Сбросить историю</button>
+      <button id="close" autofocus>Закрыть</button>
+    </div>
+  </dialog>
+  <div id="toast" role="status"></div>
+  <noscript>Для просмотра коротких видео включите JavaScript.</noscript>
+</body>
+</html>
