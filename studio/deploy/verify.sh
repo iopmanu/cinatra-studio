@@ -14,12 +14,23 @@ import { access, constants } from 'node:fs/promises';
 const { RANK_URL, STUDIO_DIR } = process.env;
 const health = await fetch('http://127.0.0.1:3000/api/health', {signal: AbortSignal.timeout(5000)});
 assert.equal(health.status, 200);
-for (const path of ['/', '/app.js', '/feed/', '/feed/app.js']) {
+for (const path of ['/', '/app.js', '/feed/', '/feed/app.js', '/movies/', '/movies/app.js']) {
   const res = await fetch('http://127.0.0.1:3000' + path, {signal: AbortSignal.timeout(5000)});
   assert.equal(res.status, 200, path);
   assert.ok((await res.text()).length > 0, path);
 }
 await access(STUDIO_DIR, constants.W_OK);
+const catalog = await fetch('http://127.0.0.1:3000/api/movies?limit=2');
+assert.equal(catalog.status, 200);
+const movies = await catalog.json();
+assert.equal(movies.engine, 'cinatra-core/movies-v2');
+if (movies.available) assert.equal(movies.items.length, Math.min(movies.catalogSize, 2));
+console.log('MovieLens:', movies.available ? movies.catalogSize : 'offline, see SOURCE.md');
+const scenes = await fetch('http://127.0.0.1:3000/api/feed');
+assert.equal(scenes.status, 200);
+const feed = await scenes.json();
+if (feed.clips.length) assert.equal(feed.engine, 'cinatra-core/scenes-v2');
+console.log('Scenes:', feed.clips.length);
 const common = { quality: 0.5, sourceScore: 0.5, affinity: 0, seen: 0 };
 const result = await fetch(RANK_URL + '/rank', {
   method: 'POST', signal: AbortSignal.timeout(5000),

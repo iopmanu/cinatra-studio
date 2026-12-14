@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0e1012">
+  <link rel="icon" href="data:,">
+  <title>Фильмы · CINATRA</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="7.6"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5 19 19M5 19 19 5"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21 4 13A5.8 5.8 0 0 1 12 4.6 5.8 5.8 0 0 1 20 13Z"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4 20 12 7 20Z"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16m10-16v16M3 9h4m10 0h4M3 15h4m10 0h4M7 12h10"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m10 4 2 6 6 2-6 2-2 6-2-6-6-2 6-2Zm9-2v5m-2.5-2.5h5M19 17v4m-2-2h4"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 1 1 16 0"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 9a9 9 0 1 1 1 8M3 3v6h6"/></symbol>
+    <!-- Original geometries, coloured per film. The movie cards don't request third-party artwork. -->
+    <symbol id="art-sunset" viewBox="0 0 240 190">
+      <circle fill="var(--glow)" cx="138" cy="83" r="57"/>
+      <path fill="var(--base)" d="M0 128 60 88 92 97 151 66 180 88 225 61 240 62V190H0Z"/>
+      <path fill="var(--mid)" d="M0 106 36 89 97 127 183 110 240 83V190H0Z"/>
+      <path fill="var(--ink)" d="M0 121 62 98 120 133 192 120 240 103V190H0Z"/>
+      <path stroke="var(--glow)" stroke-width=".9" fill="none" d="m43 43 7 2 6-7m7-7 6 3 7-9m0 24 5 2 5-5"/>
+    </symbol>
+    <symbol id="art-cosmos" viewBox="0 0 240 190">
+      <g transform="rotate(-31 120 80)">
+        <circle cx="121" cy="78" r="53" fill="var(--glow)"/>
+        <path fill="var(--mid)" d="M120 25C98 65 83 126 141 127A53 53 0 0 1 120 25Z"/>
+        <g fill="none" stroke="var(--glow)">
+          <ellipse cx="120" cy="78" rx="116" ry="14" stroke-width="1.5"/>
+          <ellipse cx="120" cy="78" rx="124" ry="16" stroke-width=".5"/>
+        </g>
+        <path d="M56 90Q120 96 183 90" fill="none" stroke="var(--base)" stroke-width="3"/>
+      </g>
+      <path fill="var(--glow)" d="M43 56v6h6l-6 1v6l-1-6-6-1h6ZM186 25v6h6l-6 1v6l-1-6-6-1h6Z"/>
+      <circle cx="188" cy="109" r="6" fill="var(--mid)"/>
+      <circle cx="57" cy="38" r="3" fill="var(--glow)"/>
+    </symbol>
+    <symbol id="art-noir" viewBox="0 0 240 190">
+      <path fill="var(--ink)" d="M0 0h82L31 190H0Zm175 0h65v190H124Z"/>
+      <path fill="var(--mid)" d="M34 0h84L59 190H0v-43ZM171 0h56l-59 190H112Z"/>
+      <path fill="var(--glow)" d="M70 81Q126 18 183 67Q121 128 70 81"/>
+      <circle fill="var(--ink)" cx="127" cy="73" r="22"/>
+      <circle fill="var(--glow)" cx="119" cy="62" r="5"/>
+      <path stroke="var(--glow)" fill="none" stroke-width="1" d="M62 79Q126 3 191 65M78 91Q139 134 192 64"/>
+    </symbol>
+    <symbol id="art-cinema" viewBox="0 0 240 190">
+      <circle cx="150" cy="49" r="93" fill="var(--mid)"/>
+      <path fill="var(--glow)" d="M18 134 137 18 228 113 213 190H64Z"/>
+      <path fill="var(--base)" d="m83 73 54-55 48 50-1 122H80Z"/>
+      <path fill="var(--ink)" d="m92 95 47-42 45 37v100H92Z"/>
+      <path fill="var(--mid)" d="m117 98 23-25 22 23v94h-44Z"/>
+      <path fill="var(--glow)" d="m134 105 7-12 5 11v86h-13Z"/>
+    </symbol>
+    <symbol id="art-arch" viewBox="0 0 240 190">
+      <path fill="var(--mid)" d="M33 190V115a86 86 0 0 1 172 0v75Z"/>
+      <path fill="var(--glow)" d="M62 190V98a58 58 0 0 1 116 0v92Z"/>
+      <path fill="var(--base)" d="M79 190V90a42 42 0 0 1 84 0v100Z"/>
+      <path fill="var(--ink)" d="M92 190V84a30 30 0 0 1 60 0v106Z"/>
+      <circle fill="var(--glow)" cx="122" cy="76" r="12"/>
+      <path fill="var(--mid)" d="M74 190 120 85 132 190Z"/>
+    </symbol>
+    <symbol id="art-scape" viewBox="0 0 240 190">
+      <circle cx="80" cy="57" r="40" fill="var(--glow)"/>
+      <path fill="var(--mid)" d="M0 106V51H35V88H72V64H85V95H120V62H136V29H147V51H198V40H220V63H240V190H0Z"/>
+      <path fill="var(--ink)" d="M0 71H28V108H68V60H78V83H96V103H159V36H191V71H204V59H240V190H0Z"/>
+      <path stroke-width="2.5" stroke="var(--glow)" fill="none" stroke-dasharray="2 4" d="M163 42V62M170 56V86M182 35V76M222 70V110M230 66V90M14 82V100M83 88V118M89 88V103M128 69V99"/>
+    </symbol>
+    <symbol id="art-eclipse" viewBox="0 0 240 190">
+      <g transform="rotate(-35 125 90)">
+        <circle fill="var(--mid)" cx="86" cy="79" r="64"/>
+        <circle fill="var(--glow)" cx="165" cy="79" r="64"/>
+        <path fill="var(--ink)" d="M125.5 29A64 64 0 0 1 125.5 129A64 64 0 0 1 125.5 29"/>
+        <path stroke-width="1" fill="none" stroke="var(--glow)" d="M0 79H119M131 79H240"/>
+      </g>
+    </symbol>
+    <symbol id="art-blade" viewBox="0 0 240 190">
+      <path fill="var(--mid)" d="m0 71 220-71h20v12L0 106Z"/>
+      <path fill="var(--ink)" d="m0 150 240-112v44L0 180Z"/>
+      <path fill="var(--glow)" d="m0 98 184-62-49 42 105-28-162 67 42-49Z"/>
+      <path stroke-width="1" stroke="var(--glow)" fill="none" d="m0 84 203-74m-83 98 120-43"/>
+    </symbol>
+  </svg>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="/movies/" aria-label="CINATRA, каталог фильмов"><i></i>CINATRA</a>
+      <nav aria-label="Разделы">
+        <a href="/movies/" aria-current="page">Фильмы</a>
+        <a href="/feed/">Клипы</a>
+        <a href="/">Студия</a>
+      </nav>
+      <div class="search">
+        <form role="search" id="searchForm">
+          <svg aria-hidden="true"><use href="#i-search"/></svg>
+          <input type="search" id="query" role="combobox" aria-label="Поиск фильмов по названию" aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false" autocomplete="off" placeholder="Фильм на русском или английском" maxlength="90">
+          <button type="button" id="clearQuery" class="icon" aria-label="Очистить поиск" hidden><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+        </form>
+        <div role="listbox" id="suggestions" aria-label="Варианты названий" hidden></div>
+      </div>
+      <button id="openProfile" class="action"><svg aria-hidden="true"><use href="#i-person"/></svg>Мои оценки<span id="profileCount">0</span></button>
+    </div>
+  </header>
+  <main class="wrap">
+    <section id="feature" hidden aria-label="Коллекция с клипами">
+      <div id="showcase"></div>
+      <div id="previews" role="group" aria-label="Другие фильмы с клипами"></div>
+    </section>
+    <section id="catalog" aria-labelledby="title">
+      <div class="heading">
+        <h1 id="title">Что посмотреть</h1>
+        <div id="mode" role="group" aria-label="Учитывать ли оценки">
+          <button id="personal" aria-pressed="true"><svg aria-hidden="true"><use href="#i-spark"/></svg>Для меня</button>
+          <button id="plain" aria-pressed="false">Без истории</button>
+        </div>
+      </div>
+      <div id="taste" hidden></div>
+      <div class="context">
+        <p id="explain"></p>
+        <button class="text" id="compare" aria-haspopup="dialog" hidden>Сравнить списки <svg aria-hidden="true"><use href="#i-right"/></svg></button>
+      </div>
+      <div id="genres" aria-label="Жанры" role="group"></div>
+      <div id="error" class="empty" role="alert" hidden>
+        <h2>Не удалось загрузить каталог</h2>
+        <p id="errorText"></p>
+        <button id="retry" class="action">Попробовать ещё раз</button>
+      </div>
+      <div id="loading" role="status"><span></span>Загружаем фильмы…</div>
+      <p class="sr" id="live" aria-live="polite"></p>
+      <div id="results"></div>
+      <div id="empty" class="empty" hidden>
+        <h2>Ничего не найдено</h2>
+        <p>Попробуйте другое название или снимите фильтр жанра.</p>
+        <button class="action" id="resetSearch">Показать все фильмы</button>
+      </div>
+      <button id="more" hidden class="action">Показать ещё <svg aria-hidden="true"><use href="#i-down"/></svg></button>
+    </section>
+  </main>
+  <footer class="wrap">
+    <p>Источники данных о фильмах — MovieLens, GroupLens Research. Декоративные обложки созданы для каталога CINATRA.</p>
+    <a href="/">Перейти в студию <svg aria-hidden="true"><use href="#i-right"/></svg></a>
+  </footer>
+  <dialog id="profile" aria-labelledby="profileTitle">
+    <div class="dialog-head">
+      <h2 id="profileTitle">Мои оценки</h2>
+      <button class="icon" data-close aria-label="Закрыть"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <p class="sub" id="privacy"></p>
+    <div id="profileList"></div>
+    <button class="action" id="resetProfile"><svg aria-hidden="true"><use href="#i-reset"/></svg>Сбросить оценки</button>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">Сбросить оценки фильмов?</h2>
+    <p id="scope" class="sub">Удалим все оценки фильмов и историю действий с клипами в этом браузере. Восстановить их не получится.</p>
+    <div class="actions">
+      <button class="action" data-close autofocus>Отмена</button>
+      <button id="reset" class="action primary">Сбросить</button>
+    </div>
+  </dialog>
+  <dialog id="details" aria-labelledby="detailsTitle">
+    <div class="dialog-head">
+      <span class="overline">Фильм</span>
+      <button class="icon" data-close aria-label="Закрыть"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div id="movie"></div>
+  </dialog>
+  <dialog id="comparison" aria-labelledby="comparisonTitle">
+    <div class="dialog-head">
+      <h2 id="comparisonTitle">Как изменился список</h2>
+      <button class="icon" data-close aria-label="Закрыть"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <p id="difference" class="sub"></p>
+    <div id="sides"></div>
+  </dialog>
+  <div id="toast" hidden>
+    <span id="message" role="status"></span>
+    <button id="undo" class="text" hidden>Отменить</button>
+    <button id="dismiss" class="icon" aria-label="Закрыть уведомление"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <noscript>Для работы с каталогом включите JavaScript.</noscript>
+</body>
+</html>

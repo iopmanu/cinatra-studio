@@ -39,5 +39,7 @@ Thumbs.db
 # CINATRA Studio local media, weights and user state
 studio/.data/
 studio/demo/
+studio/showcase/
+studio/catalog/
 studio/models/
 *.sqlite*

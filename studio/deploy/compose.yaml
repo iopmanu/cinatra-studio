@@ -9,6 +9,12 @@ services:
         java_src: ${CINATRA_RANKER_REPO:-../../../ranker}
     environment:
       CLIP_RANKER_HOST: 0.0.0.0
+      CINATRA_MOVIELENS: /catalog
+    volumes:
+      - type: bind
+        source: ${CINATRA_MOVIELENS:-./empty}
+        target: /catalog
+        read_only: true
     networks: [ranking]
     init: true
     restart: unless-stopped
@@ -32,7 +38,7 @@ services:
       STUDIO_DEMO: /app/studio/demo
       DEMO_TITLE: ${DEMO_TITLE:-Земля с орбиты}
       RANK_URL: http://ranker:8791
-      CINATRA_MOVIELENS: /catalog
+      STUDIO_SHOWCASE: /app/studio/showcase
       CINATRA_MODELS: /app/models
       PYTHON: /usr/local/bin/python
     ports:
@@ -45,8 +51,8 @@ services:
         target: /app/studio/demo
         read_only: true
       - type: bind
-        source: ${CINATRA_MOVIELENS:-./empty}
-        target: /catalog
+        source: ${STUDIO_SHOWCASE:-../showcase}
+        target: /app/studio/showcase
         read_only: true
     init: true
     restart: unless-stopped
