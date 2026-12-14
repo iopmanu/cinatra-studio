@@ -1,0 +1,10 @@
+**
+!requirements.txt
+!analyze.py
+!harness.py
+!*.mjs
+*.test.mjs
+!web/
+!web/**
+!feed/
+!feed/**

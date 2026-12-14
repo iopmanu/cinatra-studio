@@ -1,0 +1,39 @@
+#!/bin/sh
+# Run from a host that has access to this Compose project. Does not create user events.
+set -eu
+cd "$(dirname "$0")"
+docker compose config --quiet
+docker compose ps
+if docker compose port ranker 8791 2>/dev/null | grep -q .; then
+  echo "Unexpected host port on the private Java service" >&2
+  exit 1
+fi
+docker compose exec -T web node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import { access, constants } from 'node:fs/promises';
+const { RANK_URL, STUDIO_DIR } = process.env;
+const health = await fetch('http://127.0.0.1:3000/api/health', {signal: AbortSignal.timeout(5000)});
+assert.equal(health.status, 200);
+for (const path of ['/', '/app.js', '/feed/', '/feed/app.js']) {
+  const res = await fetch('http://127.0.0.1:3000' + path, {signal: AbortSignal.timeout(5000)});
+  assert.equal(res.status, 200, path);
+  assert.ok((await res.text()).length > 0, path);
+}
+await access(STUDIO_DIR, constants.W_OK);
+const common = { quality: 0.5, sourceScore: 0.5, affinity: 0, seen: 0 };
+const result = await fetch(RANK_URL + '/rank', {
+  method: 'POST', signal: AbortSignal.timeout(5000),
+  headers: {'content-type': 'application/json'},
+  body: JSON.stringify({mode:'editor', candidates:[
+    {...common, id:'a', start:0, end:10, appeal:0.1},
+    {...common, id:'b', start:1, end:11, appeal:0.9},
+    {...common, id:'c', start:12, end:20, appeal:0.5}
+  ]})
+});
+assert.equal(result.status, 200);
+const {items,engine} = await result.json();
+assert.deepEqual(items.map(x=>x.id), ['b','c']);
+console.log('Node → Java OK:', engine);
+JS
+docker compose exec -T web python -c 'import analyze; analyze.models(); analyze.clip_model(); print("CLIP OK")'
+docker compose exec -T web ffmpeg -hide_banner -encoders 2>/dev/null | grep -w libx264
