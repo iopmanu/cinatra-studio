@@ -37,6 +37,38 @@ class SceneTests(unittest.TestCase):
         self.assertEqual(silent["audioDb"], -100)
 
 
+
+class TopicTests(unittest.TestCase):
+    def topic(self, coarse, detail, center=None, contrast=.2):
+        base = np.zeros((len(worker.LABELS), 2))
+        scenes = np.zeros((len(worker.SCENES), 2))
+        for key, value in coarse.items():
+            base[list(worker.LABELS).index(key), 0] = value
+        for key, value in detail.items():
+            scenes[list(worker.SCENES).index(key), 0] = value
+        if center:
+            scenes[list(worker.SCENES).index(center), 1] = .3
+        return worker.topic(np.array([1., 0.]), np.array([0., 1.]), base, scenes, contrast)
+
+    def test_visual_subject_instead_of_medium(self):
+        label, _, _, policy = self.topic({"Анимация": .31}, {"Кошка": .28})
+        self.assertEqual((label, policy), ("Кошка", "scene"))
+
+    def test_concrete_base_survives_near_tie(self):
+        label, _, _, policy = self.topic({"Море": .29}, {"Море": .291})
+        self.assertEqual((label, policy), ("Море", "base"))
+
+    def test_decline_weak_flat_or_conflicting_signals(self):
+        self.assertEqual(self.topic({}, {"Кошка": .18})[-1], "uncertain")
+        self.assertEqual(self.topic({}, {"Кошка": .31}, contrast=0)[-1], "contrast")
+        self.assertEqual(self.topic({}, {"Поезд": .3, "Кошка": .299}, "Дождь")[-1], "uncertain")
+        self.assertEqual(self.topic({}, {"Поезд": .3, "Кошка": .299}, "Поезд")[-1], "scene")
+
+    def test_related_objects_back_off_to_family(self):
+        label, _, _, policy = self.topic({"Транспорт": .26}, {"Поезд": .3, "Автомобили": .299})
+        self.assertEqual((label, policy), ("Транспорт", "family"))
+
+
 class MediaTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -80,6 +112,7 @@ class MediaTests(unittest.TestCase):
         self.assertEqual(len(data["clips"]), 3)
         for clip in data["clips"]:
             self.assertTrue(0 <= clip["appeal"] <= 1)
+            self.assertEqual(clip["features"]["labelPolicy"], "contrast")
             for key in ("videoEmbedding", "imageEmbedding", "textEmbedding"):
                 self.assertEqual(len(clip[key]), 512)
                 self.assertAlmostEqual(np.linalg.norm(clip[key]), 1, delta=.00001)

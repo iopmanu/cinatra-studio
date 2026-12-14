@@ -41,6 +41,92 @@ LABELS = {
     "Космос": "the stars in outer space", "Луна": "the moon over the horizon",
     "Станция": "solar panels of the international space station",
 }
+SCENES = {
+    "Горный пейзаж": "mountains and valleys", "Скалы": "jagged rock formations",
+    "Улица": "a street with buildings", "Городские крыши": "rooftops and towers of an old city",
+    "Небоскрёбы": "skyscrapers", "Рынок": "a merchant and stalls at a street market",
+    "Закат": "orange sunset over the horizon", "Море": "waves on the ocean",
+    "Лес": "trees in a forest", "Ручей": "a stream in the woods",
+    "Пустыня": "sand dunes in the desert", "Поле": "a grassy field",
+    "Снег": "a snowy mountain landscape", "Водопад": "a waterfall",
+    "Дождь": "rain falling", "Огонь": "a blazing fire",
+    "Бег": "people running together outdoors", "Диалог": "two people talking to each other",
+    "Крупный план лица": "a close-up of a human face",
+    "Толпа": "people gathered in a crowd",
+    "Люди в костюмах": "a group of actors in old fashioned costumes",
+    "Танец": "a couple dancing at a party", "Концерт": "a live concert",
+    "Соревнование": "a sporting event", "Футбол": "a soccer match",
+    "Зрители": "an audience in the stands",
+    "Кошка": "a cat", "Собака": "a dog", "Лошади": "horses",
+    "Птицы": "birds", "Крылатое существо": "a small fantasy creature with wings",
+    "Подъём по лестнице": "a person climbing up a ladder or stairs", "Мебель": "chairs and furniture in a room",
+    "Багаж": "a suitcase with luggage", "Комод": "a wooden cabinet with open drawers",
+    "Кухня": "a kitchen", "Спальня": "a bedroom", "Офис": "an office",
+    "Библиотека": "bookshelves in a library", "Еда": "a meal on a table",
+    "Автомобили": "cars on the road", "Велосипед": "a bicycle",
+    "Поезд": "a train on railway tracks", "Самолёт": "a passenger airplane in flight",
+    "Корабль": "a ship at sea", "Космический корабль": "a spaceship",
+    "Лунный пейзаж": "the rocky surface of the moon",
+    "Планета в небе": "a planet in the night sky",
+    "Титры": "a text title on a plain solid background", "Дорожный знак": "a road sign with text on it",
+    "Карта": "a map of the world", "Диаграмма": "a graph with data and numbers",
+    "Экран компьютера": "a desktop computer monitor on a desk", "Абстракция": "abstract shapes and patterns",
+}
+
+# Keep the original batch intact. Dynamic int8 quantization depends on its neighbours.
+# For objects and actions, vary the capture style without changing the subject.
+STYLES = ("a photo of {}", "a scene from a film featuring {}",
+          "a still from a black and white movie showing {}", "a scene from an animated movie featuring {}")
+BROAD = {"Животные", "Транспорт", "Анимация", "Графика", "Интерьер", "Текст"}
+FAMILIES = {
+    "Животные": {"Кошка", "Собака", "Лошади", "Птицы", "Крылатое существо"},
+    "Транспорт": {"Автомобили", "Велосипед", "Поезд", "Самолёт", "Корабль"},
+}
+# Cosine thresholds are uncalibrated safeguards for this model, not probabilities.
+NEAR_TIE = .002
+MIN_SIMILARITY = .22
+
+
+def scene_bank(text):
+    variants = np.stack([text([style.format(cue) for cue in SCENES.values()]) for style in STYLES])
+    result = unit(variants.mean(0))
+    # Film-style prompts often predict title cards on any archival film.
+    index = list(SCENES).index("Титры")
+    result[index] = variants[0, index]
+    return result
+
+
+def topic(video, center, base, scenes, contrast):
+    """Compare visual vectors only. Metadata is added to the text embedding downstream."""
+    coarse = base @ video
+    detail = scenes @ video
+    first, second = np.argsort(-detail)[:2]
+    best = int(coarse.argmax())
+    broad = list(LABELS)[best]
+    label, runner = list(SCENES)[first], list(SCENES)[second]
+    high = max(coarse[best], detail[first])
+    unknown = ("Тема не определена", high, "an unidentified scene", "uncertain")
+    if contrast < .01:
+        return "Низкий контраст", high, "a low contrast frame", "contrast"
+    if high < MIN_SIMILARITY:
+        return unknown
+    # An existing concrete label wins a tie. Refine generic style/genre matches.
+    if broad not in BROAD and coarse[best] >= detail[first] - NEAR_TIE:
+        return broad, coarse[best], LABELS[broad], "base"
+    if detail[first] < MIN_SIMILARITY:
+        return unknown
+    if detail[first] - detail[second] < NEAR_TIE:
+        for name, members in FAMILIES.items():
+            if label in members and runner in members:
+                score = coarse[list(LABELS).index(name)]
+                if score >= MIN_SIMILARITY:
+                    return name, score, LABELS[name], "family"
+                return unknown
+        if int((scenes @ center).argmax()) not in (first, second):
+            return unknown
+    return label, detail[first], SCENES[label], "scene"
+
+
 FPS = 2
 AUDIO_RATE = 8000
 FF_INPUT = ["-v", "error", "-protocol_whitelist", "file", "-format_whitelist",
@@ -214,8 +300,9 @@ def analyze(path, out, title="", description=""):
     image, text = clip_model()
     prompts = ["a photo of " + cue for cue in LABELS.values()]
     taxonomy = text(prompts)
+    scenes = scene_bank(text)
     meta = (title[:160] + " " + description[:512]).strip()
-    context = text([p + ". " + meta for p in prompts]) if meta else taxonomy
+    cues = []
     clips = []
     for i, (a, b) in enumerate(regions, 1):
         selected = frames[round(a * FPS):round(b * FPS)]
@@ -223,26 +310,36 @@ def analyze(path, out, title="", description=""):
         indices = np.rint(np.linspace(0, len(selected)-1, 3)).astype(int)
         vectors = image(selected[indices])
         pooled = unit(vectors.mean(axis=0))
-        sims = taxonomy @ pooled
-        label_ix = int(sims.argmax())
-        label = list(LABELS)[label_ix]
+        label, similarity, cue, policy = topic(pooled, vectors[1], taxonomy, scenes, features["contrast"])
+        cues.append("a photo of " + cue)
         change = float(np.clip(1 - vectors[0] @ vectors[-1], 0, 1))
-        features.update(label=label, clipSimilarity=round(float(sims[label_ix]), 5),
+        features.update(label=label, labelPolicy=policy, clipSimilarity=round(float(similarity), 5),
                         semanticChange=round(change, 5), frameCount=len(selected))
         # Transparent prioritisation heuristic, not a probability of engagement.
         movement = min(1, features["motion"] / .09)
         sound = .5 if features["audioDb"] is None else float(np.clip((features["audioDb"] + 55) / 35, 0, 1))
-        semantic = float(np.clip((sims[label_ix] - .15) / .16, 0, 1))
+        semantic = float(np.clip((similarity - .15) / .16, 0, 1))
+        if policy in ("uncertain", "contrast"):
+            semantic = 0
         appeal = .35 * quality + .2 * movement + .15 * min(1, change / .25) + .2 * semantic + .1 * sound
         reason = "Динамичный фрагмент" if movement >= .55 else "Спокойный фрагмент"
-        reason += f". Ближайшая тема CLIP — «{label}»."
+        if policy == "uncertain":
+            reason += ". Тему стоит уточнить при просмотре."
+        elif policy == "contrast":
+            reason += ". Контраст слишком низкий для выбора темы."
+        else:
+            reason += f". Тема по оценке CLIP — «{label}»."
         cid = f"c{i:02d}"
         export(path, out / cid, a, b)
         clips.append(dict(id=cid, start=a, end=b, title=f"{i:02d} · {label}", reason=reason,
                           appeal=round(float(appeal), 5), quality=round(float(quality), 5),
                           imageEmbedding=vector(vectors[1]), videoEmbedding=vector(pooled),
-                          textEmbedding=vector(context[label_ix]), features=features))
-    return dict(duration=duration, engine="CLIP ViT-B/32 · ONNX int8 · CPU", modelRevision=REV,
+                          features=features))
+    # Encode only selected cues with metadata. This limits memory for long descriptions.
+    context = text([p + ". " + meta for p in cues] if meta else cues)
+    for clip, embedding in zip(clips, context):
+        clip["textEmbedding"] = vector(embedding)
+    return dict(duration=duration, engine="CLIP ViT-B/32 · ONNX int8 · CPU", modelRevision=REV, topicRevision=2,
                 elapsedSec=round(time.monotonic() - started, 3), clips=clips)
 
 
