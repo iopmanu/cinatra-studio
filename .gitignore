@@ -35,3 +35,9 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+
+# CINATRA Studio local media, weights and user state
+studio/.data/
+studio/demo/
+studio/models/
+*.sqlite*
