@@ -312,6 +312,12 @@ async function loadProject(nextJob, nextMode = 'editor') {
       $('feedbackStatus').hidden = true;
       $('survey').open = false;
     }
+    // An item can have different scores in the editor and in the personalised feed.
+    const currentById = new Map(result.clips.map(c => [c.id,c]));
+    for (const id of selection.keys()) {
+      if (currentById.has(id)) selection.set(id,currentById.get(id));
+      else selection.delete(id);
+    }
     job = nextJob;
     mode = nextMode;
     data = result;
@@ -325,7 +331,9 @@ async function loadProject(nextJob, nextMode = 'editor') {
     if (token === loadToken) $('loading').hidden = true;
   }
 }
-function failure(message) {
+function failure(message, title='Не удалось открыть проект') {
+  $('failureTitle').textContent = title;
+  $('openLibrary').hidden = training;
   $('loading').hidden = true;
   $('failure').hidden = false;
   $('problem').textContent = message;
@@ -338,7 +346,12 @@ async function start(useDemo = false) {
     const requested = useDemo || training ? 'demo' : new URLSearchParams(location.search).get('job');
     const chosen = jobs.find(item => item.id === requested && item.status === 'ready')
       || jobs.find(item => item.demo) || jobs.find(item => item.status === 'ready');
-    if (!chosen) throw new Error('Загрузите ролик длительностью от 6 секунд до 3 минут.');
+    $('back').hidden = !jobs.some(item => item.demo);
+    if (!chosen) {
+      return jobs.length
+        ? failure('Статус обработки и удаление файлов доступны в разделе «Мои видео».','Пока нет готовых сцен')
+        : failure('Нажмите «Загрузить видео» и выберите ролик от 6 секунд до 3 минут.','Откройте первое видео');
+    }
     await loadProject(chosen);
   } catch (error) { failure(error.message); }
 }
@@ -367,6 +380,7 @@ async function showLibrary() {
   try {
     const {jobs} = await request('/api/jobs');
     $('jobs').replaceChildren();
+    if (!jobs.length) $('jobs').textContent = 'Здесь появятся ваши загрузки.';
     for (const item of jobs) {
       const row = el('div','job');
       const open = el('button','open');
@@ -395,7 +409,7 @@ async function showLibrary() {
             try {
               await request(pathFor(item.id),{method:'DELETE'});
               row.remove();
-              if (item.id === job.id) {
+              if (item.id === job?.id) {
                 video.pause();
                 $('videos').close();
                 location.replace('/');
@@ -410,6 +424,7 @@ async function showLibrary() {
   } catch (error) { $('jobs').textContent = error.message; }
 }
 $('library').onclick = showLibrary;
+$('openLibrary').onclick = showLibrary;
 
 $('constraints').textContent = 'MP4, WebM или MOV · 6–180 секунд · до 80 МБ';
 $('privacy').textContent = training

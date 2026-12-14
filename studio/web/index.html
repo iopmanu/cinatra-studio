@@ -39,9 +39,10 @@
   <main class="container">
     <div id="loading" role="status"><span class="spin"></span> Открываем проект…</div>
     <div id="failure" class="panel" role="alert" hidden>
-      <h2>Не удалось открыть проект</h2><p id="problem"></p>
+      <h2 id="failureTitle">Не удалось открыть проект</h2><p id="problem"></p>
       <button class="button" id="retry">Повторить</button>
-      <button class="button" id="back">Открыть пример</button>
+      <button class="button" id="back" hidden>Открыть пример</button>
+      <button class="button" id="openLibrary" hidden>Мои видео</button>
     </div>
     <section id="project" hidden aria-labelledby="title">
       <div class="heading">
