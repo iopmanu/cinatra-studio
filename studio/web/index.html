@@ -32,6 +32,7 @@
       <nav aria-label="Режим работы">
         <button id="editor" aria-pressed="true"><svg><use href="#film"/></svg>Отбор сцен</button>
         <button id="feed" aria-pressed="false"><svg><use href="#stars"/></svg>Для меня</button>
+        <a id="catalog" href="/movies/"><svg><use href="#film"/></svg>MovieLens</a>
       </nav>
       <button id="add" class="button"><svg><use href="#upload"/></svg>Загрузить видео</button>
     </div>
@@ -45,19 +46,21 @@
       <button class="button" id="openLibrary" hidden>Мои видео</button>
     </div>
     <section id="project" hidden aria-labelledby="title">
+      <div class="film-strip" aria-label="Фильмы в студии" id="filmStrip" hidden></div>
       <div class="heading">
         <div class="heading-text">
           <div class="eyebrow"><span id="tag"></span><span id="meta"></span></div>
           <h1 id="title"></h1>
         </div>
         <div class="actions">
-          <a id="vertical" class="button" href="/feed/"><svg><use href="#play"/></svg>Короткие видео</a>
+          <a id="vertical" class="button" href="/feed/"><svg><use href="#play"/></svg>Общая лента</a>
           <button id="library" class="button"><svg><use href="#film"/></svg>Мои видео</button>
           <button class="text" id="history" hidden>Сбросить историю</button>
           <button class="button" id="rerank" hidden><svg><use href="#refresh"/></svg>Обновить ленту</button>
         </div>
       </div>
       <p id="notice" hidden></p>
+      <p id="synopsis" hidden></p>
       <div class="layout">
         <section class="stage" aria-label="Просмотр сцены">
           <div class="screen">
@@ -131,7 +134,14 @@
       </label>
       <label>Название<input id="name" type="text" maxlength="100" placeholder="Например, «Побережье»"></label>
       <label>Описание<input id="description" type="text" maxlength="400" placeholder="О чём видео? Можно пропустить"></label>
-      <label>Идентификатор фильма в MovieLens<input id="source" type="text" inputmode="numeric" pattern="[0-9]+" maxlength="10" placeholder="Необязательно"></label>
+      <div id="linkMovie">
+        <label>Фильм в MovieLens · необязательно
+          <input type="search" maxlength="100" placeholder="Название или ID фильма" id="searchMovie" autocomplete="off">
+        </label>
+        <input id="source" type="hidden">
+        <div id="matches" aria-live="polite" hidden></div>
+        <span id="linked" hidden></span>
+      </div>
       <p class="sub" id="privacy"></p>
       <p class="error" role="alert" id="formError" hidden></p>
       <button class="button primary" id="submit">Найти сцены</button>

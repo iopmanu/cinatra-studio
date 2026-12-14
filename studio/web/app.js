@@ -95,6 +95,10 @@ function track(clip, type) {
     .catch(() => speak('Не удалось обновить историю. Подборка осталась в браузере.'));
 }
 function drawSelection() {
+  if(job && !training) {
+    // Keep each film's draft in this tab only, independently of viewing history.
+    try { sessionStorage.setItem('selection/'+job.id, JSON.stringify([...selection.keys()])); } catch {}
+  }
   const count = selection.size;
   $('count').textContent = count ? 'Выбрано сцен · ' + count : 'Подборка';
   $('hint').textContent = count ? 'Таймкоды для монтажа' : 'Выберите три сцены кнопкой «+»';
@@ -225,6 +229,10 @@ function renderPage(index, clip) {
     thumb.append(thumbnail(item), play);
     const text = el('span','copy');
     text.append(el('b','',item.title), el('small','mono', range(item)));
+    if(mode==='feed' && item.was && item.was!==item.now){
+      const direction=item.was>item.now?'↑':'↓';
+      text.append(el('small','move '+(item.was>item.now?'higher':'lower'),direction+' '+item.was+' → '+item.now+' место'));
+    }
     const score = el('span','score');
     score.title = 'Баллы из 100';
     score.append(icon('meter'), String(points(item.score)));
@@ -281,9 +289,20 @@ function renderJob() {
   $('meta').textContent = stamp(job.duration).split('.')[0] + ' · ' + data.clips.length + ' ' + unit;
   $('title').textContent = job.title;
   $('total').textContent = data.clips.length;
-  $('credit').hidden = !job.demo;
+  $('credit').hidden = !job.credit;
+  $('credit').textContent = job.credit || '';
+  $('credit').href = job.url || '#';
+  $('synopsis').hidden = !job.sourceId;
+  $('synopsis').replaceChildren();
+  if(job.sourceId) {
+    const film = el('a','', 'MovieLens №' + job.sourceId);
+    film.href = '/movies/?q=' + encodeURIComponent(job.sourceId);
+    $('synopsis').append(film);
+    if(job.description)$('synopsis').append(' · ' + job.description);
+  }
+  for(const tab of $('filmStrip').children)tab.setAttribute('aria-pressed',String(tab.dataset.id===job.id));
   $('vertical').hidden = training;
-  $('vertical').href = '/feed/?job=' + encodeURIComponent(job.id);
+  $('vertical').href = '/feed/';
   $('library').hidden = training;
   $('personal').hidden = $('rerank').hidden = $('history').hidden = !personal;
   $('sorting').hidden = personal;
@@ -291,8 +310,8 @@ function renderJob() {
   pressed($('feed'), personal);
   let notice = '';
   if (training) notice = 'Здесь показаны готовые результаты для примера. Новые файлы и действия не отправляются на сервер.';
-  if (personal) notice = data.historyCount
-    ? 'Порядок учитывает ваши просмотры и выбор. Обновите ленту после просмотра, чтобы увидеть изменения.'
+  if (personal) notice = data.historyCount || data.opinionCount
+    ? 'Учитываем просмотры и оценки. Обновите ленту после просмотра. Порядок меняется внутри этого фильма.'
     : 'Откройте несколько сцен и обновите ленту. Сервис учитывает просмотры и выбор за последние семь дней.';
   $('notice').textContent = notice;
   $('notice').hidden = !notice;
@@ -309,8 +328,18 @@ async function loadProject(nextJob, nextMode = 'editor') {
     const result = await request(pathFor(nextJob.id) + '/clips?mode=' + nextMode);
     if (loadToken !== token) return;
     if (!result?.clips?.length) throw new Error('Сцен пока нет. Выберите другое видео или откройте пример.');
+    if(nextMode==='feed' && job?.id===nextJob.id){
+      const prev=new Map(data.clips.map((c,index)=>[c.id,index+1]));
+      result.clips.forEach((c,index)=>{c.was=prev.get(c.id);c.now=index+1;});
+    }
     if (job?.id !== nextJob.id) {
       selection.clear();
+      if (!training) {
+        try {
+          const ids=new Set(JSON.parse(sessionStorage.getItem('selection/'+nextJob.id)||'[]'));
+          for(const clip of result.clips)if(ids.has(clip.id))selection.set(clip.id,clip);
+        } catch {}
+      }
       $('feedback').reset();
       $('feedback').hidden = false;
       $('feedbackStatus').hidden = true;
@@ -342,14 +371,35 @@ function failure(message, title='Не удалось открыть проект
   $('failure').hidden = false;
   $('problem').textContent = message;
 }
+function drawFilms(jobs) {
+  const strip=$('filmStrip');
+  const films=jobs.filter(x=>x.demo&&x.status==='ready');
+  strip.hidden=training||films.length<2;
+  strip.replaceChildren();
+  if(strip.hidden)return;
+  for(const item of films){
+    const button=el('button');
+    button.type='button';
+    button.dataset.id=item.id;
+    const img=el('img');
+    img.src='/media/'+item.id+'/c'+String(Math.floor(item.count/2)+1).padStart(2,'0')+'.jpg';
+    img.alt='';
+    const text=el('span');
+    text.append(el('b','',item.title),el('small','',stamp(item.duration).split('.')[0]+' · '+item.count+' '+({one:'сцена',few:'сцены'}[new Intl.PluralRules('ru').select(item.count)]||'сцен')));
+    button.append(img,text);
+    button.onclick=()=>{ if(item.id!==job?.id)loadProject(item,mode); };
+    strip.append(button);
+  }
+}
 async function start(useDemo = false) {
   $('failure').hidden = true;
   $('loading').hidden = false;
   try {
     const {jobs} = await request('/api/jobs');
+    drawFilms(jobs);
     const requested = useDemo || training ? 'demo' : new URLSearchParams(location.search).get('job');
     const chosen = jobs.find(item => item.id === requested && item.status === 'ready')
-      || jobs.find(item => item.demo) || jobs.find(item => item.status === 'ready');
+      || (!training && !requested && jobs.find(item=>item.id==='sintel')) || jobs.find(item => item.demo) || jobs.find(item => item.status === 'ready');
     $('back').hidden = !jobs.some(item => item.demo);
     if (!chosen) {
       return jobs.length
@@ -357,16 +407,17 @@ async function start(useDemo = false) {
         : failure('Нажмите «Загрузить видео» и выберите ролик от 6 секунд до 3 минут.','Откройте первое видео');
     }
     await loadProject(chosen);
+    if(requested&&requested!==chosen.id)speak('Это видео недоступно. Открыт пример.');
   } catch (error) { failure(error.message); }
 }
 $('back').onclick = () => start(true);
 $('retry').onclick = () => start();
-$('feed').hidden = training;
+$('catalog').hidden = $('linkMovie').hidden = $('feed').hidden = training;
 $('feed').onclick = () => { if (job) loadProject(job,'feed'); };
 $('editor').onclick = () => { if (job) loadProject(job); };
 $('rerank').onclick = () => loadProject(job,'feed');
 $('history').onclick = () => confirmAction(
-  'Сбросить историю?', 'Сервис удалит ваши события за последние семь дней для всех видео. Подборка останется на экране.', 'Сбросить',
+  'Сбросить историю?', 'Удалим историю по клипам за семь дней. Подборки и оценки в каталоге MovieLens сохранятся.', 'Сбросить',
   async () => {
     try {
       await eventQueue;
@@ -434,6 +485,47 @@ $('constraints').textContent = 'MP4, WebM или MOV · 6–180 секунд · 
 $('privacy').textContent = training
   ? 'Учебный режим. Имитируем обработку на примере. Файл останется на устройстве.'
   : 'Загружайте только видео, на обработку которого есть разрешение. Анализ выполняется на сервере CINATRA. Исходник удаляется после анализа, клипы доступны 24 часа. При первом запуске дождитесь загрузки модели.';
+let searchVersion=0;
+function clearLinks(){
+  ++searchVersion;
+  $('matches').hidden=true;
+  $('linked').hidden=true;
+  $('source').value='';
+}
+$('form').onreset=clearLinks;
+$('searchMovie').oninput=async()=>{
+  clearLinks();
+  const version=searchVersion,q=$('searchMovie').value.trim();
+  if(!q)return;
+  await sleep(220);
+  if(searchVersion!==version)return;
+  const list=$('matches');
+  try{
+    const {items,available}=await request('/api/movies?mode=popular&limit=5&q='+encodeURIComponent(q));
+    if(searchVersion!==version)return;
+    list.hidden=false;
+    list.replaceChildren();
+    if(!items.length)list.textContent=available?'Совпадений нет. Можно продолжить без привязки.':'Каталог не подключён. Можно продолжить без привязки.';
+    for(const movie of items){
+      const button=el('button');
+      const name=(movie.ruTitle||movie.title)+(movie.year?' ('+movie.year+')':'');
+      button.type='button';
+      button.textContent=name+' · №'+movie.id;
+      button.onclick=()=>{
+        $('source').value=movie.id;
+        $('searchMovie').value=name;
+        list.hidden=true;
+        $('linked').hidden=false;
+        $('linked').textContent='Выбран фильм №'+movie.id+' · '+movie.title;
+      };
+      list.append(button);
+    }
+  }catch{
+    if(searchVersion!==version)return;
+    list.hidden=false;
+    list.textContent='Каталог временно недоступен. Можно продолжить без привязки.';
+  }
+};
 $('add').onclick = () => {
   $('progress').hidden = true;
   $('form').hidden = false;
@@ -504,6 +596,8 @@ $('form').onsubmit = event => {
   if (!file?.size || !/\.(mp4|webm|mov)$/i.test(file.name))
     return uploadError('Выберите непустой файл MP4, WebM или MOV.');
   if (file.size > 80*1024*1024) return uploadError('Размер файла превышает 80 МБ.');
+  if(!training && $('searchMovie').value.trim()&&!$('source').value)
+    return uploadError('Выберите фильм в списке или очистите поиск, чтобы продолжить без привязки.');
   const body = new FormData();
   body.append('video',file);
   body.append('title',$('name').value.trim());
