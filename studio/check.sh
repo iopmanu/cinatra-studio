@@ -22,8 +22,13 @@ run() {
 run java "$MVN" -B -ntp -f "$CINATRA_RANKER_REPO/pom.xml" -pl services/clips -am test
 run node node --test catalog.test.mjs
 run model env RUN_CLIP_TEST=1 "$PYTHON" -m unittest -v test_analyze.py
+run evaluation "$PYTHON" -B -m unittest discover -s "$CINATRA_RANKER_REPO/services/clips/evaluation" -v
 extra=''
 if [ -n "${CINATRA_MOVIELENS:-}" ]; then extra='--with-source'; fi
 "$PYTHON" harness.py "$1" --base "$BASE_URL" $extra >"$report/result.json"
 cat "$report/result.json"
+if [ "${CHECK_DISCOVERY:-0}" = 1 ]; then
+  "$PYTHON" discovery_check.py --base "$BASE_URL" >"$report/discovery.json"
+  echo 'PASS discovery'
+fi
 echo 'PASS all'
