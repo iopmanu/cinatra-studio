@@ -12,8 +12,20 @@ export function encodeVector(values){
   const scale=Math.max(...values.map(Math.abs))||1;
   return Buffer.from(Int8Array.from(values,v=>Math.round(127*v/scale)).buffer).toString('base64');
 }
+// Analysis vectors are immutable after parsing. Their identity is local to one analysis,
+// unlike scene labels such as c01, which can recur across private jobs.
+// Evicting or deleting an analysis also releases the keys in this weak cache.
+const encodedVectors=new WeakMap();
+function packedVector(values){
+  if(!values?.length)return '';
+  const hit=encodedVectors.get(values);
+  if(hit!==undefined)return hit;
+  const encoded=encodeVector(values);
+  encodedVectors.set(values,encoded);
+  return encoded;
+}
 export function candidate(job,c,mode) {
-  const vector=key=>mode==='feed'?encodeVector(c[key]):'';
+  const vector=key=>mode==='feed'?packedVector(c[key]):'';
   return {id:job.id+':'+c.id,sourceId:job.id,movieId:job.source?.id||job.sourceId||null,
     genres:job.source?.genres??[],sourceScore:job.source?.score??.5,start:c.start,end:c.end,
     quality:c.quality,appeal:c.appeal,image:vector('imageEmbedding'),
@@ -27,7 +39,8 @@ export function createRanker(url,request=fetch){
         body:JSON.stringify(payload),signal:AbortSignal.timeout(6000)});
       if(!response.ok)throw new Error('HTTP '+response.status);
       const result=await response.json();
-      requireReply(typeof result.engine==='string'&&Array.isArray(result.items));
+      const engine=path==='/v2/movies'?'cinatra-core/movies-v2':'cinatra-core/scenes-v2';
+      requireReply(result.engine===engine&&Array.isArray(result.items));
       validate(result);
       return result;
     }catch(e){

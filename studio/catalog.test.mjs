@@ -62,7 +62,7 @@ test('Java only gets matching events; rejects repeated scene IDs in responses',a
     assert.equal(body.events.length,1);
     assert.deepEqual(Object.keys(body.events[0]),['id','type','ageSec']);
     const item={id:'film:c01',score:.4,reason:'sample',affinity:0,seen:1,selected:false,disliked:false};
-    return Response.json({engine:'v2',items:[item,item]});
+    return Response.json({engine:'cinatra-core/scenes-v2',items:[item,item]});
   });
   await assert.rejects(s.scenes('feed',[{id:'film:c01'}],[...events('open'),{jobId:'other',clipId:'c01',type:'open'}],[]),{status:503});
 });
@@ -71,10 +71,30 @@ test('Metadata cache never reuses personalized results',async()=>{
   const s=createRanker('http://test',async(url,params)=>{
     requests++;
     const body=JSON.parse(params.body);
-    return Response.json({engine:'v2',available:true,total:1,genres:['Drama'],items:[{id:'1',title:'Toy Story',genres:[],sourceScore:.65,score:body.signals.length ? .9:.65}]});
+    return Response.json({engine:'cinatra-core/movies-v2',available:true,total:1,genres:['Drama'],items:[{id:'1',title:'Toy Story',genres:[],sourceScore:.65,score:body.signals.length ? .9:.65}]});
   });
   assert.equal((await s.source('1')).score,.65);
   assert.equal((await s.movies({signals:[{id:'2',weight:1}]})).items[0].score,.9);
   assert.equal((await s.source('1')).score,.65);
   assert.equal(requests,2);
+});
+
+test('Identical scene labels never share vector data or film preferences across jobs',()=>{
+  const analysis=sign=>Object.freeze({id:'c01',imageEmbedding:Object.freeze(Array(512).fill(sign))});
+  const a=analysis(1), b=analysis(-1);
+  const first=candidate({id:'one',sourceId:'1'},a,'feed');
+  const second=candidate({id:'two',sourceId:'2'},b,'feed');
+  assert.notEqual(first.image,second.image);
+  assert.equal(first.image,encodeVector(a.imageEmbedding));
+  assert.equal(second.image,encodeVector(b.imageEmbedding));
+  const sameFrames=candidate({id:'three',sourceId:'3'},a,'feed');
+  assert.equal(sameFrames.image,first.image);
+  assert.equal(sameFrames.movieId,'3');
+  assert.equal(candidate({id:'one'},a,'editor').image,'');
+});
+test('A structurally valid response from a different engine fails closed',async()=>{
+  const s=createRanker('http://test',async()=>Response.json({
+    engine:'cinatra-core/movies-v1',available:true,genres:[],total:0,items:[]
+  }));
+  await assert.rejects(s.movies(),{status:503});
 });
