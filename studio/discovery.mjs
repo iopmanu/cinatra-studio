@@ -22,14 +22,14 @@ export function createDiscovery({client,visibility,history,manual,load}){
     jobs=jobs.filter(j=>!hidden.has(filmKey(j)));
     const eligible=unique(jobs.map(j=>j.sourceId));
     const mode=personal?'personal':'popular';
-    const fetchPage=({query='',genre='',offset=0,limit=60,onlyClips=false}={})=>client.movies({
-      query,genre,offset,limit,mode,signals,eligibleIds:onlyClips?eligible:undefined});
+    const fetchPage=({query='',genre='',offset=0,limit=60,onlyClips=false,channel}={})=>client.movies({
+      query,genre,offset,limit,mode,signals,channel,eligibleIds:onlyClips?eligible:undefined});
     // The catalog and shelf share both requests for unfiltered home pages.
     const global=fetchPage();
     const playable=fetchPage({onlyClips:true});
     const metadata=client.lookupMovies([...eligible,...signals.map(s=>s.id)]);
     async function page(filters){
-      if(!filters.query&&!filters.genre&&filters.offset===0){
+      if(!filters.query&&!filters.genre&&!filters.channel&&filters.offset===0){
         const data=await (filters.onlyClips?playable:global);
         return {...data,items:data.items.slice(0,filters.limit)};
       }

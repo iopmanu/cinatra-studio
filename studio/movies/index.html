@@ -148,7 +148,7 @@
         <summary><svg aria-hidden="true"><use href="#i-spark"/></svg>Как подобраны фильмы <svg aria-hidden="true"><use href="#i-down"/></svg></summary>
         <div class="retrieval-body">
           <ol id="steps" aria-label="Этапы отбора"></ol>
-          <div id="channels"></div>
+          <div id="channels" role="group" aria-label="Открыть фильмы по источнику"></div>
           <p id="videoStats"></p>
         </div>
       </details>
@@ -173,6 +173,16 @@
     <p>Источники данных о фильмах — MovieLens, GroupLens Research. Декоративные обложки созданы для каталога CINATRA.</p>
     <a href="/">Перейти в студию <svg aria-hidden="true"><use href="#i-right"/></svg></a>
   </footer>
+  <dialog id="channelDialog" aria-labelledby="channelTitle" aria-describedby="channelHint">
+    <div class="dialog-head">
+      <h2 id="channelTitle"></h2>
+      <button class="icon" data-close autofocus aria-label="Закрыть подборку"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <p class="sub" id="channelHint"></p>
+    <p id="channelStatus" role="status"></p>
+    <ol id="channelList" aria-label="Фильмы и их места в каталоге"></ol>
+    <button class="action" id="channelMore" aria-controls="channelList" hidden>Показать ещё</button>
+  </dialog>
   <dialog id="saved" aria-labelledby="savedTitle" aria-describedby="savedHint">
     <div class="dialog-head">
       <h2 id="savedTitle">Посмотреть позже</h2>

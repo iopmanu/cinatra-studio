@@ -59,6 +59,18 @@ export const eventTypes=new Set(['open','finish','select','deselect','download',
 
 export const MAX_MOVIE_SIGNALS=320;
 
+// Only actual candidate sources can narrow the catalog. "catalog" is a fallback label.
+const movieChannels=new Set(['ease','collaborative','genre','popular','discovery','neighbors',
+  'returning','recent','forecast','focus','titles','playable']);
+export function movieChannel(params){
+  const channels=params.getAll('channel');
+  if(!channels.length)return undefined;
+  if(channels.length!==1||!movieChannels.has(channels[0])||params.getAll('q').some(q=>q.trim())){
+    throw Object.assign(new Error('Выберите один источник фильмов и очистите поиск.'),{status:400});
+  }
+  return channels[0];
+}
+
 // Project the last interaction with each scene into a single movie preference.
 // Explicit movie decisions always win. Replaying one scene cannot stack evidence.
 export function movieProfile(manual, events, sources){

@@ -62,10 +62,14 @@ async function api(path, options) {
   if (!res.ok) throw new Error(data.error || 'Не удалось получить ответ. Попробуйте ещё раз.');
   return data;
 }
-async function catalog({ q = state.q, genre = state.genre, mode = state.mode, limit = 24, offset = 0 } = {}) {
+async function catalog({ q = state.q, genre = state.genre, mode = state.mode, limit = 24, offset = 0, channel, signal } = {}) {
   const params = new URLSearchParams({q, genre, mode, limit, offset});
+  if (channel) {
+    params.delete('q');
+    params.set('channel', channel);
+  }
   if (state.onlyClips) params.set('onlyClips','1');
-  const data = await api('/api/movies?' + params);
+  const data = await api('/api/movies?' + params, {signal});
   if (!data.available) throw new Error('Данные MovieLens сейчас недоступны.');
   return data;
 }
@@ -442,10 +446,16 @@ function movement(movie) {
   arrow.setAttribute('aria-label', arrow.title);
   return arrow;
 }
+function titleAnchor(movie) {
+  if (!movie.baseRank || movie.reasonCount != null || !movie.channels?.includes('titles')) return null;
+  return state.profile.find(p => p.id === movie.reasonMovieId && p.weight > 0);
+}
 function reason(movie) {
   const anchor = state.profile.find(p => p.id === movie.reasonMovieId);
   let text = movie.reason;
-  if (anchor && movie.reasonCount > 0 && movie.baseRank) {
+  if (titleAnchor(movie)) {
+    text = 'Похожее название и общая аудитория с «' + nameOf(anchor) + '».';
+  } else if (anchor && movie.reasonCount > 0 && movie.baseRank) {
     const audience = plural(movie.reasonCount, 'зрителя', 'зрителей', 'зрителей');
     text = '«' + nameOf(anchor) + '» и этот фильм получили 4–5 звёзд от ' + audience + '.';
   } else if (movie.channels?.length === 1 && movie.channels[0] === 'popular' && movie.ratingsCount) {
@@ -912,17 +922,105 @@ function diff(items) {
 const channelLabels = {
   ease: 'Сходство оценок (EASE)', collaborative: 'Общая аудитория', genre: 'Близкие жанры',
   neighbors: 'Зрители с похожим вкусом', returning: 'Выбор постоянных зрителей',
+  titles: 'Название и аудитория',
   focus: 'Любимый жанр',
   forecast: 'Прогноз высоких оценок',
   recent: 'Новинки в MovieLens', popular: 'Популярное', discovery: 'Новые открытия', playable: 'С клипами'
 };
 const channelHints = {
+  ease: 'Оценки этих фильмов связаны с вашими предпочтениями по данным MovieLens.',
+  collaborative: 'Зрители MovieLens ставили высокие оценки этим фильмам и фильмам, которые понравились вам.',
+  genre: 'Жанры этих фильмов близки к тем, которые вы выбирали.',
+  popular: 'Фильмы, которые часто оценивали зрители MovieLens.',
+  discovery: 'Менее известные фильмы с хорошими оценками и близкими вам жанрами.',
+  playable: 'К этим фильмам есть доступные клипы.',
+  titles: 'Ищем похожие названия и проверяем, что оба фильма оценивали одни и те же зрители.',
   focus: 'Любимый жанр определяем, когда несколько ваших положительных отметок указывают на один и тот же жанр.',
   forecast: 'По прошлым оценкам модель предсказывает, какие фильмы вам понравятся. Балл модели — только прогноз.',
   neighbors: 'Чем больше у вас общих любимых фильмов со зрителем, тем сильнее его выбор влияет на подборку.',
   returning: 'Фильмы, которые зрители высоко оценили спустя время после начала пользования MovieLens.',
   recent: 'Фильмы с высокими оценками, вышедшие в год последней оценки в обучающей выборке MovieLens.'
 };
+let currentChannel;
+const channelDialog = $('channelDialog');
+const channelList = $('channelList');
+const channelMore = $('channelMore');
+const profileKey = rows => JSON.stringify(rows.map(m => [m.id, m.weight, m.origin]));
+function channelRow(movie) {
+  const row = element('li');
+  row.value = movie.rank;
+  const open = button('channel-film', null, () => details(movie));
+  open.dataset.id = movie.id;
+  open.setAttribute('aria-haspopup', 'dialog');
+  const info = shortName(movie, meta(movie));
+  if (movie.reason) info.append(reason(movie));
+  open.append(element('span', 'channel-rank', '№' + count(movie.rank)), cover(movie, true), info, icon('right'));
+  row.append(open);
+  return row;
+}
+async function loadChannel(view) {
+  const offset = view.movies.size;
+  const status = $('channelStatus');
+  channelMore.disabled = true;
+  channelList.setAttribute('aria-busy', 'true');
+  status.textContent = 'Загружаем фильмы…';
+  try {
+    const data = await catalog({channel: view.id, offset, limit: 60, signal: view.controller.signal});
+    if (currentChannel !== view || !channelDialog.open) return;
+    // Ratings may change in another tab between pages. Never splice two rankings together.
+    if (profileKey(data.profile) !== view.profile || JSON.stringify(data.retrieval) !== view.retrieval
+        || data.total !== view.total || data.items.length !== Math.min(60, view.total - offset)
+        || data.items.some((m, i) => !m.channels.includes(view.id) || !Number.isSafeInteger(m.rank)
+          || m.rank <= (i ? data.items[i - 1].rank : view.lastRank) || view.movies.has(m.id))
+        || new Set(data.items.map(m => m.id)).size !== data.items.length) {
+      channelList.replaceChildren();
+      status.textContent = 'Подборка изменилась. Обновите каталог, чтобы увидеть новые места фильмов.';
+      channelMore.textContent = 'Обновить каталог';
+      channelMore.hidden = false;
+      channelMore.onclick = () => refresh();
+      return;
+    }
+    channelList.append(...data.items.map(channelRow));
+    for (const movie of data.items) view.movies.add(movie.id);
+    view.lastRank = data.items.at(-1).rank;
+    status.textContent = 'Показано ' + view.movies.size + ' из ' + view.total + ' · Номера мест в каталоге';
+    channelMore.textContent = 'Показать ещё';
+    channelMore.hidden = view.movies.size === view.total;
+    if (offset && !$('details').open) channelList.children[offset].firstChild.focus();
+  } catch (error) {
+    if (currentChannel !== view || !channelDialog.open) return;
+    status.textContent = errorText(error);
+    channelMore.hidden = false;
+    channelMore.textContent = 'Попробовать ещё раз';
+  } finally {
+    if (currentChannel === view) {
+      channelMore.disabled = false;
+      channelList.setAttribute('aria-busy', 'false');
+    }
+  }
+}
+function openChannel(id, total, retrieval) {
+  if (saving || state.q || $('results').getAttribute('aria-busy') === 'true') return;
+  dismiss();
+  currentChannel?.controller.abort();
+  const view = currentChannel = {id, total, retrieval: JSON.stringify(retrieval),
+    profile: profileKey(state.profile), controller: new AbortController(), movies: new Set(), lastRank: 0};
+  $('channelTitle').textContent = channelLabels[id];
+  $('channelHint').textContent = channelHints[id];
+  channelList.replaceChildren();
+  channelMore.hidden = true;
+  channelMore.onclick = () => loadChannel(view);
+  channelDialog.showModal();
+  channelDialog.scrollTop = channelList.scrollTop = 0;
+  loadChannel(view);
+}
+channelDialog.addEventListener('close', () => {
+  if (channelDialog.open) return;
+  currentChannel?.controller.abort();
+  currentChannel = null;
+  channelMore.onclick = null;
+  channelList.replaceChildren();
+});
 function renderRetrieval({retrieval, videoRanking, clipsTotal}) {
   const panel = $('retrieval');
   const channels = $('channels');
@@ -940,13 +1038,16 @@ function renderRetrieval({retrieval, videoRanking, clipsTotal}) {
   for (const entry of Array.isArray(retrieval.channels) ? retrieval.channels : []) {
     if (typeof entry?.id !== 'string' || !Object.hasOwn(channelLabels, entry.id) || !valid(entry.count) || !entry.count) continue;
     const {id,count:n} = entry;
-    const channel = element('span','',channelLabels[id]);
+    const channel = button('channel', channelLabels[id], () => openChannel(id, n, retrieval));
+    channel.dataset.channel = id;
+    channel.setAttribute('aria-haspopup','dialog');
+    channel.setAttribute('aria-controls','channelDialog');
     if (channelHints[id]) channel.title = channelHints[id];
-    channel.append(element('b','',count(n)));
+    channel.append(element('b','',count(n)), icon('right'));
     channels.append(channel);
   }
   if (channels.childElementCount) {
-    const note = element('small','','Один фильм может попасть в подборку по нескольким причинам.');
+    const note = element('small','','Нажмите на источник, чтобы увидеть фильмы. Один фильм может попасть в несколько списков.');
     channels.append(note);
   }
   const stats = $('videoStats');
@@ -991,9 +1092,18 @@ function renderSummary(data) {
     const genre = data.retrieval?.focusGenre;
     const focused = !state.genre && Object.hasOwn(categories, genre) && data.retrieval.channels?.some(c => c.id === 'focus' && c.count > 0);
     const matchCount = focused ? data.items.slice(0, 10).filter(m => m.genres.includes(genre)).length : 0;
-    text.textContent = matchCount
-      ? 'В первой десятке ' + plural(matchCount, 'фильм', 'фильма', 'фильмов') + ' в жанре «' + categories[genre] + '».'
-      : diff(data.items) + ' Стрелки показывают сдвиг относительно списка без истории.';
+    const related = data.items.find(titleAnchor);
+    if (matchCount) {
+      text.textContent = 'В первой десятке ' + plural(matchCount, 'фильм', 'фильма', 'фильмов') + ' в жанре «' + categories[genre] + '».';
+    } else if (related) {
+      const link = button('text', '«' + nameOf(related) + '»', () => details(related));
+      link.style.whiteSpace = 'normal';
+      link.setAttribute('aria-haspopup', 'dialog');
+      text.textContent = 'По фильму «' + nameOf(titleAnchor(related)) + '» рекомендуем ';
+      text.append(link, '.');
+    } else {
+      text.textContent = diff(data.items) + ' Стрелки показывают сдвиг относительно списка без истории.';
+    }
   }
   $('live').textContent = 'Показано ' + state.items.length + ' из ' + data.total + '. ' + text.textContent;
 }
@@ -1007,6 +1117,10 @@ function updateAddress() {
   history.replaceState(null, '', location.pathname + (params.size ? '?' + params : ''));
 }
 async function refresh(append = false) {
+  if (channelDialog.open) {
+    channelDialog.close();
+    $('retrieval').querySelector('summary').focus({preventScroll:true});
+  }
   const token = ++reading;
   const offset = append ? state.items.length : 0;
   $('loading').hidden = Boolean(state.items.length);
@@ -1067,6 +1181,7 @@ async function refresh(append = false) {
     $('errorText').textContent = errorText(e);
     if (!append) {
       $('results').replaceChildren();
+      $('retrieval').hidden = true;
       $('more').hidden = true;
       state.items = [];
     }

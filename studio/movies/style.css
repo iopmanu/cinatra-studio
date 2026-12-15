@@ -135,9 +135,11 @@ a.credit:hover { text-decoration: underline }
 #steps b { display: block; font-size: 20px; color: var(--text); font-variant-numeric: tabular-nums }
 #channels { display: flex; flex-wrap: wrap; align-items: center; gap: 7px }
 #channels:not(:empty) { margin-top: 14px }
-#channels span { background: #25292d; padding: 5px 9px; border-radius: 6px }
-#channels b { color: var(--lime); margin-left: 8px }
-#channels small { font-size: 12px }
+#channels button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 9px; border-radius: 8px; border: 1px solid #3a3e44; background: #25292d; color: var(--text); text-align: left }
+#channels button:hover { border-color: var(--lime); background: #2a3026 }
+#channels button svg { width: 13px; height: 13px; color: var(--sub) }
+#channels b { color: var(--lime); font-variant-numeric: tabular-nums }
+#channels small { width: 100%; font-size: 12px; line-height: 1.5 }
 #videoStats { border-top: 1px solid var(--edge); padding-top: 10px; margin-top: 12px }
 #videoStats b { color: var(--text) }
 #taste { margin-top: 12px; gap: 8px; overflow-x: auto; padding: 3px 1px; scrollbar-width: thin; scrollbar-color: #484d55 transparent }
@@ -295,6 +297,32 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
 .profile-open { flex: 1; padding: 7px 9px; min-width: 0 }
 .profile-open .positive { color: var(--lime) }
 #comparison { width: 840px }
+#channelDialog { width: 620px }
+#channelDialog .dialog-head { margin-bottom: 8px }
+#channelDialog .dialog-head .icon { flex: none }
+#channelDialog .sub { margin: 0 0 17px; font-size: 14px }
+#channelStatus { color: var(--sub); font-size: 13px; margin-bottom: 8px }
+#channelList { list-style: none; margin: 0; padding: 0; max-height: min(48svh, 510px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #454b54 transparent; overscroll-behavior: contain }
+#channelList li { border-top: 1px solid var(--edge) }
+.channel-film { display: flex; align-items: center; text-align: left; width: 100%; padding: 14px 6px; gap: 12px; border-radius: 8px }
+.channel-film:hover { background: #282d32 }
+.channel-film:focus-visible { outline-offset: -2px }
+.channel-film .name b { white-space: normal; overflow-wrap: anywhere; font-size: 16px }
+.channel-film .name .why { white-space: normal; margin-top: 2px }
+.channel-film>svg { color: var(--sub) }
+.channel-rank { color: var(--lime); font-size: 14px; font-variant-numeric: tabular-nums; min-width: 42px; font-weight: 620 }
+#channelMore { width: 100%; margin-top: 14px; justify-content: center }
+@media (max-width: 540px) {
+  #channelDialog h2 { font-size: 20px }
+  #channelDialog .sub { font-size: 13px }
+  .channel-film { gap: 8px; padding: 12px 3px }
+  .channel-film .name b { font-size: 14px }
+  .channel-film>svg { display: none }
+  .channel-rank { font-size: 13px; min-width: 36px }
+}
+@media (max-width: 380px) {
+  .channel-film .mini { display: none }
+}
 #sides { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px }
 #sides h3 { margin: 8px 6px 13px }
 @supports (grid-template-rows: subgrid) {

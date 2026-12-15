@@ -49,7 +49,7 @@ export function createRanker(url,request=fetch){
       throw failure();
     }
   }
-  async function movies({query='',limit=24,offset=0,genre='',signals=[],lookup=[],mode='personal',similarTo=null,eligibleIds}={}){
+  async function movies({query='',limit=24,offset=0,genre='',signals=[],lookup=[],mode='personal',similarTo=null,eligibleIds,channel}={}){
     const aliases=!similarTo&&query?aliasIds(query):[];
     const constrained=Array.isArray(eligibleIds);
     if(constrained&&aliases.length){
@@ -58,7 +58,7 @@ export function createRanker(url,request=fetch){
     }
     const params=similarTo?{similarTo,limit}:!constrained&&aliases.length
       ? {query:'',genre:'',signals:[],mode:'popular',limit:60,offset:0,lookup:aliases}
-      : {query,limit,offset,genre,eligibleIds,signals:signals.map(({id,weight})=>({id,weight})),lookup,mode};
+      : {query,limit,offset,genre,eligibleIds,channel,signals:signals.map(({id,weight})=>({id,weight})),lookup,mode};
     const data=await invoke('/v2/movies',params,r=>{
       requireReply(typeof r.available==='boolean'&&Array.isArray(r.genres)&&Number.isInteger(r.total)
         &&r.items.length<=Math.max(params.limit,params.lookup?.length??0));
@@ -67,6 +67,7 @@ export function createRanker(url,request=fetch){
       for(const m of r.items){
         requireReply(validId(m.id)&&(!constrained||eligibleIds.includes(m.id))&&m.id!==similarTo&&!seen.has(m.id)&&typeof m.title==='string'
           &&Array.isArray(m.genres)&&unit(m.sourceScore));
+        if(channel)requireReply(Array.isArray(m.channels)&&m.channels.includes(channel));
         seen.add(m.id);
       }
     });

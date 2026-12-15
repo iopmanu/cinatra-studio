@@ -12,7 +12,7 @@ import {prepareDraft} from './draft.mjs';
 import {speechEnabled,transcribe} from './speech.mjs';
 import {renderPromo} from './promo.mjs';
 import {createRanker} from './ranker.mjs';
-import {eventTypes,activeSelections,MAX_MOVIE_SIGNALS} from './catalog.mjs';
+import {eventTypes,activeSelections,MAX_MOVIE_SIGNALS,movieChannel} from './catalog.mjs';
 
 const env=process.env, base=import.meta.dirname;
 const storage=resolve(env.STUDIO_DIR || join(base,'.data'));
@@ -196,7 +196,8 @@ async function discover(owner,params){
   const mode=params.get('mode')??'personal',limit=Number(params.get('limit')??24),offset=Number(params.get('offset')??0);
   ensure(['personal','popular'].includes(mode)&&Number.isInteger(limit)&&limit>=1&&limit<=60
     &&Number.isInteger(offset)&&offset>=0&&offset<=10000,400,'Проверьте режим и размер страницы.');
-  return discovery.catalog(owner,{query:search,genre,mode,limit,offset,onlyClips:params.get('onlyClips')==='1'});
+  return discovery.catalog(owner,{query:search,genre,mode,limit,offset,channel:movieChannel(params),
+    onlyClips:params.get('onlyClips')==='1'});
 }
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.jpg':'image/jpeg',
   '.srt':'application/x-subrip; charset=utf-8','.vtt':'text/vtt; charset=utf-8','.csv':'text/csv; charset=utf-8','.mp4':'video/mp4','.gif':'image/gif','.zip':'application/zip','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp'};

@@ -575,6 +575,7 @@ async function reload(reset = false, restored = null) {
 const channelNames = new Map([
   ['ease', 'Сходство оценок (EASE)'], ['collaborative', 'Общая аудитория'],
   ['neighbors', 'Зрители с похожим вкусом'], ['returning', 'Выбор постоянных зрителей'],
+  ['titles', 'Название и аудитория'],
   ['focus', 'Любимый жанр'],
   ['forecast', 'Прогноз высоких оценок'],
   ['recent', 'Новинки в MovieLens'],
@@ -582,6 +583,7 @@ const channelNames = new Map([
   ['discovery', 'Новые открытия'], ['playable', 'Фильмы с клипами'],
 ]);
 const channelHints = {
+  titles: 'Ищем похожие названия и проверяем, что оба фильма оценивали одни и те же зрители.',
   focus: 'Любимый жанр определяем, когда несколько ваших положительных отметок указывают на один и тот же жанр.',
   forecast: 'По прошлым оценкам модель предсказывает, какие фильмы вам понравятся. Балл модели — только прогноз.',
   neighbors: 'Чем больше у вас общих любимых фильмов со зрителем, тем сильнее его выбор влияет на подборку.',
@@ -624,7 +626,7 @@ function showFunnel() {
   } else {
     intro.textContent = 'Пока показываем общую подборку. Отметьте интересные сцены и обновите ленту.';
   }
-  $('#channel-details .focus-note')?.remove();
+  document.querySelectorAll('#channel-details .channel-note').forEach(note => note.remove());
   if (catalog) {
     counts($('#catalog-counts'), [
       ['Всего в каталоге', f.catalogSize],
@@ -637,10 +639,11 @@ function showFunnel() {
     $('#channel-details').hidden = !channels.length;
     $('#channel-details').open = false;
     counts($('#channel-counts'), channels.map(c => [channelNames.get(c.id), c.count, channelHints[c.id]]));
-    if (channels.some(c => c.id === 'focus')) {
+    for (const id of ['focus', 'titles']) {
+      if (!channels.some(c => c.id === id)) continue;
       const note = document.createElement('p');
-      note.className = 'focus-note';
-      note.textContent = channelHints.focus;
+      note.className = 'channel-note';
+      note.textContent = channelHints[id];
       $('#channel-details').append(note);
     }
   }
