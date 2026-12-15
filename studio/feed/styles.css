@@ -50,6 +50,22 @@ header { background: #121417; border-bottom: 1px solid var(--rim) }
 .tabs [aria-current=page]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--lime) }
 #history { background: transparent; border-color: transparent; color: var(--muted) }
 #history:hover { color: var(--light) }
+#history.has-hidden { position: relative }
+#history.has-hidden::after {
+  content: ""; position: absolute; inset: 6px 4px auto auto; width: 6px; height: 6px;
+  border-radius: 50%; background: var(--lime);
+}
+.feed-size { white-space: nowrap; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums }
+nav .feed-size { display: none }
+@media (max-width: 1010px) and (min-width: 741px) {
+  .bar { gap: 20px; padding-inline: 18px }
+  .brand span, #refresh span span { display: none }
+}
+@media (max-width: 840px) and (min-width: 741px) {
+  .header-actions, .bar { gap: 12px }
+  #history span { display: none }
+}
+
 #refresh.changed { background: var(--lime); color: #122008; border-color: transparent }
 #feed {
   height: calc(100dvh - var(--header) - var(--bottom)); overflow-y: auto; overflow-x: hidden;
@@ -111,6 +127,9 @@ header { background: #121417; border-bottom: 1px solid var(--rim) }
 .meta { grid-area: info; align-self: center; min-width: 0 }
 .source { color: var(--muted); font-weight: 550; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere }
 .source svg { color: var(--lime) }
+.meta h2 a { color:inherit; text-decoration:none }
+.meta h2 a svg { width:.65em; height:.65em; margin-left:.12em; color:var(--lime,#c9fc60); transform:rotate(-45deg); vertical-align:baseline }
+.meta h2 a:hover, .meta h2 a:focus-visible { text-decoration:underline; text-underline-offset:.13em }
 .meta h2 { font-size: clamp(30px,3.0vw,48px);text-wrap: balance; margin-top: 10px }
 .caption { margin-top: 12px; line-height: 1.5; color: #e2e4e7; max-width: 44ch }
 .reactions { margin-top: clamp(18px,3.15vh,38px) }
@@ -118,8 +137,6 @@ header { background: #121417; border-bottom: 1px solid var(--rim) }
 .interest[aria-pressed=true], #close { background: var(--lime); color: #19200e; border-color: transparent }
 .interest[aria-pressed=true]:hover, #close:hover { background: #e2ffa3 }
 .interest[aria-pressed=true] svg { fill: currentColor }
-.dislike[aria-pressed=true] { background: #543533; color: #ffcec2; border-color: #bd8375 }
-.dislike[aria-pressed=true]:hover { background: #684440 }
 .explanation { margin: clamp(18px,3.1vh,32px) 0; font-size: 14px; color: var(--muted) }
 summary { list-style: none; font-weight: 600; color: var(--light); width: fit-content; min-height: 28px }
 summary::-webkit-details-marker { display: none }
@@ -142,19 +159,36 @@ dialog { width: min(92vw,460px); padding: 25px; border: 1px solid var(--rim); bo
 dialog::backdrop { background: #050609bf; backdrop-filter: blur(6px) }
 dialog p { margin-top: 14px; color: var(--muted) }
 dialog .notice { color: var(--light) }
+#history-details { margin-top: 10px }
+#history-details summary { min-height: 44px }
+#history-details summary svg { color: var(--muted); width: 15px }
+#history-details p { margin-top: 8px }
 #history-count { color: var(--lime); font-size: 14px }
 .dialog-actions { margin-top: 24px; justify-content: space-between; flex-wrap: wrap }
 #reset { color: #ffc2b1 }
+#hidden-films { margin-top: 18px; border-block: 1px solid var(--rim); padding: 16px 0 }
+#hidden-title { margin: 0; font-size: 17px }
+#hidden-films p { margin-top: 6px }
+#hidden-list { padding: 0 5px; margin: 0 -5px; list-style: none; max-height: min(38dvh, 330px); overflow-y: auto }
+#hidden-list li:last-child { margin-bottom: 5px }
+#hidden-list li { display: flex; align-items: center; gap: 12px; justify-content: space-between; margin-top: 10px }
+#hidden-list span { overflow-wrap: anywhere }
+#hidden-list button { flex: none; color: var(--lime); min-height: 44px }
+#nothing-hidden { font-size: 13px }
+#empty #restore-empty, #undo { background: var(--lime); color: #19200e; border-color: transparent; min-height: 44px }
+#empty #restore-empty:hover, #undo:hover { background: #e2ffa3 }
+#undo { pointer-events: auto; flex: none }
 #empty {
   position: fixed; inset: var(--header) 0 0; padding: 16px;
   display: grid; gap: 14px; justify-items: center; align-content: center; text-align: center;
 }
 #empty p { color: var(--muted) }
-#empty div { gap: 25px }
+#empty div { flex-wrap: wrap; justify-content: center; gap: 16px }
 #empty a { color: var(--lime) }
 .spin { width: 32px; height: 32px; border: 3px solid var(--rim); border-top-color: var(--lime); border-radius: 50% }
 #toast {
   position: fixed; bottom: calc(20px + var(--bottom)); left: 50%;
+  display: flex; gap: 16px; align-items: center;
   width: max-content; max-width: 92vw; text-align: center; overflow-wrap: anywhere; transform: translateX(-50%);
   background: var(--panel); padding: 12px 18px; pointer-events: none;
   border: 1px solid var(--rim); border-radius: 12px; box-shadow: 0 10px 30px #0006;
@@ -196,7 +230,11 @@ dialog .notice { color: var(--light) }
     inset: auto 0 0; transform: none;
   }
   .mobile-link { display: flex; font-size: 14px; font-weight: 550; min-height: 44px }
-  .steps { display: flex; gap: 10px }
+  header .feed-size { display: none }
+  nav .feed-size { display: block; margin-inline: auto; white-space: normal; text-align: center; font-size: 12px; text-wrap: balance }
+  .steps { display: flex; flex: none; gap: 10px }
+  .mobile-link { flex: none }
+  #toast { gap: 10px; text-align: left; padding: 10px 12px; bottom: calc(10px + var(--bottom)) }
   .steps button { width: 43px; height: 43px }
   #toast { font-size: 14px }
 }
@@ -215,6 +253,8 @@ dialog .notice { color: var(--light) }
   .seen svg { width: 15px }
   .eyebrow { gap: 6px }
   .reactions button { font-size: 13px }
+  .dialog-actions { gap: 6px; margin-top: 14px }
+  .dialog-actions button { padding-inline: 8px; font-size: 13px }
 }
 @media (max-height: 760px) and (max-width: 740px) {
   .scene { row-gap: 9px }

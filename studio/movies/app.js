@@ -43,14 +43,18 @@ const nameOf = movie => movie.ruTitle || original(movie);
 const meta = movie => [movie.year, ...movie.genres.map(g => categories[g] || g)].filter(Boolean).join(' · ');
 const rating = movie => movie.rating?.toLocaleString('ru-RU', {minimumFractionDigits: 1, maximumFractionDigits: 2});
 const initial = new URLSearchParams(location.search);
+let linkedMovie = initial.get('movie');
 const state = {
   q: (initial.get('q') || '').slice(0, 90), genre: initial.get('genre') || '',
+  onlyClips: initial.get('onlyClips') === '1',
   mode: initial.get('mode') === 'popular' ? 'popular' : 'personal',
   profile: [], showcase: [], items: [], total: 0
 };
 let spotlight, reading = 0, saving = false, toastTimer, compareRequest = 0;
 const manual = movie => state.profile.find(p => p.id === movie.id && p.origin === 'manual')?.weight || 0;
 const footage = movie => state.showcase.find(job => String(job.sourceId) === movie.id);
+const clipCount = movie => state.showcase.reduce((n, job) =>
+  n + (String(job.sourceId) === movie.id ? job.count : 0), 0);
 
 async function api(path, options) {
   const res = await fetch(path, options);
@@ -60,6 +64,7 @@ async function api(path, options) {
 }
 async function catalog({ q = state.q, genre = state.genre, mode = state.mode, limit = 24, offset = 0 } = {}) {
   const params = new URLSearchParams({q, genre, mode, limit, offset});
+  if (state.onlyClips) params.set('onlyClips','1');
   const data = await api('/api/movies?' + params);
   if (!data.available) throw new Error('Данные MovieLens сейчас недоступны.');
   return data;
@@ -98,16 +103,19 @@ function imageFor(job) {
   img.onerror = () => img.hidden = true;
   return img;
 }
-function links(job) {
+function links(job, inline = false) {
   const row = element('div', 'actions');
-  const watch = element('a', 'action primary', 'Смотреть клипы');
-  const studio = element('a', 'action', 'В студию');
+  const watch = element('a', inline ? 'action' : 'action primary', inline ? 'В ленту' : 'Смотреть клипы');
   watch.prepend(icon('play'));
-  studio.prepend(icon('film'));
   const query = '?job=' + encodeURIComponent(job.jobId);
   watch.href = '/feed/' + query;
-  studio.href = '/' + query;
-  row.append(watch, studio);
+  row.append(watch);
+  if (!job.shared) {
+    const studio = element('a', 'action', 'В студию');
+    studio.prepend(icon('film'));
+    studio.href = '/' + query;
+    row.append(studio);
+  }
   return row;
 }
 function attribution(job) {
@@ -120,11 +128,33 @@ function attribution(job) {
   }
   return credit;
 }
-function chooseSpotlight(job) {
+function revealThumb(strip, item) {
+  strip.scrollLeft += item.getBoundingClientRect().left - strip.getBoundingClientRect().left
+    + (item.offsetWidth - strip.clientWidth) / 2;
+}
+function chooseSpotlight(job, jobs) {
   spotlight = job.jobId;
   const copy = element('div', 'hero-copy');
-  const category = element('span', 'overline', 'Коллекция с клипами · ' + plural(job.count, 'сцена', 'сцены', 'сцен'));
-  category.prepend(icon('film'));
+  const category = element('div', 'collection');
+  if (jobs.length > 1) {
+    const picker = element('label', 'collection-picker');
+    const select = element('select');
+    select.id = 'chooseVideo';
+    select.setAttribute('aria-label', 'Выбрать видео из коллекции');
+    for (const video of jobs) {
+      const source = video.shared ? ' · Общий доступ' : video.private ? ' · Ваше видео' : '';
+      select.add(new Option(video.title + source, video.jobId));
+    }
+    select.value = job.jobId;
+    select.onchange = () => {
+      chooseSpotlight(jobs[select.selectedIndex], jobs);
+      $('chooseVideo').focus({preventScroll:true});
+    };
+    picker.append(icon('film'), 'Все видео · ' + jobs.length, icon('down'), select);
+    category.append(picker);
+  }
+  const origin = job.shared ? 'Общий доступ · ' : job.private ? 'Ваше видео · ' : '';
+  category.append(element('span','overline',origin + plural(job.count, 'сцена', 'сцены', 'сцен')));
   const title = element('h2');
   if (job.sourceId) {
     const info = button('spotlight-title', job.title, async () => {
@@ -133,7 +163,7 @@ function chooseSpotlight(job) {
         const data = await catalog({q: job.sourceId, genre: '', limit: 1});
         if (!info.isConnected) return;
         const movie = data.items.find(m => m.id === job.sourceId);
-        if (movie) details(movie);
+        if (movie) details(movie, job.jobId);
         else notify('Для этого фильма нет данных MovieLens.');
       } catch (e) {
         notify(errorText(e));
@@ -154,22 +184,27 @@ function chooseSpotlight(job) {
   copy.append(category, title, actions);
   if (job.credit) copy.append(attribution(job));
   $('showcase').replaceChildren(imageFor(job), copy);
-  for (const b of $('previews').children) pressed(b, b.dataset.job === spotlight);
+  for (const b of $('previews').children) {
+    pressed(b, b.dataset.job === spotlight);
+    if (b.dataset.job === spotlight) revealThumb($('previews'), b);
+  }
 }
 function renderShowcase() {
-  const jobs = state.q ? state.showcase.filter(job => state.items.some(m => m.id === job.sourceId)) : state.showcase;
+  // The clip filter narrows MovieLens results, but standalone videos stay in the collection.
+  const jobs = state.q
+    ? state.showcase.filter(job => state.items.some(m => m.id === job.sourceId)) : state.showcase;
   $('feature').hidden = !jobs.length;
   if ($('feature').hidden) return;
   $('previews').hidden = jobs.length <= 1;
   $('previews').replaceChildren(...jobs.map(job => {
-    const b = button('', null, () => chooseSpotlight(job));
+    const b = button('', null, () => chooseSpotlight(job, jobs));
     b.dataset.job = job.jobId;
     b.setAttribute('aria-label', 'Показать «' + job.title + '»');
     b.title = job.title;
     b.append(imageFor(job));
     return b;
   }));
-  chooseSpotlight(jobs.find(job => job.jobId === spotlight) || jobs[0]);
+  chooseSpotlight(jobs.find(job => job.jobId === spotlight) || jobs[0], jobs);
 }
 
 // Each movie keeps its own motif across recommendations, history and search.
@@ -214,8 +249,10 @@ function cover(movie, small = false) {
     badges.append(score);
   }
   if (job) {
-    const clips = element('b', 'has-clips', 'Клипы');
-    clips.prepend(icon('play'));
+    const n = clipCount(movie);
+    const clips = element('b', 'has-clips');
+    clips.title = plural(n, 'клип', 'клипа', 'клипов');
+    clips.append(icon('play'), element('span', '', n), element('span', 'clip-unit', clips.title.split(' ')[1]));
     badges.append(clips);
   }
   node.append(label, badges);
@@ -421,7 +458,9 @@ function card(movie) {
   const node = element('article', 'card');
   node.dataset.id = movie.id;
   const open = button('card-main', null, () => details(movie));
-  open.setAttribute('aria-label', 'Подробнее о фильме «' + nameOf(movie) + '»');
+  const n = clipCount(movie);
+  open.setAttribute('aria-label', 'Подробнее о фильме «' + nameOf(movie) + '»' +
+    (n ? ' · ' + plural(n, 'клип', 'клипа', 'клипов') : ''));
   open.title = nameOf(movie);
   open.append(cover(movie), element('span', 'meta', meta(movie)), reason(movie));
   node.append(open, bookmark(movie));
@@ -445,17 +484,21 @@ function navigate(view) {
   } else trail.length = 0;
   renderView(view);
 }
-function details(movie) {
-  navigate({movie});
+function details(movie, jobId) {
+  navigate({movie, jobId});
 }
 function renderView(view) {
+  stopScene();
   currentView = view;
+  updateAddress();
   const dialog = $('details');
   $('backToMovie').hidden = !trail.length;
   $('detailsKind').hidden = !!trail.length;
+  $('detailsKind').textContent = 'Фильм';
+  dialog.classList.remove('with-scenes');
   dialog.classList.toggle('related', !!view.related);
   if (view.related) renderRelated(view);
-  else renderMovie(view.movie);
+  else renderMovie(view);
   if (!dialog.open) dialog.showModal();
   const focus = view.focus
     ? $('movie').querySelector('[data-id="' + view.focus + '"] .profile-open')
@@ -469,23 +512,140 @@ $('backToMovie').onclick = () => {
 };
 $('details').addEventListener('close', () => {
   if ($('details').open) return;
+  stopScene();
   currentView = null;
+  updateAddress();
   trail.length = 0;
 });
-function renderMovie(movie) {
+function stopScene() {
+  const player = $('sceneVideo');
+  if (player) {
+    player.pause();
+    player.removeAttribute('src');
+    player.load();
+  }
+}
+window.addEventListener('pagehide', () => $('sceneVideo')?.pause());
+function showClipsOnly() {
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  state.onlyClips = true;
+  resetSearch();
+  $('onlyClips').focus({preventScroll:true});
+}
+function noScenes(movie) {
+  const panel = element('div', 'missing-clips');
+  const upload = element('a', 'action', 'Загрузить свой отрывок');
+  upload.href = '/?upload=1&movie=' + encodeURIComponent(movie.id);
+  panel.append(element('p', '', 'В MovieLens есть сведения о фильме и оценки зрителей. Видео к этому фильму ещё не добавили.'),
+    upload, button('text', 'Фильмы с клипами', showClipsOnly));
+  return panel;
+}
+function sceneTime(seconds) {
+  const ticks = Math.round(seconds * 10);
+  const two = n => String(n).padStart(2, '0');
+  return two(Math.floor(ticks / 600)) + ':' + two(Math.floor(ticks / 10) % 60) + (ticks % 10 ? ',' + ticks % 10 : '');
+}
+function sceneGallery(clips, view) {
+  const panel = element('section', 'movie-scenes');
+  panel.setAttribute('aria-label', 'Клипы фильма');
+  const video = element('video');
+  video.id = 'sceneVideo';
+  video.playsInline = true;
+  video.controls = true;
+  video.preload = 'metadata';
+  const error = element('p', 'sub', 'Клип недоступен. Выберите другую сцену или обновите страницу.');
+  error.hidden = true;
+  video.onerror = () => { if (video.hasAttribute('src')) error.hidden = false; };
+  const strip = element('div', 'scene-strip');
+  const info = element('div', 'scene-info');
+  info.setAttribute('aria-live','polite');
+  const actions = element('div', 'scene-source');
+  let selected = -1;
+  function choose(index, play = true) {
+    const clip = clips[index];
+    view.jobId = clip.jobId;
+    view.clipId = clip.id;
+    selected = index;
+    error.hidden = true;
+    video.pause();
+    video.poster = clip.poster;
+    video.src = clip.src;
+    video.setAttribute('aria-label', clip.title);
+    const time = sceneTime(clip.start) + ' – ' + sceneTime(clip.end);
+    info.replaceChildren(element('b', '', clip.title), element('span', '', time + ' · ' + (index+1) + ' из ' + clips.length));
+    const linksRow = links(clip, true);
+    const job = state.showcase.find(j => j.jobId === clip.jobId);
+    const source = clip.shared ? 'Общий доступ · ' : job?.private ? 'Ваше видео · ' : '';
+    linksRow.prepend(element('small', '', source + (clip.jobTitle || job?.title || 'Клип')));
+    actions.replaceChildren(linksRow);
+    if (clip.credit) actions.append(attribution(clip));
+    prev.disabled = index === 0;
+    next.disabled = index === clips.length - 1;
+    [...strip.children].forEach((thumb, i) => pressed(thumb, i === index));
+    if (play) {
+      revealThumb(strip, strip.children[index]);
+      video.play().catch(() => {}); // Native controls remain available if autoplay is restricted.
+    }
+  }
+  const controls = element('div', 'scene-controls');
+  const prev = button('icon', null, () => choose(selected-1));
+  const next = button('icon', null, () => choose(selected+1));
+  prev.setAttribute('aria-label', 'Предыдущая сцена');
+  next.setAttribute('aria-label', 'Следующая сцена');
+  prev.append(icon('left'));
+  next.append(icon('right'));
+  controls.append(prev, info, next);
+  clips.forEach((clip, index) => {
+    const b = button('scene-thumb', null, () => choose(index));
+    b.title = clip.title + ' · ' + sceneTime(clip.start);
+    b.setAttribute('aria-label', 'Воспроизвести ' + b.title);
+    const poster = imageFor(clip);
+    poster.loading = 'lazy';
+    b.append(poster, element('span', '', sceneTime(clip.start)));
+    strip.append(b);
+  });
+  strip.hidden = clips.length < 2;
+  panel.append(video, error, controls, strip, actions);
+  // Different uploads may reuse a clip ID. Restore both parts of the selection.
+  const start = clips.findIndex(c => c.jobId === view.jobId && (!view.clipId || c.id === view.clipId));
+  choose(Math.max(0, start), false);
+  if (start > 0) queueMicrotask(() => revealThumb(strip, strip.children[start]));
+  return panel;
+}
+async function loadScenes(view, poster, status) {
+  const {movie} = view;
+  status.textContent = 'Ищем клипы…';
+  try {
+    const {clips} = await api('/api/movies/' + encodeURIComponent(movie.id) + '/clips');
+    if (!status.isConnected || !$('details').open) return;
+    if (!clips.length) return status.replaceWith(noScenes(movie));
+    poster.replaceWith(sceneGallery(clips, view));
+    status.remove();
+    $('details').classList.add('with-scenes');
+    $('detailsKind').textContent = 'Фильм · ' + plural(clips.length, 'клип', 'клипа', 'клипов');
+  } catch (err) {
+    if (!status.isConnected || !$('details').open) return;
+    status.textContent = errorText(err) + ' ';
+    status.append(button('text', 'Повторить поиск клипов', () => loadScenes(view, poster, status)));
+  }
+}
+function renderMovie(view) {
+  const {movie} = view;
   const title = element('h2', '', nameOf(movie));
   title.id = 'detailsTitle';
-  const box = $('movie');
-  box.replaceChildren(cover(movie), title);
+  const box = element('div', 'movie-details');
+  const poster = cover(movie);
+  const status = element('div', 'scene-status');
+  status.setAttribute('role','status');
+  $('movie').replaceChildren(poster, box);
+  box.append(title);
   if (movie.ruTitle) box.append(element('p', 'source', original(movie)));
   const score = movie.rating != null ? rating(movie) + ' из 5 · ' + plural(movie.ratingsCount, 'оценка', 'оценки', 'оценок') : 'Нет оценок';
   box.append(element('p', 'meta', meta(movie)), element('p', 'source', 'MovieLens · ' + score + ' · ID ' + movie.id));
-  if (movie.reason && !movie.origin && !movie.channels?.some(c => ['search','catalog'].includes(c))) box.append(reason(movie));
+  if (movie.reason && !movie.origin && !movie.channels?.some(c => ['search','catalog'].includes(c)) &&
+    !(movie.channels?.length === 1 && movie.channels[0] === 'popular')) box.append(reason(movie));
   const lift = !state.q && movement(movie);
   if (lift) box.append(element('p', 'source', lift.title));
-  const job = footage(movie);
-  if (job) box.append(links(job));
-  if (job?.credit) box.append(attribution(job));
   box.append(ratings(movie));
   const tools = element('div', 'movie-tools');
   const similar = button('action', 'Похожие фильмы', () => navigate({movie, related: true}));
@@ -493,6 +653,8 @@ function renderMovie(movie) {
   similar.prepend(icon('spark'));
   tools.append(bookmark(movie, true), similar);
   box.append(tools);
+  box.append(status);
+  loadScenes(view, poster, status);
   if (manual(movie)) box.append(element('p', 'sub', 'Чтобы снять оценку, нажмите на неё ещё раз.'));
 }
 function relatedRatings(movie) {
@@ -507,7 +669,7 @@ function relatedRow(movie) {
   open.title = nameOf(movie);
   open.setAttribute('aria-label', 'Подробнее о фильме «' + nameOf(movie) + '»');
   const info = shortName(movie, meta(movie));
-  if (footage(movie)) info.append(element('small', 'has-video', 'Есть клипы'));
+  if (footage(movie)) info.append(element('small', 'has-video', plural(clipCount(movie),'клип','клипа','клипов')));
   open.append(cover(movie, true), info);
   row.append(open, relatedRatings(movie));
   if (movie.reason) row.append(element('p', 'similar-why', movie.reason));
@@ -581,7 +743,7 @@ $('openProfile').onclick = openProfile;
 $('resetProfile').onclick = () => $('confirm').showModal();
 function taste() {
   const row = $('taste');
-  row.hidden = Boolean(state.q);
+  row.hidden = Boolean(state.q) || (state.onlyClips && !state.profile.length);
   if (row.hidden) return;
   if (!state.profile.length) {
     row.replaceChildren(element('p', '', 'Что вам нравится?'));
@@ -654,6 +816,13 @@ function renderSummary(data) {
   const searching = Boolean(state.q);
   const personal = state.mode === 'personal';
   $('title').textContent = searching ? 'Результаты поиска' : 'Что посмотреть';
+  pressed($('onlyClips'), state.onlyClips);
+  const withClips = data.clipsTotal ?? new Set(state.showcase.map(j => j.sourceId).filter(Boolean)).size;
+  $('clipsTotal').textContent = count(withClips);
+  $('onlyClips').setAttribute('aria-label', 'С клипами · ' + plural(withClips,'фильм','фильма','фильмов') + ' MovieLens');
+  $('emptyHint').textContent = state.onlyClips
+    ? 'По этим условиям нет фильмов с клипами. Снимите фильтр «С клипами» или измените запрос.'
+    : 'Попробуйте другое название или снимите фильтр жанра.';
   $('mode').hidden = searching;
   pressed($('personal'), personal);
   pressed($('plain'), !personal);
@@ -662,6 +831,8 @@ function renderSummary(data) {
   if (searching) {
     text.textContent = '«' + state.q + '» · Найдено ' + count(data.total) + '. ';
     text.append(button('text', 'К рекомендациям', resetSearch));
+  } else if (state.onlyClips) {
+    text.textContent = 'Откройте карточку фильма, чтобы посмотреть доступные сцены.';
   } else if (!personal) {
     text.textContent = 'По оценкам зрителей MovieLens. Уже оценённые фильмы скрыты в обоих списках.';
   } else if (!state.profile.length) {
@@ -677,7 +848,9 @@ function updateAddress() {
   const params = new URLSearchParams();
   if (state.q) params.set('q', state.q);
   if (state.genre) params.set('genre', state.genre);
+  if (state.onlyClips) params.set('onlyClips', '1');
   if (state.mode !== 'personal') params.set('mode', state.mode);
+  if (currentView?.movie?.id) params.set('movie', currentView.movie.id);
   history.replaceState(null, '', location.pathname + (params.size ? '?' + params : ''));
 }
 async function refresh(append = false) {
@@ -707,6 +880,23 @@ async function refresh(append = false) {
       renderGenres(data.genres);
       renderSummary(data);
       $('results').replaceChildren(...state.items.map(card));
+    }
+    if (linkedMovie && !currentView) {
+      const id = linkedMovie;
+      linkedMovie = null;
+      let movie = state.items.find(m => m.id === id);
+      if (!movie && /^[1-9]\d{0,9}$/.test(id)) {
+        // A rated film or a title on a later page can still be opened directly.
+        try {
+          const data = await api('/api/movies/saved?ids=' + id);
+          movie = data.items.find(m => m.id === id);
+        } catch (error) {
+          if (token === reading) notify(errorText(error));
+        }
+      }
+      if (token !== reading) return;
+      if (!currentView && movie) details(movie);
+      else if (!movie) notify('Не удалось открыть фильм. Проверьте ссылку или найдите его в каталоге.');
     }
     updateAddress();
     $('empty').hidden = state.total > 0;
@@ -922,7 +1112,15 @@ $('clearQuery').onclick = () => {
   resetSearch();
   query.focus();
 };
-$('resetSearch').onclick = resetSearch;
+$('onlyClips').onclick = () => {
+  state.onlyClips = !state.onlyClips;
+  hideHints();
+  refresh();
+};
+$('resetSearch').onclick = () => {
+  state.onlyClips = false;
+  resetSearch();
+};
 window.addEventListener('pageshow', event => {
   if (event.persisted) {
     loadStored();

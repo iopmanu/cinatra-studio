@@ -83,6 +83,12 @@ nav a[aria-current=page]::after { content: ""; position: absolute; inset: auto 0
 #showcase>img { position: absolute; inset: 0 0 0 auto; width: 78%; z-index: -2; object-position: 55% 50% }
 #showcase::before { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg,#15181e 0%,#15181efe 22%,#15181ec9 36%,#15181e38 62%,#15181e00 85%),linear-gradient(0deg,#0b0d1280,transparent 68%) }
 #showcase .hero-copy { max-width: min(63%,670px); min-width: 0; display: grid; gap: 14px; justify-items: start }
+.collection,.collection-picker { display: flex; align-items: center; gap: 11px; flex-wrap: wrap }
+.collection-picker { position: relative; border: 1px solid #ffffff40; color: #f4f7f1; border-radius: 8px; padding: 7px 10px; background: #101217bb; font-size: 13px; font-weight: 600; gap: 5px }
+.collection-picker:hover { border-color: var(--lime) }
+.collection-picker select { position: absolute; inset: 0; width: 100%; opacity: 0; background: var(--pane); font-size: 15px }
+.collection-picker svg { height: 15px; width: 15px }
+.collection-picker:focus-within { outline: 2px solid var(--lime); outline-offset: 3px }
 .overline { display: inline-flex; gap: 8px; align-items: center; font-size: 11px; text-transform: uppercase; font-weight: 700; letter-spacing: .115em; color: var(--lime) }
 .overline svg { width: 16px; height: 16px }
 .hero-copy h2 { font-size: clamp(32px,3.5vw,60px); font-weight: 650; line-height: 1.06; max-width: 100%; letter-spacing: -.05em; text-shadow: 0 1px 24px #0003 }
@@ -102,6 +108,11 @@ a.credit:hover { text-decoration: underline }
 #previews button:hover { border-color: #fff; opacity: 1 }
 #catalog { margin-top: 26px }
 .heading { gap: 18px; flex-wrap: wrap }
+#onlyClips { margin-right: auto; border-color: #576745; background: #20251e; color: var(--lime); flex: none; white-space: nowrap }
+#onlyClips:hover { border-color: var(--lime) }
+#onlyClips[aria-pressed=true] { color: #19200e; background: var(--lime); border-color: transparent }
+#clipsTotal { font-variant-numeric: tabular-nums; font-size: 12px; border-radius: 6px; min-width: 20px; padding: 2px 5px; background: #d0fa7222 }
+#onlyClips[aria-pressed=true] #clipsTotal { background: #19200e21 }
 #mode { gap: 3px; padding: 4px; border: 1px solid #2a2d31; border-radius: 11px; background: #16181c; flex: none }
 #mode button { border-radius: 7px; color: var(--sub); padding: 9px 14px; white-space: nowrap }
 #mode button[aria-pressed=true] { background: #303337; color: var(--text) }
@@ -145,8 +156,8 @@ a.credit:hover { text-decoration: underline }
 .card .bookmark { position: absolute; top: 9px; right: 9px; width: 34px; height: 34px; min-height: 34px; border-color: #ffffff33; background: #0c0f13cf; backdrop-filter: blur(8px) }
 .card .bookmark:hover { color: var(--lime); border-color: var(--lime) }
 .card .badges { justify-content: start; right: 48px }
-@container (max-width: 185px) {
-  .card .has-clips { font-size: 0; gap: 0 }
+@container (max-width: 206px) {
+  .card .clip-unit { display: none }
 }
 .bookmark[aria-pressed=true],.has-saved svg { color: var(--lime) }
 .bookmark[aria-pressed=true] svg,.has-saved svg { fill: var(--lime) }
@@ -190,6 +201,32 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
 #movie .actions { margin-top: 16px; flex-wrap: wrap }
 #movie .movie-tools { margin-top: 8px; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px }
 #movie .movie-tools .action { font-size: 14px; padding-inline: 8px; min-height: 44px }
+.scene-status,.missing-clips { margin-top: 18px; padding-top: 13px; border-top: 1px solid var(--edge); color: var(--sub); font-size: var(--small) }
+.missing-clips { display: flex; flex-wrap: wrap; gap: 10px 17px }
+.missing-clips p { flex-basis: 100% }
+.missing-clips .action,.missing-clips .text { font-size: 13px; min-height: 36px }
+.movie-scenes,.movie-details { min-width: 0 }
+#sceneVideo { display: block; background: #08090b; width: 100%; aspect-ratio: 16/9; border-radius: 10px }
+.scene-controls { display: flex; gap: 10px; align-items: center; margin-block: 9px }
+.scene-info { flex: 1; display: grid; min-width: 0; text-align: center; font-size: 14px; overflow-wrap: anywhere }
+.scene-info span,.scene-thumb span { font-size: 12px; font-variant-numeric: tabular-nums }
+.scene-info span { color: var(--sub) }
+.scene-strip { display: flex; gap: 6px; overflow-x: auto; padding: 3px 2px 6px; scrollbar-width: thin; scrollbar-color: #55585b transparent }
+.scene-thumb { position: relative; width: 86px; aspect-ratio: 16/10; flex: none; overflow: hidden; border-radius: 8px; border: 2px solid transparent; background: #0c0d10 }
+.scene-thumb[aria-pressed=true] { border-color: var(--lime) }
+.scene-thumb:focus-visible,.scene-thumb:hover { border-color: #fff; outline-offset: 0 }
+.scene-thumb span { position: absolute; right: 3px; bottom: 2px; padding: 1px 4px; background: #0c0d10da; font-size: 11px; border-radius: 3px }
+#movie .scene-source .actions { gap: 8px; margin-top: 9px }
+.scene-source small { min-width: 110px; flex: 1; overflow-wrap: anywhere }
+.scene-source .action { font-size: 13px; padding: 7px 9px; min-height: 35px; white-space: nowrap; gap: 5px }
+.scene-source .action svg { width: 15px; height: 15px }
+.with-scenes .movie-details { margin-top: 18px; padding-top: 15px; border-top: 1px solid var(--edge) }
+@media(min-width:900px) {
+  #details.with-scenes { width: 982px }
+  .with-scenes #movie { display: grid; grid-template-columns: minmax(0,1fr) 362px; gap: 24px }
+  .with-scenes .movie-details { margin: 0; padding: 0; border: 0 }
+  .with-scenes #movie .movie-tools .action { gap: 6px; font-size: 13px }
+}
 #saved { width: 575px }
 #savedList { max-height: 50svh; overflow: auto; overscroll-behavior: contain; padding: 0 4px 4px; margin-inline: -4px; scrollbar-width: thin; scrollbar-color: #454b54 transparent }
 .saved-tools { color: var(--sub); display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; border-bottom: 1px solid var(--edge); padding-bottom: 12px }
@@ -202,7 +239,7 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
 .saved-empty { text-align: center; margin: 14px auto 6px; padding: 16px 12px; max-width: 355px }
 .saved-empty>svg { width: 36px; height: 36px; margin-bottom: 10px; color: var(--lime); stroke-width: 1.6 }
 #details.related { width: 680px }
-#details.related .dialog-head { position: sticky; top: -24px; margin-top: -24px; padding: 18px 0 8px; background: var(--pane); z-index: 1 }
+#details .dialog-head { position: sticky; top: -24px; margin-top: -24px; padding: 18px 0 8px; background: var(--pane); z-index: 1 }
 .related-row { padding-block: 13px 17px; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; border-top: 1px solid var(--edge); gap: 6px 10px }
 .related-row:last-child { padding-bottom: 0 }
 .related-row .profile-open { padding: 5px 0 5px 4px }
@@ -286,6 +323,8 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
   #previews button { width: 63px }
   #showcase .credit { max-width: none }
   .heading { gap: 14px }
+  #onlyClips { font-size: 13px; padding: 7px 10px; min-height: 36px; gap: 5px; margin-left: auto; margin-right: 0 }
+  #onlyClips svg { width: 16px; height: 16px }
   .rating { font-size: 13px; padding: 9px 10px }
   footer { flex-wrap: wrap }
 }
@@ -304,7 +343,10 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
   #openProfile,#openSaved { padding: 6px 8px; gap: 5px; min-height: 36px; font-size: 13px }
   #openProfile svg,#openSaved svg { width: 16px }
   html { scroll-padding-top: 169px }
-  #mode { width: 100% }
+  .heading { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px 8px }
+  h1 { font-size: clamp(20px,5.65vw,26px) }
+  #onlyClips { font-size: 12px; padding-inline: 8px; gap: 4px }
+  #mode { width: 100%; grid-column: 1/-1 }
   #mode button { flex: 1; font-size: 13px; padding-inline: 8px }
   #catalog { margin-top: 16px }
   .quick,.open-rated { font-size: 12px }
@@ -330,7 +372,9 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
   .line .line-title { min-width: 64% }
   .line .movement { width: 100%; justify-content: start; padding-left: 23px }
   dialog { padding: 18px }
-  #details.related .dialog-head { top: -18px; margin-top: -18px; padding-top: 12px }
+  #details .dialog-head { top: -18px; margin-top: -18px; padding-top: 12px }
+  .scene-source small { flex-basis: 100% }
+  .collection-picker { font-size: 12px; padding: 6px 8px; min-height: 34px }
   #movie .movie-tools .action { font-size: 13px; padding-inline: 6px; gap: 5px }
   .related-row { gap: 6px }
   .related-row .profile-open { padding: 0 }
@@ -353,6 +397,7 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
   .related-row .mini { width: 38px; height: 38px }
 }
 @media(max-width:350px) {
+  #onlyClips svg { display: none }
   #openSaved>span:first-of-type,.watch-clips svg { display: none }
   #movie .movie-tools { grid-template-columns: 1fr }
   #movie .ratings .rating { padding-inline: 6px }

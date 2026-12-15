@@ -20,11 +20,12 @@
   </svg>
   <header>
     <div class="bar">
-      <a class="brand studio" href="/" aria-label="CINATRA, в студию"><i></i><span>CINATRA</span></a>
+      <a class="brand" href="/" aria-label="CINATRA, в студию"><i></i><span>CINATRA</span></a>
       <div class="tabs" role="navigation" aria-label="Режим просмотра">
         <a href="/movies/"><svg><use href="#film"/></svg>Каталог</a>
         <a href="/feed/" aria-current="page"><svg><use href="#spark"/></svg>Лента</a>
       </div>
+      <span class="feed-size" hidden></span>
       <div class="header-actions">
         <button id="history" disabled title="История клипов" aria-label="История клипов" aria-haspopup="dialog">
           <svg viewBox="0 0 24 24"><path d="M3 9a9 9 0 1 1 1 8M3 3v6h6m3-2v5l3 2"/></svg>
@@ -43,12 +44,14 @@
     <h1>Открываем ленту…</h1>
     <p></p>
     <div hidden>
+      <button id="restore-empty" hidden></button>
       <button id="retry">Повторить</button>
       <a id="fallback" href="/movies/">В каталог</a>
     </div>
   </section>
   <nav aria-label="Перелистывание сцен" hidden>
     <a class="studio mobile-link" href="/"><svg><use href="#studio"/></svg>В студию</a>
+    <span class="feed-size" hidden></span>
     <div class="steps">
       <button id="prev" aria-label="Предыдущая сцена" title="Предыдущая сцена (↑)">
         <svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg>
@@ -87,7 +90,7 @@
               <svg viewBox="0 0 24 24"><path d="M12 21 3.5 12C-2 5 6 0 12 6c6-6 14-1 8.5 6Z"/></svg>
               Интересно
             </button>
-            <button class="dislike" aria-pressed="false">
+            <button class="dislike" title="Скрыть все клипы фильма на 7 дней" aria-describedby="hide-hint">
               <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>
               Меньше такого
             </button>
@@ -110,19 +113,31 @@
       </div>
     </article>
   </template>
+  <span hidden id="hide-hint">Скрыть все клипы этого фильма на 7 дней. Отменить можно в истории.</span>
   <dialog aria-labelledby="privacy-title">
     <h2 id="privacy-title">История клипов</h2>
-    <p id="history-count"></p>
-    <p>Запуск и досмотр сцены помогают найти похожие клипы. «Интересно» усиливает этот сигнал, а «Меньше такого» снижает приоритет похожих сцен. Прокрутка не учитывается. На порядок также влияют оценки фильмов из каталога.</p>
-    <p>Нажмите «Обновить ленту», чтобы пересчитать порядок. Если сцена переместится, рядом с её номером появится прежнее место.</p>
-    <p>Сервер хранит действия этого браузера до семи дней. При удалении загрузки история её клипов тоже исчезает.</p>
-    <p class="notice">Сброс удалит просмотры и отметки клипов по всем видео. Оценки фильмов в каталоге сохранятся.</p>
+    <section id="hidden-films" aria-labelledby="hidden-title">
+      <h3 id="hidden-title">Скрытые фильмы</h3>
+      <p>«Меньше такого» убирает из ленты все клипы фильма на 7 дней. Вернуть его можно в любой момент.</p>
+      <ul id="hidden-list"></ul>
+      <p id="nothing-hidden">Вы пока не скрывали фильмы.</p>
+    </section>
+    <details id="history-details">
+      <summary>Как меняется лента <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <p id="history-count"></p>
+      <p>Просмотры, досмотры, отметки «Интересно» и оценки в каталоге влияют на порядок сцен. Прокрутка не учитывается. Нажмите «Обновить ленту», чтобы пересчитать порядок.</p>
+      <p>Сервер хранит действия этого браузера до семи дней.</p>
+    </details>
+    <p class="notice">Сброс вернёт все фильмы и удалит историю клипов. Оценки в каталоге сохранятся.</p>
     <div class="dialog-actions">
       <button id="reset">Сбросить историю</button>
       <button id="close" autofocus>Закрыть</button>
     </div>
   </dialog>
-  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="toast" hidden>
+    <span id="toast-message" role="status" aria-live="polite" aria-atomic="true"></span>
+    <button id="undo" hidden>Отменить</button>
+  </div>
   <noscript>Для просмотра коротких видео включите JavaScript.</noscript>
 </body>
 </html>

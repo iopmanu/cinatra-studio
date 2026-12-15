@@ -131,6 +131,9 @@
     <section id="catalog" aria-labelledby="title">
       <div class="heading">
         <h1 id="title">Что посмотреть</h1>
+        <button class="action" id="onlyClips" aria-pressed="false" aria-controls="results" title="Только фильмы с доступными клипами">
+          <svg aria-hidden="true"><use href="#i-play"/></svg>С клипами<span id="clipsTotal"></span>
+        </button>
         <div id="mode" role="group" aria-label="Учитывать ли оценки">
           <button id="personal" aria-pressed="true"><svg aria-hidden="true"><use href="#i-spark"/></svg>Для меня</button>
           <button id="plain" aria-pressed="false">Без истории</button>
@@ -152,7 +155,7 @@
       <div id="results"></div>
       <div id="empty" class="empty" hidden>
         <h2>Ничего не найдено</h2>
-        <p>Попробуйте другое название или снимите фильтр жанра.</p>
+        <p id="emptyHint">Попробуйте другое название или снимите фильтр жанра.</p>
         <button class="action" id="resetSearch">Показать все фильмы</button>
       </div>
       <button id="more" hidden class="action">Показать ещё <svg aria-hidden="true"><use href="#i-down"/></svg></button>
