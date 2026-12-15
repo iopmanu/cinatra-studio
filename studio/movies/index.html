@@ -199,8 +199,22 @@
       <button class="icon" data-close aria-label="Закрыть"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
     <p class="sub" id="privacy"></p>
+    <div id="profileTools" hidden>
+      <div class="profile-search">
+        <svg aria-hidden="true"><use href="#i-search"/></svg>
+        <input type="search" id="profileQuery" placeholder="Название фильма или год" aria-label="Поиск в моих оценках" autocomplete="off" maxlength="120" aria-controls="profileList">
+        <button type="button" class="icon" hidden id="clearProfileQuery" aria-label="Очистить поиск по оценкам"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <div id="profileFilters" role="group" aria-label="Тип оценки">
+        <button type="button" data-vote="all" aria-pressed="true">Все</button>
+        <button type="button" data-vote="liked" aria-pressed="false">Нравится</button>
+        <button type="button" data-vote="disliked" aria-pressed="false">Не моё</button>
+        <button type="button" data-vote="clips" aria-pressed="false">Из клипов</button>
+      </div>
+      <div id="profileMatches" role="status"></div>
+    </div>
     <div id="profileList"></div>
-    <button class="action" id="resetProfile"><svg aria-hidden="true"><use href="#i-reset"/></svg>Сбросить оценки</button>
+    <button class="action" id="resetProfile"><svg aria-hidden="true"><use href="#i-reset"/></svg>Сбросить все оценки</button>
   </dialog>
   <dialog id="confirm" aria-labelledby="confirmTitle">
     <h2 id="confirmTitle">Сбросить оценки фильмов?</h2>

@@ -272,7 +272,24 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
 .related-row .name b { font-size: 15px; white-space: normal; overflow-wrap: anywhere }
 .related-row .has-video { color: var(--lime) }
 .similar-why { color: #d6d9dc; font-size: 13px; line-height: 1.48; grid-column: 1 / -1; padding-left: 71px; max-width: 65ch }
-#profileList { margin-bottom: 24px }
+#profile { width: 560px }
+#profile .sub { margin: 8px 0 16px; font-size: 13px }
+.profile-search { display: flex; align-items: center; gap: 9px; border: 1px solid var(--edge); border-radius: 10px; padding: 0 6px 0 12px; background: #16181c; color: var(--sub) }
+.profile-search:focus-within { border-color: var(--lime) }
+#profileQuery { min-width: 0; flex: 1; height: 42px; color: var(--text); outline: none; font-size: 16px }
+#profileQuery::-webkit-search-cancel-button { display: none }
+#profileFilters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 }
+#profileFilters button { padding: 6px 12px; background: #2b2f34; border-radius: 18px; color: var(--sub); font-size: 13px; min-height: 34px }
+#profileFilters button:hover { color: #fff }
+#profileFilters button[aria-pressed=true] { background: var(--lime); color: #161b0e }
+#profileMatches { color: var(--sub); font-size: 12px; border-bottom: 1px solid var(--edge); padding-bottom: 8px }
+#profileList { margin-bottom: 18px; max-height: min(44svh, 420px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #454b54 transparent; overscroll-behavior: contain }
+#profileList .profile-empty { display: grid; justify-items: center; gap: 10px; padding: 32px 0 18px; text-align: center; color: var(--sub) }
+@media (max-width: 440px) {
+  #profileFilters { gap: 4px }
+  #profileFilters button { flex: 1 0 auto; font-size: 12px; padding-inline: 7px }
+  #profileList { max-height: clamp(145px, 88svh - 402px, 35svh) }
+}
 .profile-row { border-bottom: 1px solid var(--edge); padding: 8px 0; gap: 5px }
 .profile-row .icon { width: 33px; height: 33px; min-height: 33px }
 .profile-open { flex: 1; padding: 7px 9px; min-width: 0 }

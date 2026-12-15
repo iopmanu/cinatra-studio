@@ -768,9 +768,35 @@ function renderProfile() {
   $('openProfile').setAttribute('aria-label', 'Мои оценки · ' + state.profile.length);
   $('resetProfile').hidden = !state.profile.length;
   $('privacy').textContent = state.profile.length
-    ? 'Учитываем ваши оценки и действия с клипами за последние 7 дней. Оценка фильма важнее просмотров. Данные привязаны к этому браузеру.'
+    ? 'Учитываем до 320 фильмов за последние 7 дней в этом браузере. Ручные оценки важнее просмотров. Если поставить 321-ю оценку, самая старая удалится.'
     : 'Здесь появятся ваши оценки и фильмы, с клипами которых вы взаимодействовали. Для начала нажмите «Нравится» или «Не моё» на карточке.';
-  $('profileList').replaceChildren(...state.profile.map(movie => {
+  $('profileTools').hidden = !state.profile.length;
+  if ($('profile').open) renderProfileRows();
+}
+let profileVote = 'all';
+const scrubVote = value => value.toLocaleLowerCase('ru-RU').replaceAll('ё', 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+function renderProfileRows() {
+  const terms = scrubVote($('profileQuery').value).split(' ').filter(Boolean);
+  $('clearProfileQuery').hidden = !$('profileQuery').value;
+  for (const control of $('profileFilters').children) pressed(control, control.dataset.vote === profileVote);
+  const shown = state.profile.filter(movie => {
+    const type = movie.origin !== 'manual' ? 'clips' : movie.weight > 0 ? 'liked' : 'disliked';
+    if (profileVote !== 'all' && type !== profileVote) return false;
+    if (!terms.length) return true;
+    const haystack = scrubVote([movie.ruTitle, original(movie), movie.year, movie.id].join(' '));
+    return terms.every(term => haystack.includes(term));
+  });
+  $('profileMatches').textContent = 'Показано ' + shown.length + ' из ' + state.profile.length;
+  if (!shown.length && state.profile.length) {
+    const empty = element('div', 'profile-empty', 'Подходящих фильмов нет');
+    empty.append(button('text', 'Показать все оценки', () => {
+      filterProfile('all', '');
+      $('profileQuery').focus();
+    }));
+    $('profileList').replaceChildren(empty);
+    return;
+  }
+  $('profileList').replaceChildren(...shown.map(movie => {
     const row = element('div', 'profile-row');
     const b = button('profile-open', null, () => details(movie));
     const like = movie.weight > 0;
@@ -789,10 +815,26 @@ function renderProfile() {
     return row;
   }));
 }
+function filterProfile(vote, query) {
+  profileVote = vote;
+  if (query != null) $('profileQuery').value = query;
+  renderProfileRows();
+  $('profileList').scrollTop = 0;
+}
+$('profileQuery').oninput = () => filterProfile(profileVote);
+$('clearProfileQuery').onclick = () => {
+  filterProfile(profileVote, '');
+  $('profileQuery').focus();
+};
+for (const control of $('profileFilters').children) {
+  control.onclick = () => filterProfile(control.dataset.vote);
+}
 function openProfile() {
   dismiss();
   renderProfile();
+  filterProfile('all', '');
   $('profile').showModal();
+  $('profile').scrollTop = 0;
 }
 $('openProfile').onclick = openProfile;
 $('resetProfile').onclick = () => $('confirm').showModal();

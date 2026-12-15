@@ -12,7 +12,7 @@ import {prepareDraft} from './draft.mjs';
 import {speechEnabled,transcribe} from './speech.mjs';
 import {renderPromo} from './promo.mjs';
 import {createRanker} from './ranker.mjs';
-import {eventTypes,activeSelections} from './catalog.mjs';
+import {eventTypes,activeSelections,MAX_MOVIE_SIGNALS} from './catalog.mjs';
 
 const env=process.env, base=import.meta.dirname;
 const storage=resolve(env.STUDIO_DIR || join(base,'.data'));
@@ -187,8 +187,8 @@ function history(owner){
     .all(owner,Date.now()-7*day);
 }
 function manual(owner){
-  return query('SELECT movie AS id,weight FROM opinions WHERE owner=? AND at>? ORDER BY at DESC,rowid DESC LIMIT 80')
-    .all(owner,Date.now()-7*day);
+  return query('SELECT movie AS id,weight FROM opinions WHERE owner=? AND at>? ORDER BY at DESC,rowid DESC LIMIT ?')
+    .all(owner,Date.now()-7*day,MAX_MOVIE_SIGNALS);
 }
 const discovery=createDiscovery({client,visibility,history,manual,load});
 async function discover(owner,params){
@@ -300,7 +300,7 @@ const server=createServer(async(req,res)=>{
         ensure(await client.source(id),404,'Нет такого фильма.');
         query('INSERT INTO opinions VALUES(?,?,?,?) ON CONFLICT(owner,movie) DO UPDATE SET weight=excluded.weight,at=excluded.at')
           .run(owner,id,weight,Date.now());
-        query('DELETE FROM opinions WHERE rowid IN (SELECT rowid FROM opinions WHERE owner=? ORDER BY at DESC,rowid DESC LIMIT -1 OFFSET 80)').run(owner);
+        query('DELETE FROM opinions WHERE rowid IN (SELECT rowid FROM opinions WHERE owner=? ORDER BY at DESC,rowid DESC LIMIT -1 OFFSET ?)').run(owner,MAX_MOVIE_SIGNALS);
       }
       return reply({ok:true});
     }

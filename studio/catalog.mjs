@@ -57,6 +57,8 @@ export function aliasIds(query) {
 }
 export const eventTypes=new Set(['open','finish','select','deselect','download','dislike','undislike']);
 
+export const MAX_MOVIE_SIGNALS=320;
+
 // Project the last interaction with each scene into a single movie preference.
 // Explicit movie decisions always win. Replaying one scene cannot stack evidence.
 export function movieProfile(manual, events, sources){
@@ -78,7 +80,7 @@ export function movieProfile(manual, events, sources){
   }
   for(const [id,v] of votes)if(Math.abs(v)>.01)
     result.push({id,weight:Math.max(-.9,Math.min(.9,v)),origin:'clips'});
-  return result.slice(0,80);
+  return result.slice(0,MAX_MOVIE_SIGNALS);
 }
 
 export function activeSelections(rows,jobId){

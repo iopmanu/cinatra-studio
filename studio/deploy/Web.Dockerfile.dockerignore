@@ -14,5 +14,6 @@
 !movies/
 !movies/**
 !discovery_check.py
+!history_check.py
 !product_check.py
 !sharing_check.py

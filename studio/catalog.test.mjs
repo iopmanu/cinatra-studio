@@ -31,10 +31,20 @@ test('Excluded sources have no effect, selections are unique within jobs',()=>{
   assert.equal(activeSelections(events('dislike','select'),jobId),0);
   assert.equal(activeSelections(events('select'),'other'),0);
 });
-test('80 film maximum, repeated interactions do not exceed implicit threshold',()=>{
-  const rows=Array.from({length:100},(_,i)=>({...events('finish')[0],clipId:'c'+i}));
+test('320 film maximum, repeated interactions do not exceed implicit threshold',()=>{
+  const rows=Array.from({length:330},(_,i)=>({...events('finish')[0],clipId:'c'+i}));
   assert.equal(movieProfile([],rows,sources)[0].weight,.9);
-  assert.equal(movieProfile(rows.map((r,i)=>({id:String(i+5),weight:1})),rows,sources).length,80);
+  assert.equal(movieProfile(rows.map((r,i)=>({id:String(i+5),weight:1})),rows,sources).length,320);
+});
+test('Explicit decisions still win at the boundary of the extended profile',()=>{
+  const manual=Array.from({length:319},(_,i)=>({id:String(i+10),weight:1}));
+  const rows=[...events('finish'),{...events('select')[0],jobId:'other'}];
+  assert.equal(movieProfile(manual,rows,sources).at(-1).origin,'clips');
+  manual.push({id:'1',weight:-1});
+  const profile=movieProfile(manual,rows,sources);
+  assert.equal(profile.length,320);
+  assert.deepEqual(profile.at(-1),{id:'1',weight:-1,origin:'manual'});
+  assert.ok(!profile.some(m=>m.id==='2'));
 });
 test('Compact transfer preserves signed normalized directions and vector dimensions',()=>{
   const vec=Array.from({length:512},(_,i)=>Math.sin(i/7));
