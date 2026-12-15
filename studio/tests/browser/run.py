@@ -1,5 +1,6 @@
 """Run each scenario in a clean browser and keep all outcomes on failure."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -7,7 +8,9 @@ import sys
 
 from common import arguments
 
-TESTS = ("edits-test", "draft", "watch-check", "watch-related", "watch-edges", "pilot-check")
+TESTS = ("edits-test", "draft", "watch-check", "watch-related", "watch-edges", "pilot-check", "feed-hide", "film-scenes")
+if os.environ.get("AUTHORIZED_VIDEO"):
+    TESTS += ("share",)
 
 
 def main():
