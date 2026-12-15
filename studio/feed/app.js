@@ -576,6 +576,7 @@ const channelNames = new Map([
   ['ease', 'Сходство оценок (EASE)'], ['collaborative', 'Общая аудитория'],
   ['neighbors', 'Зрители с похожим вкусом'], ['returning', 'Выбор постоянных зрителей'],
   ['titles', 'Название и аудитория'],
+  ['extension', 'Ещё по вкусу'],
   ['focus', 'Любимый жанр'],
   ['forecast', 'Прогноз высоких оценок'],
   ['recent', 'Новинки в MovieLens'],
@@ -584,6 +585,7 @@ const channelNames = new Map([
 ]);
 const channelHints = {
   titles: 'Ищем похожие названия и проверяем, что оба фильма оценивали одни и те же зрители.',
+  extension: 'Эти фильмы понравились зрителям с похожим вкусом и дополняют основные подборки без повторов. Учитываем размер аудитории, год выхода и оценки вернувшихся зрителей.',
   focus: 'Любимый жанр определяем, когда несколько ваших положительных отметок указывают на один и тот же жанр.',
   forecast: 'По прошлым оценкам модель предсказывает, какие фильмы вам понравятся. Балл модели — только прогноз.',
   neighbors: 'Чем больше у вас общих любимых фильмов со зрителем, тем сильнее его выбор влияет на подборку.',
@@ -639,7 +641,7 @@ function showFunnel() {
     $('#channel-details').hidden = !channels.length;
     $('#channel-details').open = false;
     counts($('#channel-counts'), channels.map(c => [channelNames.get(c.id), c.count, channelHints[c.id]]));
-    for (const id of ['focus', 'titles']) {
+    for (const id of ['focus', 'titles', 'extension']) {
       if (!channels.some(c => c.id === id)) continue;
       const note = document.createElement('p');
       note.className = 'channel-note';

@@ -123,6 +123,10 @@ a.credit:hover { text-decoration: underline }
 #mode button[aria-pressed=true] svg { color: var(--lime) }
 #mode button:hover { color: #fff }
 .context { margin-top: 8px; color: var(--sub); font-size: 14px }
+#extension { margin-left: auto; flex: none; gap: 5px; min-height: 36px; padding: 7px 10px 7px 13px; border-color: #576745; background: #20251e; color: var(--lime); white-space: nowrap }
+#extension:hover { border-color: var(--lime); background: #2a3026 }
+#extension b { font-variant-numeric: tabular-nums }
+#extension svg { width: 15px; height: 15px }
 #retrieval { margin-top: 8px; font-size: 13px }
 #retrieval summary { display: flex; width: fit-content; gap: 6px; align-items: center; padding: 5px 0; cursor: pointer; color: var(--lime); font-weight: 600 }
 #retrieval summary::-webkit-details-marker { display: none }
@@ -376,7 +380,9 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
 }
 @media(max-width:700px) {
   #results { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px 15px }
-  .context { align-items: start; flex-direction: column; gap: 6px }
+  .context { flex-wrap: wrap; gap: 6px 14px }
+  #explain { width: 100% }
+  #extension { margin-left: 0; font-size: 13px }
   #genres { gap: 6px; padding: 14px 0 16px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent }
   .options { order: -1 }
   .genre:first-child { order: -2 }
@@ -472,6 +478,8 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
 }
 @media(max-width:350px) {
   #onlyClips svg { display: none }
+  #extension { padding-inline: 8px }
+  #compare { font-size: 13px }
   #openSaved>span:first-of-type,.watch-clips svg { display: none }
   #movie .movie-tools { grid-template-columns: 1fr }
   #movie .ratings .rating { padding-inline: 6px }

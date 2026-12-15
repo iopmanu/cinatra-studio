@@ -938,6 +938,7 @@ const channelLabels = {
   ease: 'Сходство оценок (EASE)', collaborative: 'Общая аудитория', genre: 'Близкие жанры',
   neighbors: 'Зрители с похожим вкусом', returning: 'Выбор постоянных зрителей',
   titles: 'Название и аудитория',
+  extension: 'Ещё по вкусу',
   focus: 'Любимый жанр',
   forecast: 'Прогноз высоких оценок',
   recent: 'Новинки в MovieLens', popular: 'Популярное', discovery: 'Новые открытия', playable: 'С клипами'
@@ -950,6 +951,7 @@ const channelHints = {
   discovery: 'Менее известные фильмы с хорошими оценками и близкими вам жанрами.',
   playable: 'К этим фильмам есть доступные клипы.',
   titles: 'Ищем похожие названия и проверяем, что оба фильма оценивали одни и те же зрители.',
+  extension: 'Эти фильмы понравились зрителям с похожим вкусом и дополняют основные подборки без повторов. Учитываем размер аудитории, год выхода и оценки вернувшихся зрителей.',
   focus: 'Любимый жанр определяем, когда несколько ваших положительных отметок указывают на один и тот же жанр.',
   forecast: 'По прошлым оценкам модель предсказывает, какие фильмы вам понравятся. Балл модели — только прогноз.',
   neighbors: 'Чем больше у вас общих любимых фильмов со зрителем, тем сильнее его выбор влияет на подборку.',
@@ -1039,6 +1041,9 @@ channelDialog.addEventListener('close', () => {
 function renderRetrieval({retrieval, videoRanking, clipsTotal}) {
   const panel = $('retrieval');
   const channels = $('channels');
+  const extension = $('extension');
+  extension.hidden = true;
+  extension.onclick = null;
   channels.replaceChildren();
   const valid = n => Number.isSafeInteger(n) && n >= 0;
   panel.hidden = !!state.q || !retrieval;
@@ -1053,13 +1058,21 @@ function renderRetrieval({retrieval, videoRanking, clipsTotal}) {
   for (const entry of Array.isArray(retrieval.channels) ? retrieval.channels : []) {
     if (typeof entry?.id !== 'string' || !Object.hasOwn(channelLabels, entry.id) || !valid(entry.count) || !entry.count) continue;
     const {id,count:n} = entry;
-    const channel = button('channel', channelLabels[id], () => openChannel(id, n, retrieval));
+    const open = () => openChannel(id, n, retrieval);
+    const channel = button('channel', channelLabels[id], open);
     channel.dataset.channel = id;
     channel.setAttribute('aria-haspopup','dialog');
     channel.setAttribute('aria-controls','channelDialog');
     if (channelHints[id]) channel.title = channelHints[id];
     channel.append(element('b','',count(n)), icon('right'));
     channels.append(channel);
+    if (id === 'extension' && state.mode === 'personal') {
+      $('extensionTotal').textContent = count(n);
+      extension.title = channelHints[id];
+      extension.setAttribute('aria-label', channelLabels[id] + ' · ' + plural(n, 'фильм', 'фильма', 'фильмов'));
+      extension.onclick = open;
+      extension.hidden = false;
+    }
   }
   if (channels.childElementCount) {
     const note = element('small','','Нажмите на источник, чтобы увидеть фильмы. Один фильм может попасть в несколько списков.');
@@ -1134,7 +1147,7 @@ function updateAddress() {
 async function refresh(append = false) {
   if (channelDialog.open) {
     channelDialog.close();
-    $('retrieval').querySelector('summary').focus({preventScroll:true});
+    if (document.activeElement !== $('extension')) $('retrieval').querySelector('summary').focus({preventScroll:true});
   }
   const token = ++reading;
   const offset = append ? state.items.length : 0;
@@ -1197,6 +1210,7 @@ async function refresh(append = false) {
     if (!append) {
       $('results').replaceChildren();
       $('retrieval').hidden = true;
+      $('extension').hidden = true;
       $('more').hidden = true;
       state.items = [];
     }

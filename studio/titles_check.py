@@ -74,9 +74,14 @@ def run(base):
     def verify_sources(first, **params):
         stats = first["retrieval"]
         rows, _ = candidates(first, **params)
+        rated = {m["id"] for m in first["profile"]}
         for entry in stats["channels"]:
             source = entry["id"]
             expected = [m for m in rows if source in m["channels"]]
+            if source == "extension":
+                require(0 < len(expected) <= 32 and all(m["channels"] == ["extension"]
+                        and m["id"] not in rated for m in expected),
+                        "Extra films must be outside the profile and all primary sources")
             actual = []
             for offset in range(0, max(1, entry["count"]), PAGE):
                 page = films(channel=source, offset=offset, **params)
@@ -95,6 +100,9 @@ def run(base):
           and not cold["profile"] and not channel(cold["retrieval"])
           and not channel(start["funnel"]) and bool(scenes(start)))
     check("Cold and popular order agree", ids(cold) == ids(films(mode="popular")))
+    check("Extra recommendations require a positive signal",
+          not any(c["id"] == "extension" for c in cold["retrieval"]["channels"])
+          and films(channel="extension")["total"] == 0)
     try:
         vote(1)
         personal = films()
@@ -159,15 +167,17 @@ def run(base):
         check("Popular order is independent of the sign of the same vote",
               films(mode="popular")["items"] == popular["items"])
         for query in ("channel=", "channel=catalog", "channel=genre&channel=titles",
-                      "channel=ease&q=Toy", "channel=unknown"):
+                      "channel=ease&q=Toy", "channel=extension&q=Toy", "channel=unknown"):
             viewer.call("/api/movies?" + query, expected=400)
         check("Invalid, duplicate and search channels rejected", True)
         vote(1)
         for movie_id in ("588", "364", "595", "2355", "4886"):
             viewer.call("/api/movies/signals", "POST", {"id": movie_id, "weight": 1})
         active = verify_sources(films())
-        check("All eleven active channels match the original cards across pages",
-              len([c for c in active["channels"] if c["count"]]) == 11)
+        sources = {c["id"] for c in active["channels"] if c["count"]}
+        check("Primary and extra sources preserve the original cards and global positions",
+              {"ease", "collaborative", "genre", "popular", "discovery", "neighbors",
+               "returning", "recent", "forecast", "focus", "titles", "extension"} <= sources)
         check("Playable filters are applied before channel browsing",
               verify_sources(films(onlyClips=1), onlyClips=1)["eligible"] == len(available))
         check("Genre filters retain full channel membership within the genre",
@@ -176,6 +186,7 @@ def run(base):
               verify_sources(films(mode="popular"), mode="popular")["pool"] == 120)
         check("Inactive channels return an empty page without fallback",
               films(mode="popular", channel="titles")["total"] == 0
+              and films(mode="popular", channel="extension")["total"] == 0
               and not films(offset=1000, channel="titles")["items"])
         return {
             "six_likes": active,

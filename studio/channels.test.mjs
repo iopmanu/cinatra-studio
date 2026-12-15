@@ -9,8 +9,9 @@ test('channel requires one known source, with no active search',()=>{
   assert.equal(parse('q=Matrix'),undefined);
   assert.equal(parse('q=&channel=titles&genre=Comedy&mode=popular'),'titles');
   assert.equal(parse('channel=playable&onlyClips=1'),'playable');
+  assert.equal(parse('genre=Animation&channel=extension'),'extension');
   for(const invalid of ['','catalog','bad','titles&channel=titles','titles&channel=genre',
-    'titles&q=Matrix','titles&q=&q=Matrix','titles%20']){
+    'titles&q=Matrix','titles&q=&q=Matrix','titles%20','extension&q=Up','extension&channel=titles']){
     assert.throws(()=>parse('channel='+invalid),{status:400});
   }
 });
