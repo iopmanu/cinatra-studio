@@ -102,6 +102,9 @@ const promoEditor = createPromoEditor({
 const draftEditor = createDraftEditor({
   $, el, thumbnail, icon, pathFor, request, showDialog, confirmAction, speak, training, selection, promoEditor, drawSelection
 });
+const publisher = createPublisher({
+  $, el, thumbnail, icon, pathFor, request, post, showDialog, speak, training, selection, byTime, range
+});
 function drawSelection(replacement) {
   if(job && !training) {
     // Keep each film's draft in this tab only, independently of viewing history.
@@ -110,6 +113,7 @@ function drawSelection(replacement) {
   const count = selection.size;
   $('count').textContent = count ? 'Выбрано сцен · ' + count : 'Подборка';
   $('hint').textContent = count ? 'Таймкоды для монтажа' : 'Выберите три сцены кнопкой «+»';
+  publisher.refreshSelection();
   promoEditor.sync(job, selection, replacement);
   $('save').disabled = $('clear').disabled = count === 0;
   $('slots').replaceChildren();
@@ -310,6 +314,7 @@ function renderJob() {
     if(job.description)$('synopsis').append(' · ' + job.description);
   }
   for(const tab of $('filmStrip').children)tab.setAttribute('aria-pressed',String(tab.dataset.id===job.id));
+  alignFilms();
   $('vertical').hidden = training;
   $('vertical').href = '/feed/';
   $('library').hidden = training;
@@ -325,6 +330,7 @@ function renderJob() {
   $('notice').textContent = notice;
   $('notice').hidden = !notice;
   draftEditor.sync(job, data.clips);
+  publisher.sync(job, data.clips);
   drawTimeline();
   order('rank');
 }
@@ -341,6 +347,14 @@ async function fetchProject(nextJob, nextMode) {
     if (nextMode === 'feed') await eventQueue;
     const result = await request(pathFor(nextJob.id) + '/clips?mode=' + nextMode);
     if (loadToken !== token) return;
+    if (nextMode === 'feed' && !result.clips?.length) {
+      const key = nextJob.sourceId ? 'movie:'+nextJob.sourceId : 'file:'+nextJob.id;
+      if (result.hiddenFilms?.some(film => film.filmKey === key)) {
+        return confirmAction('Фильм скрыт из рекомендаций',
+          '«'+nextJob.title+'» можно открыть в режиме «Отбор сцен». В ленте фильм останется скрытым.',
+          'В отбор сцен', () => fetchProject(nextJob,'editor'));
+      }
+    }
     if (!result?.clips?.length) throw new Error('Сцен пока нет. Выберите другое видео или откройте пример.');
     if(nextMode==='feed' && job?.id===nextJob.id){
       const prev=new Map(data.clips.map((c,index)=>[c.id,index+1]));
@@ -385,17 +399,49 @@ function failure(message, title='Не удалось открыть проект
   $('failure').hidden = false;
   $('problem').textContent = message;
 }
+const strip = $('filmStrip');
+function filmArrows() {
+  $('filmPrev').disabled = strip.scrollLeft < 1;
+  $('filmNext').disabled = strip.scrollWidth - strip.clientWidth - strip.scrollLeft < 1;
+}
+function alignFilms() {
+  if (strip.hidden || !strip.clientWidth) return;
+  strip.style.removeProperty('--film-width');
+  $('filmPrev').hidden = $('filmNext').hidden = strip.scrollWidth <= $('filmShelf').clientWidth + 1;
+  if (!$('filmNext').hidden) {
+    // Fit whole cards between the arrows, including when scrolled to the last page.
+    const gap = parseFloat(getComputedStyle(strip).columnGap);
+    const count = Math.max(1,Math.floor((strip.clientWidth+gap)/(strip.firstElementChild.offsetWidth+gap)));
+    strip.style.setProperty('--film-width', ((strip.clientWidth+gap)/count-gap)+'px');
+  }
+  const current = strip.querySelector('[aria-pressed=true]')?.getBoundingClientRect();
+  const bounds = strip.getBoundingClientRect();
+  if (current && (current.left < bounds.left || current.right > bounds.right)) {
+    strip.scrollLeft += current.left - bounds.left;
+  }
+  filmArrows();
+}
+function scrollFilms(direction) {
+  const step = strip.children[1].offsetLeft - strip.children[0].offsetLeft;
+  const page = Math.max(1,Math.round(strip.clientWidth / step));
+  strip.scrollBy({left:direction * step * page,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant':'smooth'});
+}
+$('filmPrev').onclick = () => scrollFilms(-1);
+$('filmNext').onclick = () => scrollFilms(1);
+strip.onscroll = filmArrows;
+new ResizeObserver(alignFilms).observe($('filmShelf'));
 function drawFilms(jobs) {
-  const strip=$('filmStrip');
   const films=jobs.filter(x=>x.demo&&x.status==='ready');
-  strip.hidden=training||films.length<2;
+  $('filmShelf').hidden=strip.hidden=training||films.length<2;
   strip.replaceChildren();
   if(strip.hidden)return;
   for(const item of films){
     const button=el('button');
     button.type='button';
     button.dataset.id=item.id;
+    button.title=item.title;
     const img=el('img');
+    img.loading='lazy';
     img.src='/media/'+item.id+'/c'+String(Math.floor(item.count/2)+1).padStart(2,'0')+'.jpg';
     img.alt='';
     const text=el('span');
@@ -454,7 +500,7 @@ async function showLibrary() {
       const row = el('div','job');
       const open = el('button','open');
       const status = {
-        ready: (item.demo ? 'Пример · ' : '') + stamp(item.duration).split('.')[0],
+        ready: (item.demo ? 'Пример · ' : publisher.label(item)) + stamp(item.duration).split('.')[0],
         pending:'В очереди', processing:'Идёт анализ', error:item.error
       };
       open.append(el('b','',item.title), el('small','',status[item.status]));
@@ -500,7 +546,7 @@ $('openLibrary').onclick = showLibrary;
 $('constraints').textContent = 'MP4, WebM или MOV · 6–180 секунд · до 80 МБ';
 $('privacy').textContent = training
   ? 'Учебный режим. Имитируем обработку на примере. Файл останется на устройстве.'
-  : 'Загружайте только видео, на обработку которого есть разрешение. Анализ выполняется на сервере CINATRA. Исходник удаляется после анализа, клипы доступны 24 часа. При первом запуске дождитесь загрузки модели.';
+  : 'Загружайте видео с разрешением на обработку. Сервер CINATRA удаляет исходник после анализа. Сцены доступны только вам в течение 24 часов с загрузки. Выбранные сцены можно отдельно опубликовать в общей ленте.';
 let searchVersion=0;
 function clearLinks(){
   ++searchVersion;
@@ -509,6 +555,36 @@ function clearLinks(){
   $('source').value='';
 }
 $('form').onreset=clearLinks;
+const movieName = movie => (movie.ruTitle || movie.title) + (movie.year ? ' (' + movie.year + ')' : '');
+function chooseMovie(movie) {
+  clearLinks();
+  $('source').value=movie.id;
+  $('searchMovie').value=movieName(movie);
+  $('linked').hidden=false;
+  $('linked').textContent='Выбран фильм №'+movie.id+' · '+movie.title;
+}
+async function openCatalogUpload() {
+  if (training || params.get('upload') !== '1' || document.querySelector('dialog[open]')) return;
+  $('add').click();
+  const id = params.get('movie');
+  if (!id) return;
+  const version = ++searchVersion;
+  const list = $('matches');
+  list.hidden=false;
+  list.textContent='Ищем фильм в MovieLens…';
+  // The user must explicitly clear an unresolved link before starting an unlinked upload.
+  $('searchMovie').value='№'+id.slice(0,10);
+  try {
+    if (!/^[1-9]\d{0,9}$/.test(id)) throw new Error('Некорректный номер фильма.');
+    const {items} = await request('/api/movies/saved?ids='+id);
+    if (searchVersion !== version) return;
+    const movie = items.find(item=>String(item.id)===id);
+    if (!movie) throw new Error('Такого фильма нет в MovieLens.');
+    chooseMovie(movie);
+  } catch (error) {
+    if (searchVersion === version) list.textContent=error.message+' Выберите другой фильм или очистите поиск.';
+  }
+}
 $('searchMovie').oninput=async()=>{
   clearLinks();
   const version=searchVersion,q=$('searchMovie').value.trim();
@@ -524,16 +600,9 @@ $('searchMovie').oninput=async()=>{
     if(!items.length)list.textContent=available?'Совпадений нет. Можно продолжить без привязки.':'Каталог не подключён. Можно продолжить без привязки.';
     for(const movie of items){
       const button=el('button');
-      const name=(movie.ruTitle||movie.title)+(movie.year?' ('+movie.year+')':'');
       button.type='button';
-      button.textContent=name+' · №'+movie.id;
-      button.onclick=()=>{
-        $('source').value=movie.id;
-        $('searchMovie').value=name;
-        list.hidden=true;
-        $('linked').hidden=false;
-        $('linked').textContent='Выбран фильм №'+movie.id+' · '+movie.title;
-      };
+      button.textContent=movieName(movie)+' · №'+movie.id;
+      button.onclick=()=>chooseMovie(movie);
       list.append(button);
     }
   }catch{
@@ -670,4 +739,4 @@ $('feedback').onsubmit = async event => {
     $('send').disabled = false;
   }
 };
-start();
+start().then(openCatalogUpload);

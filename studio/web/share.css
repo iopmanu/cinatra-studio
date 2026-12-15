@@ -1,0 +1,66 @@
+#sharePanel {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:10px 18px; margin-bottom:var(--gap); padding:12px 14px;
+  background:#181b20; border:1px solid var(--rim); border-radius:13px;
+}
+#sharePanel[data-state=pending] { border-color:#695133; background:#241f18 }
+#sharePanel[data-state=live] { border-color:#40502f; background:#191f15 }
+.share-status { display:flex; align-items:center; gap:12px; flex:1 1 310px; overflow-wrap:anywhere }
+#shareIcon { display:grid; flex:none; place-items:center; width:38px; height:38px; color:#c6cbd3; background:#272b2f; border-radius:50% }
+#sharePanel[data-state=pending] :is(#shareIcon,#shareTime) { color:#ffcf87; font-variant-numeric:tabular-nums }
+#sharePanel[data-state=pending] #shareIcon { background:#42331d }
+#sharePanel[data-state=private] #shareTime { color:var(--muted); font-size:13px; font-weight:500 }
+#sharePanel[data-state=live] #shareIcon { color:var(--lime); background:#2b381e }
+#shareInfo { margin-top:2px }
+#sharePanel .actions { flex-wrap:wrap; gap:8px }
+#sharePanel[data-state=private] #shareOpen { color:var(--lime); border-color:#4a5a38; background:#262f20 }
+#sharePanel[data-state=private] #shareOpen:hover { background:#34432b }
+#unpublish { color:#ffe0cd; background:#302420; border-color:#60473c }
+#unpublish:hover { background:#493129 }
+#shareShortcut { font-size:13px; color:var(--lime); text-align:left; justify-content:flex-start; min-height:22px }
+#shareShortcut:hover { text-decoration:underline }
+#shareDialog { max-width:min(94vw,846px); padding:clamp(15px,2.5vw,25px) }
+#shareDialog .dialog-heading { margin-bottom:20px }
+.share-view { display:grid; grid-template-columns:1.15fr 1fr; gap:24px }
+.share-view>div { min-width:0 }
+#shareDialog .screen { border-radius:10px }
+#shareDialog .share-consent { display:flex; align-items:flex-start; gap:10px; cursor:pointer; line-height:1.42 }
+#shareConsent { width:19px; height:19px; flex:none; margin:1px 0 0; padding:0; cursor:pointer }
+#shareTitle { font-size:15px }
+#shareDialog .sub { margin:0; font-size:14px }
+#shareDialog #shareClipInfo { font-size:13px; margin:10px 0 }
+#sharePublicTitle { margin-bottom:12px }
+#shareList { display:grid; max-height:min(30svh,210px); overflow:auto; gap:6px; scrollbar-width:thin; padding:3px; margin:-3px }
+#shareList button {
+  padding:6px 12px 6px 6px; justify-content:start; gap:12px; min-width:0;
+  text-align:left; border:1px solid transparent; background:#24272d; border-radius:9px;
+}
+#shareList button:hover { background:#31363c }
+#shareList [aria-current=true] { background:#28321f; border-color:#77924b; color:var(--lime) }
+#shareList img { flex:none; width:74px; height:45px; border-radius:5px; object-fit:cover }
+#shareList span { min-width:0; margin-right:auto }
+#shareList b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px }
+#shareList small { display:block; margin-top:4px; font-size:12px }
+#shareBack { width:100%; margin-top:10px }
+@media(max-width:740px) {
+  #shareDialog { max-width:min(94vw,480px); max-height:94svh }
+  .share-view { grid-template-columns:minmax(0,1fr); gap:18px }
+  #shareDialog .dialog-heading { margin-bottom:14px }
+  #shareDialog h2 { font-size:18px }
+  #shareTitle { font-size:16px }
+  #shareList { max-height:140px }
+  #sharePanel { padding:11px }
+  #sharePanel .actions { flex:1 1 100% }
+  #sharePanel .button { font-size:13px; padding:9px 10px; flex:1 }
+  #sharePanel .share-status { align-items:flex-start }
+  #shareInfo { font-size:12px }
+  #shareIcon { width:30px; height:30px }
+  #shareShortcut { font-size:12px }
+}
+@media(max-width:420px) {
+  #shareList img { width:54px; height:39px }
+  #shareList button { gap:7px }
+  #sharePanel .actions { gap:6px }
+  #sharePanel .button { font-size:12px; padding:8px; gap:5px }
+  #sharePanel .actions:has(#unpublish:not([hidden])) #shareOpen svg { display:none }
+}

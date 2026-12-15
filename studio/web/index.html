@@ -9,14 +9,19 @@
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./promo.css">
   <link rel="stylesheet" href="./draft.css">
+  <link rel="stylesheet" href="./share.css">
   <script defer src="./captions.js"></script>
   <script defer src="./retime.js"></script>
   <script defer src="./draft.js"></script>
   <script defer src="./promo.js"></script>
+  <script defer src="./share.js"></script>
   <script defer src="./app.js"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 12h18"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l3 2"/></symbol>
     <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
     <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
     <symbol id="assembly" viewBox="0 0 24 24"><path d="M3 8h18v13H3zm0 0-1-4 18-3 1 4M7 3l3 4m3-5 3 4"/><path d="m10 12 5 2.5-5 2.5z" fill="currentColor"/></symbol>
@@ -58,7 +63,11 @@
       <button class="button" id="openLibrary" hidden>Мои видео</button>
     </div>
     <section id="project" hidden aria-labelledby="title">
-      <div class="film-strip" aria-label="Фильмы в студии" id="filmStrip" hidden></div>
+      <div id="filmShelf" hidden>
+        <button class="button icon" id="filmPrev" aria-controls="filmStrip" aria-label="Предыдущие фильмы" hidden><svg><use href="#prev"/></svg></button>
+        <div class="film-strip" role="group" aria-label="Фильмы в студии" id="filmStrip" hidden></div>
+        <button class="button icon" id="filmNext" aria-controls="filmStrip" aria-label="Следующие фильмы" hidden><svg><use href="#next"/></svg></button>
+      </div>
       <div class="heading">
         <div class="heading-text">
           <div class="eyebrow"><span id="tag"></span><span id="meta"></span></div>
@@ -78,6 +87,20 @@
       </div>
       <p id="notice" hidden></p>
       <p id="synopsis" hidden></p>
+      <section id="sharePanel" aria-label="Публикация в общей ленте" hidden>
+        <div class="share-status">
+          <span id="shareIcon"></span>
+          <div>
+            <b id="shareState" role="status"></b><b id="shareTime"></b>
+            <p id="shareInfo" class="sub"></p>
+            <p id="shareError" class="error" role="alert" hidden></p>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="shareOpen" class="button" aria-haspopup="dialog"></button>
+          <button id="unpublish" class="button" hidden></button>
+        </div>
+      </section>
       <div class="layout">
         <section class="stage" aria-label="Просмотр сцены">
           <div class="screen">
@@ -131,6 +154,7 @@
       <div class="selection">
         <b id="count" aria-live="polite">Подборка</b>
         <small id="hint">Выберите три сцены для монтажа</small>
+        <button id="shareShortcut" hidden></button>
       </div>
       <button id="clear" class="text" aria-label="Очистить подборку" disabled><svg><use href="#trash"/></svg><span>Очистить</span></button>
       <button id="save" class="button" disabled title="Исходные сцены по времени без подрезки"><svg><use href="#download"/></svg><span>Скачать CSV</span></button>
@@ -296,6 +320,38 @@
     <div class="dialog-actions">
       <button class="button" data-close>К монтажу</button>
       <a class="button primary" id="getPromo" download><svg><use href="#download"/></svg>Скачать MP4</a>
+    </div>
+  </dialog>
+  <dialog id="shareDialog" aria-labelledby="shareHeading">
+    <div class="dialog-heading">
+      <h2 id="shareHeading">Публикация в общей ленте</h2>
+      <button type="button" class="button icon" data-close aria-label="Закрыть"><svg><use href="#close"/></svg></button>
+    </div>
+    <div class="share-view">
+      <div>
+        <div class="screen"><video id="shareVideo" controls playsinline preload="metadata" aria-label="Предпросмотр сцены"></video></div>
+        <p id="sharePlaybackError" class="error" role="alert" hidden>Сцена недоступна. Выберите её ещё раз или обновите страницу.</p>
+        <p class="sub" id="shareClipInfo"></p>
+        <div id="shareList" aria-label="Сцены для публикации"></div>
+      </div>
+      <div>
+        <h3 id="sharePublicTitle" hidden></h3>
+        <form id="shareForm" autocomplete="off">
+          <label>Название в ленте
+            <input id="shareTitle" type="text" maxlength="100" placeholder="Придумайте публичное название" required>
+          </label>
+          <p id="shareAudience" class="sub"></p>
+          <p class="sub" id="shareExpiry"></p>
+          <label class="share-consent">
+            <input type="checkbox" id="shareConsent" required>
+            <span>У меня есть права на публикацию этих сцен со звуком. Разрешаю показать их всем зрителям CINATRA.</span>
+          </label>
+          <p id="shareFormError" class="error" role="alert" hidden></p>
+          <button class="button primary" id="publish" type="submit" disabled><svg><use href="#globe"/></svg>Опубликовать в ленте</button>
+        </form>
+        <p id="shareReadOnly" class="sub" hidden></p>
+        <button class="button" id="shareBack" type="button" data-close>К отбору сцен</button>
+      </div>
     </div>
   </dialog>
   <dialog id="uploader" aria-labelledby="uploadTitle">
