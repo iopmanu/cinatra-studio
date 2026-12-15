@@ -1,6 +1,6 @@
 # cinatra
 
-**[CINATRA Studio · Монтаж MP4, похожие фильмы и личная лента](studio/README.md) · [Карточки с видео и публикация](studio/FEED.md)**
+**[Как ранжируются фильмы и сцены](studio/RANKING.md) · [CINATRA Studio · Монтаж MP4, похожие фильмы и личная лента](studio/README.md) · [Карточки с видео и публикация](studio/FEED.md)**
 
 
 [Три сценария](studio/PRODUCT.md) · [Запуск новой версии](studio/deploy/README.md) · [Схема и интерфейсы](studio/README.md) · [План развития](studio/ROADMAP.md)
