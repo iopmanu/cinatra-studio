@@ -6,12 +6,13 @@ import {writeFile} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {randomBytes, randomUUID,createHash} from 'node:crypto';
 import {resolve,join,extname} from 'node:path';
-import {createVisibility,filmKey,visibleScenes,allows} from './visibility.mjs';
+import {createDiscovery} from './discovery.mjs';
+import {createVisibility,allows} from './visibility.mjs';
 import {prepareDraft} from './draft.mjs';
 import {speechEnabled,transcribe} from './speech.mjs';
 import {renderPromo} from './promo.mjs';
-import {candidate,createRanker} from './ranker.mjs';
-import {eventTypes,movieProfile,activeSelections} from './catalog.mjs';
+import {createRanker} from './ranker.mjs';
+import {eventTypes,activeSelections} from './catalog.mjs';
 
 const env=process.env, base=import.meta.dirname;
 const storage=resolve(env.STUDIO_DIR || join(base,'.data'));
@@ -189,65 +190,13 @@ function manual(owner){
   return query('SELECT movie AS id,weight FROM opinions WHERE owner=? AND at>? ORDER BY at DESC,rowid DESC LIMIT 80')
     .all(owner,Date.now()-7*day);
 }
+const discovery=createDiscovery({client,visibility,history,manual,load});
 async function discover(owner,params){
   const genre=cleanText(params.get('genre'),40),search=cleanText(params.get('q'),100);
   const mode=params.get('mode')??'personal',limit=Number(params.get('limit')??24),offset=Number(params.get('offset')??0);
   ensure(['personal','popular'].includes(mode)&&Number.isInteger(limit)&&limit>=1&&limit<=60
     &&Number.isInteger(offset)&&offset>=0&&offset<=10000,400,'Проверьте режим и размер страницы.');
-  const jobs=visibility.library(owner);
-  const eligible=[...new Set(jobs.map(j=>j.sourceId).filter(Boolean))];
-  const onlyClips=params.get('onlyClips')==='1';
-  const signals=movieProfile(manual(owner),history(owner),new Map(jobs.map(j=>[j.id,j.sourceId])));
-  const [data,metadata]=await Promise.all([
-    client.movies({query:search,genre,signals,mode,limit,offset,eligibleIds:onlyClips?eligible:undefined}),client.lookupMovies(signals.map(s=>s.id))
-  ]);
-  const byId=new Map(metadata.map(m=>[m.id,m]));
-  const profile=signals.filter(s=>byId.has(s.id)).map(s=>({...byId.get(s.id),...s}));
-  const showcase=jobs.filter(j=>visibility.current(j,owner)).map(j=>{
-    const scenes=visibleScenes(j,load(j.id)),poster=scenes[Math.floor(scenes.length/2)];
-    const url='/media/'+j.id+'/'+poster.id;
-    return {jobId:j.id,title:j.title,sourceId:j.sourceId||null,poster:url+'.jpg',src:url+'.mp4',
-      count:scenes.length,shared:!!j.shared,private:!!j.publication&&j.publication.state!=='live',credit:j.credit||null,url:j.url||null};
-  });
-  const available=new Set(showcase.map(j=>j.sourceId).filter(Boolean));
-  if(onlyClips)data.items=data.items.filter(m=>available.has(m.id));
-  return {...data,mode,profile,showcase,clipsTotal:data.available?available.size:0};
-}
-async function getClips(jobs,owner,mode){
-  const recent=mode==='feed'?history(owner):[];
-  const hiddenFilms=mode==='feed'?visibility.hidden(owner):[];
-  const hidden=new Set(hiddenFilms.map(f=>f.filmKey));
-  const opinions=mode==='feed'?manual(owner):[];
-  const preferences=opinions.map(({id,weight})=>({id,weight,genres:[]}));
-  const metadata=await client.lookupMovies([...jobs.map(j=>j.sourceId),...opinions.map(m=>m.id)]);
-  const films=new Map(metadata.map(m=>[m.id,m]));
-  for(const p of preferences)p.genres=films.get(p.id)?.genres??[];
-  const input=[], mapping=new Map(),models=new Set();
-  for (const original of jobs) {
-    if(hidden.has(filmKey(original))||!visibility.current(original,owner))continue;
-    const film=films.get(original.sourceId);
-    const job=film?{...original,source:{...film,score:film.sourceScore}}:original;
-    const a=load(job.id);
-    models.add(a.engine);
-    for(const c of visibleScenes(job,a)){
-      const features=candidate(job,c,mode);
-      mapping.set(features.id,{job,c,features});
-      input.push(features);
-    }
-  }
-  if (!input.length) return {model:'',engine:'',clips:[],historyCount:recent.length,opinionCount:opinions.length,hiddenFilms};
-  const result=await client.scenes(mode,input,recent,preferences);
-  const permitted=new Set(jobs.filter(j=>visibility.current(j,owner)).map(j=>j.id));
-  const clips=result.items.filter(item=>permitted.has(mapping.get(item.id).job.id)).map(({id,score,reason,affinity,seen,selected,disliked})=>{
-    const {job,features,c}=mapping.get(id);
-    const src='/media/'+job.id+'/'+c.id;
-    return {id:c.id,start:c.start,end:c.end,quality:c.quality,appeal:c.appeal,sourceScore:features.sourceScore,
-      selected,disliked,affinity,seen,shared:!!job.shared,filmKey:filmKey(job),jobId:job.id,jobTitle:job.title,movieId:features.movieId,
-      credit:job.credit||null,url:job.url||null,title:c.title,reason:c.reason,features:c.features,
-      score,rankReason:reason,src:src+'.mp4',poster:src+'.jpg'};
-  });
-  return {model:[...models].join(', '),engine:result.engine,historyCount:recent.length,
-    opinionCount:opinions.length,clips,hiddenFilms};
+  return discovery.catalog(owner,{query:search,genre,mode,limit,offset,onlyClips:params.get('onlyClips')==='1'});
 }
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.jpg':'image/jpeg',
   '.srt':'application/x-subrip; charset=utf-8','.vtt':'text/vtt; charset=utf-8','.csv':'text/csv; charset=utf-8','.mp4':'video/mp4','.gif':'image/gif','.zip':'application/zip','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp'};
@@ -326,9 +275,9 @@ const server=createServer(async(req,res)=>{
     const titleClips=/^\/api\/movies\/([1-9]\d{0,9})\/clips$/.exec(route);
     if(titleClips&&read){
       const movieId=titleClips[1];
-      const available=visibility.library(owner).filter(j=>j.sourceId===movieId);
-      const {clips}=await getClips(available,owner,'editor');
-      return reply({movieId,clips});
+      const mode=url.searchParams.get('mode')??'personal';
+      ensure(['personal','popular'].includes(mode),400,'Проверьте режим.');
+      return reply(await discovery.gallery(owner,movieId,mode==='personal'));
     }
     if(route==='/api/movies/saved' && read){
       const ids=(url.searchParams.get('ids')||'').split(',');
@@ -366,7 +315,7 @@ const server=createServer(async(req,res)=>{
       return reply({ok:true});
     }
     if(route==='/api/jobs' && read)return reply({jobs:listJobs(owner)});
-    if(route==='/api/feed'&&read)return reply(await getClips(visibility.library(owner,true),owner,'feed'));
+    if(route==='/api/feed'&&read)return reply(await discovery.feed(owner));
     if(route==='/api/feed/restore'&&method==='POST'){
       const {filmKey:key}=await json(req);
       visibility.restore(owner,key);
@@ -411,8 +360,7 @@ const server=createServer(async(req,res)=>{
         purge(job.id);return reply({ok:true});
       }
       ensure(read&&job.status==='ready',409,'Подождите завершения анализа.');
-      const result=await getClips([job],owner,scoped?'feed':'editor');
-      return reply({...result,filmKey:filmKey(job)});
+      return reply(await (scoped?discovery.feed(owner,job):discovery.editor(owner,job)));
     }
     if(route==='/api/events'&&method==='DELETE'){
       visibility.reset(owner);

@@ -41,14 +41,15 @@ def run(base):
     initial=feed()
     linked={j['sourceId']:j for j in start['showcase'] if j['sourceId']}
     known={'80834','32898','49389','140541','7302','82848','62383','6433','8235','1348','6987'}
-    check('Eleven correctly linked examples',known<=set(linked))
+    known.update({'911','951','2899','968','1924','2747','3833','3022','3629','25769','102747','7074','3310','25750','3306'})
+    check('26 correctly linked examples',known<=set(linked))
     check('Every source and no repeated scene IDs',{c['jobId'] for c in initial}=={j['jobId'] for j in start['showcase']}
           and len(set(map(key,initial)))==len(initial)==sum(j['count'] for j in start['showcase']))
     check('Ten different films to start',len({c['filmKey'] for c in initial[:10]})==10)
     only='&onlyClips=1'
     page=films(params=only)
     check('Playable catalog across pages',len(linked)==page['total']==start['clipsTotal']
-          and set(ids(page)+ids(films(params=only+'&offset=10')))==set(linked))
+          and {mid for offset in range(0,len(linked),10) for mid in ids(films(params=only+'&offset='+str(offset)))}==set(linked))
     check('Playable filter and Russian search',ids(films(params=only+'&q='+quote('Носферату')))==['1348']
           and films(params=only+'&q='+quote('Матрица'))['total']==0)
     comedy=films(params=only+'&genre=Comedy')
@@ -56,7 +57,42 @@ def run(base):
     check('Film gallery only includes its own material',len(a.call('/api/movies/80834/clips')['clips'])==10
           and a.call('/api/movies/2571/clips')['clips']==[])
     check('Raw embeddings never returned',all('Embedding' not in str(c) for c in initial))
+    detail='/api/movies/80834/clips'
+    gallery=lambda c=a, suffix='': c.call(detail+suffix)['clips']
+    before=gallery()
+    opening=a.call('/api/feed')['funnel']
+    check('Funnel counts match the actual catalog',opening['catalogSize']==9742 and opening['films']==len({c['filmKey'] for c in initial})
+          and opening['scenes']==len(initial) and opening['shortlist']==12
+          and opening['finalists']==36 and opening['selected']==10)
+    def shelf(data):
+        return [(v['jobId'],v['clipId']) for v in data['showcase']]
+    def position(data,job):
+        return next(i for i,row in enumerate(data['showcase'],1) if row['jobId']==job)
     try:
+        vote('968',1)
+        horror=films()
+        retrieval=horror['retrieval']
+        check('Distinct personal retrieval sources',retrieval['ranked']==60<retrieval['pool']<retrieval['eligible']==9741
+              and {'genre','popular','discovery','ease','collaborative'} <= {row['id'] for row in retrieval['channels']})
+        check('Video shelf changes and respects manual preference',shelf(horror)!=shelf(start) and position(horror,'night')<position(start,'night'))
+        personal=gallery()
+        check('Cross-film gallery changes, no foreign candidates',
+              list(map(key,personal))!=list(map(key,before)) and set(map(key,personal))==set(map(key,before)))
+        check('Hero and gallery have the same leading clip',('sintel',personal[0]['id']) in shelf(horror))
+        check('Without history leaves the profile intact',shelf(films(mode='popular'))==shelf(start)
+              and gallery(a,'?mode=popular')==before and films(mode='popular')['profile']==horror['profile'])
+        check('Viewer isolation for both levels',shelf(films(b))==shelf(start) and gallery(b)==before)
+        reset()
+        mark(before[0],'open')
+        mark(before[0],'finish')
+        next_gallery=gallery()
+        scoped=a.call('/api/jobs/sintel/clips?mode=feed')
+        check('Seen scene moves behind fresh ones',next_gallery[-1]['id']==before[0]['id'] and next_gallery[-1]['seen']==1)
+        check('Studio personal mode, shelf and gallery agree on next scene',
+              scoped['clips'][0]['id']==next_gallery[0]['id'] and ('sintel',next_gallery[0]['id']) in shelf(films()))
+        check('Editorial order independent of viewer',
+              a.call('/api/jobs/sintel/clips')['clips']==b.call('/api/jobs/sintel/clips')['clips'])
+        reset()
         vote('1',1)
         likes=films()
         neutral=films(mode='popular')
@@ -68,10 +104,11 @@ def run(base):
         check('One rating per person and film',len(films()['profile'])==1 and films()['profile'][0]['weight']==-1)
         vote('1',0)
         check('Undo reverts to original order',ids(films())==ids(start))
-        vote('80834',-1)
+        rejected=next(c['movieId'] for c in initial[:10] if c['movieId'])
+        vote(rejected,-1)
         after_movie=feed()
-        check('Playable filter keeps rated films','80834' in ids(films(params=only+'&q=80834')))
-        at=lambda rows:sum(c['movieId']=='80834' for c in rows[:10])
+        check('Playable filter keeps rated films',rejected in ids(films(params=only+'&q='+rejected)))
+        at=lambda rows:sum(c['movieId']==rejected for c in rows[:10])
         check('Catalog feedback affects scenes',at(after_movie)<at(initial))
         check('Movie ratings are isolated',not films(b)['profile'] and ids(films(b))==ids(start))
         reset()
@@ -97,9 +134,13 @@ def run(base):
         first=likes['items'][0]
         return {'checks':checks,'catalogSize':start['catalogSize'],'ratingCount':start['ratingCount'],
             'scenes':len(initial),'filmsWithVideo':len(linked),'top10Sources':[c['jobId'] for c in initial[:10]],
+            'funnel':opening,'personalRetrieval':retrieval,
+            'shelf':{'liked':'968','cold':shelf(start)[:5],'personal':shelf(horror)[:5],
+                     'sintelCold':before[0]['id'],'sintelWithPreference':personal[0]['id'],
+                     'afterWatchingFirst':next_gallery[0]['id']},
             'example':{'liked':'1','first':first['id'],'oldRank':first['baseRank'],'newRank':first['rank'],
             'positionsChanged':sum(x!=y for x,y in zip(ids(likes),ids(neutral))),
-            'sintelBefore':at(initial),'sintelAfterNegative':at(after_movie),
+            'rejectedId':rejected,'before':at(initial),'afterNegative':at(after_movie),
             'dislikedScene':key(target),'remainingScenesOfHiddenFilm':remaining}}
     finally: reset()
 

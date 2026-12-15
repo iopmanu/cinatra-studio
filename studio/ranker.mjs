@@ -100,11 +100,17 @@ export function createRanker(url,request=fetch){
     const [m]=await lookupMovies([id]);
     return m?{id:m.id,title:m.title,ruTitle:m.ruTitle,year:m.year,genres:m.genres,score:m.sourceScore,ratingsCount:m.ratingsCount}:null;
   }
-  async function scenes(mode,candidates,rows,preferences){
+  async function scenes(mode,candidates,rows,preferences,{movieOrder,context=[]}={}){
     const pending=new Set(candidates.map(c=>c.id)),now=Date.now();
+    const references=new Set(context.map(c=>c.id));
     const events=rows.map(e=>({id:e.jobId+':'+e.clipId,type:e.type,
-      ageSec:Math.max(0,Math.floor((now-e.at)/1000))})).filter(e=>pending.has(e.id));
-    return invoke('/v2/clips',{mode,candidates,events,preferences},r=>{
+      ageSec:Math.max(0,Math.floor((now-e.at)/1000))})).filter(e=>pending.has(e.id)||references.has(e.id));
+    return invoke('/v2/clips',{mode,candidates,events,preferences,movieOrder,context},r=>{
+      if(movieOrder){
+        requireReply(Array.isArray(r.slate?.sources)&&r.slate.sources.every(s=>
+          typeof s.key==='string'&&typeof s.reason==='string')&&
+          ['shortlist','finalists','selected'].every(k=>Number.isSafeInteger(r.slate[k])&&r.slate[k]>=0));
+      }
       requireReply(r.items.length>0);
       for(const m of r.items)requireReply(pending.delete(m.id)&&unit(m.score)
         &&Number.isFinite(m.affinity)&&Math.abs(m.affinity)<=1&&Number.isInteger(m.seen)&&m.seen>=0
