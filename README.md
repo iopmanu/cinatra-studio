@@ -1,9 +1,9 @@
 # cinatra
 
-**[CINATRA Studio · MovieLens, сравнение рекомендаций и монтажный лист](studio/README.md)**
+**[CINATRA Studio · Монтаж MP4, похожие фильмы и личная лента](studio/README.md)**
 
 
-[Запуск новой версии](studio/deploy/README.md) · [Схема и интерфейсы](studio/README.md) · [План развития](studio/ROADMAP.md)
+[Три сценария](studio/PRODUCT.md) · [Запуск новой версии](studio/deploy/README.md) · [Схема и интерфейсы](studio/README.md) · [План развития](studio/ROADMAP.md)
 
 ## Исходная версия с TwelveLabs
 
