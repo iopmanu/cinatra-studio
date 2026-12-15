@@ -40,10 +40,21 @@ def run(base):
     check('Private routes and invalid feedback rejected',True)
     initial=feed()
     linked={j['sourceId']:j for j in start['showcase'] if j['sourceId']}
-    check('Four correctly linked examples',{'80834','32898','49389','140541'}<=set(linked))
-    check('Five sources, no repeated scene IDs',len(set(c['jobId'] for c in initial))==5 and len(set(map(key,initial)))==len(initial))
-    check('At least three films in first ten',len({c['jobId'] for c in initial[:10]})>=3)
-    check('No consecutive titles in first ten',all(c['jobId']!=d['jobId'] for c,d in zip(initial[:9],initial[1:10])))
+    known={'80834','32898','49389','140541','7302','82848','62383','6433','8235','1348','6987'}
+    check('Eleven correctly linked examples',known<=set(linked))
+    check('Every source and no repeated scene IDs',{c['jobId'] for c in initial}=={j['jobId'] for j in start['showcase']}
+          and len(set(map(key,initial)))==len(initial)==sum(j['count'] for j in start['showcase']))
+    check('Ten different films to start',len({c['filmKey'] for c in initial[:10]})==10)
+    only='&onlyClips=1'
+    page=films(params=only)
+    check('Playable catalog across pages',len(linked)==page['total']==start['clipsTotal']
+          and set(ids(page)+ids(films(params=only+'&offset=10')))==set(linked))
+    check('Playable filter and Russian search',ids(films(params=only+'&q='+quote('Носферату')))==['1348']
+          and films(params=only+'&q='+quote('Матрица'))['total']==0)
+    comedy=films(params=only+'&genre=Comedy')
+    check('Playable genre filter',comedy['items'] and all(m['id'] in linked and 'Comedy' in m['genres'] for m in comedy['items']))
+    check('Film gallery only includes its own material',len(a.call('/api/movies/80834/clips')['clips'])==10
+          and a.call('/api/movies/2571/clips')['clips']==[])
     check('Raw embeddings never returned',all('Embedding' not in str(c) for c in initial))
     try:
         vote('1',1)
@@ -59,6 +70,7 @@ def run(base):
         check('Undo reverts to original order',ids(films())==ids(start))
         vote('80834',-1)
         after_movie=feed()
+        check('Playable filter keeps rated films','80834' in ids(films(params=only+'&q=80834')))
         at=lambda rows:sum(c['movieId']=='80834' for c in rows[:10])
         check('Catalog feedback affects scenes',at(after_movie)<at(initial))
         check('Movie ratings are isolated',not films(b)['profile'] and ids(films(b))==ids(start))
@@ -71,11 +83,12 @@ def run(base):
         mark(target,'select')
         mark(target,'dislike')
         current=feed()
-        at_target=next(i for i,c in enumerate(current) if key(c)==key(target))
-        check('Dislike clears positive and demotes',current[at_target]['disliked'] and not current[at_target]['selected'] and at_target>0)
+        remaining=sum(c['filmKey']==target['filmKey'] for c in current)
+        check('Dislike hides whole film across reloads',not remaining and not any(c['filmKey']==target['filmKey'] for c in feed()))
+        check('Hidden films are private',any(c['filmKey']==target['filmKey'] for c in feed(b)))
         check('Negative movie evidence after dislike',films()['profile'][0]['weight']<0)
         mark(target,'undislike')
-        check('Dislike undo',not any(c['disliked'] for c in feed()))
+        check('Dislike undo',any(key(c)==key(target) and not c['disliked'] for c in feed()))
         vote('2571',1)
         a.call('/api/events','DELETE')
         check('Clip-only reset preserves manual ratings',len(films()['profile'])==1 and films()['profile'][0]['id']=='2571')
@@ -87,7 +100,7 @@ def run(base):
             'example':{'liked':'1','first':first['id'],'oldRank':first['baseRank'],'newRank':first['rank'],
             'positionsChanged':sum(x!=y for x,y in zip(ids(likes),ids(neutral))),
             'sintelBefore':at(initial),'sintelAfterNegative':at(after_movie),
-            'dislikedScene':key(target),'positionAfterDislike':at_target+1}}
+            'dislikedScene':key(target),'remainingScenesOfHiddenFilm':remaining}}
     finally: reset()
 
 if __name__=='__main__':

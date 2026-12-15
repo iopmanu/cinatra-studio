@@ -108,7 +108,7 @@ def run(base, sample, check_source):
                   second['id']!=created[0] and second['source']['id']=='1' and second['status']=='ready')
             mixed=a.call('/api/feed')['clips']
             visible={k['jobId'] for k in mixed}
-            check('Mixed feed isolates timelines',created[0] in visible and extra in visible)
+            check('Private uploads stay out of discovery for the author',not visible.intersection(created))
             check('Other session cannot see uploads',not any(k['jobId'] in created for k in b.call('/api/feed')['clips']))
             check('Source reaches ranker input',a.call('/api/jobs/'+extra+'/clips')['clips'][0]['sourceScore']==second['source']['score'])
     finally:

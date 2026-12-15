@@ -20,7 +20,7 @@ run() {
   fi
 }
 run java "$MVN" -B -ntp -f "$CINATRA_RANKER_REPO/pom.xml" -pl services/clips -am test
-run node node --test catalog.test.mjs promo.test.mjs captions.test.mjs retime.test.mjs draft.test.mjs
+run node node --test visibility.test.mjs catalog.test.mjs promo.test.mjs captions.test.mjs retime.test.mjs draft.test.mjs
 run speech "$PYTHON" -B -m unittest -v test_transcribe.py
 run model env RUN_CLIP_TEST=1 "$PYTHON" -m unittest -v test_analyze.py
 run evaluation "$PYTHON" -B -m unittest discover -s "$CINATRA_RANKER_REPO/services/clips/evaluation" -v
@@ -35,5 +35,9 @@ if [ "${CHECK_DISCOVERY:-0}" = 1 ]; then
   echo 'PASS product'
   "$PYTHON" draft_check.py --base "$BASE_URL" >"$report/draft.json"
   echo 'PASS draft'
+fi
+if [ "${CHECK_SHARING:-0}" = 1 ]; then
+  "$PYTHON" sharing_check.py --base "$BASE_URL" "$1" >"$report/sharing.json"
+  echo 'PASS sharing'
 fi
 echo 'PASS all'

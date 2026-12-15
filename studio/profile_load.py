@@ -16,6 +16,8 @@ def exercise(base):
     for client, film in zip(clients, MOVIES):
         client.call('/api/movies/signals','POST',{'id':film,'weight':1})
 
+    expected=len(clients[0].call('/api/feed')['clips'])
+    assert expected > 0, 'Install the example films'
     def test(route, count, rounds):
         sync=Barrier(count, timeout=40)
         def worker(n):
@@ -30,7 +32,7 @@ def exercise(base):
                         ids=[m['id'] for m in r['items']]
                         assert len(set(ids))==10 and MOVIES[n] not in ids
                     else:
-                        assert len(r['clips'])==52
+                        assert len(r['clips'])==expected
                     status='ok'
                 except AssertionError as err:
                     code=err.args[0][1] if err.args and isinstance(err.args[0],tuple) else 'bad_response'

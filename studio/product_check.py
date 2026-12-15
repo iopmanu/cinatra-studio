@@ -1,4 +1,4 @@
-"""Black-box tests for the five-film Studio distribution. Requires FFmpeg + ffprobe."""
+"""Black-box tests for the bundled Studio examples. Requires FFmpeg + ffprobe."""
 import argparse
 import csv
 import hashlib

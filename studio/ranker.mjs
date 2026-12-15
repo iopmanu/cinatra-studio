@@ -49,23 +49,28 @@ export function createRanker(url,request=fetch){
       throw failure();
     }
   }
-  async function movies({query='',limit=24,offset=0,genre='',signals=[],lookup=[],mode='personal',similarTo=null}={}){
+  async function movies({query='',limit=24,offset=0,genre='',signals=[],lookup=[],mode='personal',similarTo=null,eligibleIds}={}){
     const aliases=!similarTo&&query?aliasIds(query):[];
-    const params=similarTo?{similarTo,limit}:aliases.length
+    const constrained=Array.isArray(eligibleIds);
+    if(constrained&&aliases.length){
+      eligibleIds=eligibleIds.filter(id=>aliases.includes(id));
+      query='';
+    }
+    const params=similarTo?{similarTo,limit}:!constrained&&aliases.length
       ? {query:'',genre:'',signals:[],mode:'popular',limit:60,offset:0,lookup:aliases}
-      : {query,limit,offset,genre,signals:signals.map(({id,weight})=>({id,weight})),lookup,mode};
+      : {query,limit,offset,genre,eligibleIds,signals:signals.map(({id,weight})=>({id,weight})),lookup,mode};
     const data=await invoke('/v2/movies',params,r=>{
       requireReply(typeof r.available==='boolean'&&Array.isArray(r.genres)&&Number.isInteger(r.total)
         &&r.items.length<=Math.max(params.limit,params.lookup?.length??0));
       if(similarTo)requireReply(r.similarTo===similarTo);
       const seen=new Set();
       for(const m of r.items){
-        requireReply(validId(m.id)&&m.id!==similarTo&&!seen.has(m.id)&&typeof m.title==='string'
+        requireReply(validId(m.id)&&(!constrained||eligibleIds.includes(m.id))&&m.id!==similarTo&&!seen.has(m.id)&&typeof m.title==='string'
           &&Array.isArray(m.genres)&&unit(m.sourceScore));
         seen.add(m.id);
       }
     });
-    if(aliases.length){
+    if(!constrained&&aliases.length){
       const rows=data.items.filter(m=>!genre||m.genres.includes(genre));
       data.total=rows.length;
       data.items=rows.slice(offset,offset+limit).map((m,i)=>({...m,rank:offset+i+1,

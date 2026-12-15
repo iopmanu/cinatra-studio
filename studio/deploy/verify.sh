@@ -14,7 +14,7 @@ import { access, constants } from 'node:fs/promises';
 const { RANK_URL, STUDIO_DIR } = process.env;
 const health = await fetch('http://127.0.0.1:3000/api/health', {signal: AbortSignal.timeout(5000)});
 assert.equal(health.status, 200);
-for (const path of ['/', '/app.js', '/feed/', '/feed/app.js', '/movies/', '/movies/app.js', '/draft.js', '/retime.js', '/draft.css', '/captions.js', '/promo.js', '/promo.css', '/pilot.html', '/pilot.css', '/pilot.js']) {
+for (const path of ['/', '/app.js', '/feed/', '/feed/app.js', '/movies/', '/movies/app.js', '/share.js', '/share.css', '/draft.js', '/retime.js', '/draft.css', '/captions.js', '/promo.js', '/promo.css', '/pilot.html', '/pilot.css', '/pilot.js']) {
   const res = await fetch('http://127.0.0.1:3000' + path, {signal: AbortSignal.timeout(5000)});
   assert.equal(res.status, 200, path);
   assert.ok((await res.text()).length > 0, path);
@@ -41,6 +41,18 @@ if (movies.available && movies.items.length > 1) {
 const scenes = await fetch('http://127.0.0.1:3000/api/feed');
 assert.equal(scenes.status, 200);
 const feed = await scenes.json();
+assert.ok(Array.isArray(feed.hiddenFilms));
+if(movies.available){
+  const filtered=await fetch('http://127.0.0.1:3000/api/movies?onlyClips=1');
+  assert.equal(filtered.status,200);
+  const clips=await filtered.json();
+  assert.equal(clips.total,movies.clipsTotal);
+  if(clips.total){
+    const detail=await fetch('http://127.0.0.1:3000/api/movies/'+clips.items[0].id+'/clips');
+    assert.equal(detail.status,200);
+    assert.ok((await detail.json()).clips.length);
+  }
+}
 if (feed.clips.length) assert.equal(feed.engine, 'cinatra-core/scenes-v2');
 console.log('Scenes:', feed.clips.length);
 const upstream=await fetch(RANK_URL+'/health');
