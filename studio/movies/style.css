@@ -57,10 +57,12 @@ nav { gap: clamp(17px,2.35vw,35px); align-self: stretch; margin-right: auto }
 nav a { display: grid; place-items: center; font-size: 15px; font-weight: 550; position: relative; color: var(--sub); height: 100% }
 nav a[aria-current=page],nav a:hover { color: var(--text) }
 nav a[aria-current=page]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--lime) }
-#openProfile { flex: none; background: transparent; padding: 8px 12px }
-#openProfile:hover { background: #25292d }
-#profileCount { color: var(--lime); font-size: 12px; font-variant-numeric: tabular-nums; min-width: 12px }
-.search { position: relative; width: min(29vw,385px) }
+.personal-tools { display: flex; align-items: center; gap: 10px; flex: none }
+#openProfile,#openSaved { background: transparent; padding: 8px 12px; white-space: nowrap }
+#openProfile:hover,#openSaved:hover { background: #25292d }
+#profileCount,#savedCount { color: var(--lime); font-size: 12px; font-variant-numeric: tabular-nums; min-width: 12px }
+.personal-tools .action>span:first-of-type::first-letter { text-transform: uppercase }
+.search { position: relative; width: min(29vw,385px); min-width: 130px }
 #searchForm { display: flex; align-items: center; background: #1d2024; border: 1px solid #32353a; height: 42px; border-radius: 10px; gap: 10px; padding: 0 5px 0 12px; font-size: 14px; color: var(--sub) }
 #searchForm:focus-within { border-color: #a3c163 }
 #query { color: var(--text); flex: 1; min-width: 0; outline: none; height: 100% }
@@ -125,7 +127,7 @@ a.credit:hover { text-decoration: underline }
 .options:focus-within { outline: 2px solid var(--lime); outline-offset: 3px }
 /* Original typographic covers for catalog entries without authorized footage. */
 #results { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 34px clamp(14px,1.5vw,24px) }
-.card { min-width: 0; display: flex; flex-direction: column; align-items: stretch }
+.card { min-width: 0; display: flex; flex-direction: column; align-items: stretch; position: relative }
 .card-main { display: block; min-width: 0; text-align: left; border-radius: 12px; width: 100% }
 .poster { position: relative; display: grid; align-content: end; border-radius: 12px; overflow: hidden; aspect-ratio: 1.22; background: var(--base); isolation: isolate; container-type: inline-size }
 .poster::after { content:""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg,#090a11fa 0%,#0a0d167d 37%,transparent 67%),repeating-linear-gradient(118deg,#fff1 0,transparent 1px,transparent 4px); mix-blend-mode: normal }
@@ -139,6 +141,16 @@ a.credit:hover { text-decoration: underline }
 .badges>* { display: inline-flex; align-items: center; justify-content: center; gap: 4px; background: #0c0f13c9; backdrop-filter: blur(12px); border-radius: 5px; padding: 4px 7px; font-size: 12px; font-weight: 650; color: #f8f6f2 }
 .badges svg { width: 12px; height: 12px; color: #ffda84 }
 .badges .has-clips svg { color: var(--lime) }
+.bookmark { border-radius: 9px }
+.card .bookmark { position: absolute; top: 9px; right: 9px; width: 34px; height: 34px; min-height: 34px; border-color: #ffffff33; background: #0c0f13cf; backdrop-filter: blur(8px) }
+.card .bookmark:hover { color: var(--lime); border-color: var(--lime) }
+.card .badges { justify-content: start; right: 48px }
+@container (max-width: 185px) {
+  .card .has-clips { font-size: 0; gap: 0 }
+}
+.bookmark[aria-pressed=true],.has-saved svg { color: var(--lime) }
+.bookmark[aria-pressed=true] svg,.has-saved svg { fill: var(--lime) }
+.bookmark[aria-pressed=true]:not(.card .bookmark) { border-color: #495934; background: #22291d }
 .mini { display: block; width: 54px; height: 47px; flex: none; border-radius: 7px; background: var(--base); overflow: hidden }
 .mini .art { width: 100%; height: 100% }
 .meta { margin: 11px 0 5px; display: block; font-size: 13px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
@@ -176,6 +188,30 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
 #movie .meta { white-space: normal; margin: 8px 0; font-size: 14px }
 #movie .source { color: var(--sub); font-size: var(--small); margin-block: 5px }
 #movie .actions { margin-top: 16px; flex-wrap: wrap }
+#movie .movie-tools { margin-top: 8px; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px }
+#movie .movie-tools .action { font-size: 14px; padding-inline: 8px; min-height: 44px }
+#saved { width: 575px }
+#savedList { max-height: 50svh; overflow: auto; overscroll-behavior: contain; padding: 0 4px 4px; margin-inline: -4px; scrollbar-width: thin; scrollbar-color: #454b54 transparent }
+.saved-tools { color: var(--sub); display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; border-bottom: 1px solid var(--edge); padding-bottom: 12px }
+.saved-tools .text { color: #e4e6e8; font-size: 13px }
+.saved-row:last-child { border: none }
+.saved-row .icon { margin-left: 7px; border: 0; background: transparent; color: #bec3ca }
+.watch-clips { display: inline-flex; gap: 5px; align-items: center; color: var(--lime); font-size: 13px; padding: 8px; border: 1px solid #404d35; background: #27301f; border-radius: 8px }
+.watch-clips:hover { border-color: #a9c672 }
+.watch-clips svg { width: 14px; height: 14px }
+.saved-empty { text-align: center; margin: 14px auto 6px; padding: 16px 12px; max-width: 355px }
+.saved-empty>svg { width: 36px; height: 36px; margin-bottom: 10px; color: var(--lime); stroke-width: 1.6 }
+#details.related { width: 680px }
+#details.related .dialog-head { position: sticky; top: -24px; margin-top: -24px; padding: 18px 0 8px; background: var(--pane); z-index: 1 }
+.related-row { padding-block: 13px 17px; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; border-top: 1px solid var(--edge); gap: 6px 10px }
+.related-row:last-child { padding-bottom: 0 }
+.related-row .profile-open { padding: 5px 0 5px 4px }
+#movie .related-row .ratings { margin: 0; padding: 0 }
+#movie .related-row .rating { width: 38px; height: 38px; padding: 0 }
+.related-row .rating span { display: none }
+.related-row .name b { font-size: 15px; white-space: normal; overflow-wrap: anywhere }
+.related-row .has-video { color: var(--lime) }
+.similar-why { color: #d6d9dc; font-size: 13px; line-height: 1.48; grid-column: 1 / -1; padding-left: 71px; max-width: 65ch }
 #profileList { margin-bottom: 24px }
 .profile-row { border-bottom: 1px solid var(--edge); padding: 8px 0; gap: 5px }
 .profile-row .icon { width: 33px; height: 33px; min-height: 33px }
@@ -201,6 +237,9 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
   #results { grid-template-columns: repeat(4,minmax(0,1fr)) }
   #genres .genre:nth-of-type(n+8) { display: none }
   .rating { padding-inline: 9px }
+  .tool-first { display: none }
+  .personal-tools { gap: 7px }
+  #openProfile,#openSaved { gap: 6px; padding-inline: 9px }
 }
 @media(max-width:1000px) {
   :root { --h-pad: 24px }
@@ -216,7 +255,8 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
   .nav { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 10px; padding-block: 14px }
   nav { grid-row: 2; height: 38px; margin: 0 }
   .search { grid-row: 2; min-width: 240px }
-  #openProfile { justify-self: end; min-height: 37px; font-size: 13px }
+  .personal-tools { justify-self: end }
+  #openProfile,#openSaved { min-height: 37px; font-size: 13px }
   html { scroll-padding-top: 130px }
   .hero-copy .actions { margin-top: 0 }
   #showcase { padding: 21px; min-height: 225px }
@@ -261,8 +301,8 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
   #query { font-size: 16px }
   #query::placeholder { font-size: 14px }
   #suggestions { width: 100% }
-  #openProfile { padding: 6px 8px; gap: 5px; min-height: 34px; font-size: 13px }
-  #openProfile svg { width: 16px }
+  #openProfile,#openSaved { padding: 6px 8px; gap: 5px; min-height: 36px; font-size: 13px }
+  #openProfile svg,#openSaved svg { width: 16px }
   html { scroll-padding-top: 169px }
   #mode { width: 100% }
   #mode button { flex: 1; font-size: 13px; padding-inline: 8px }
@@ -273,12 +313,14 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
   .rating svg { width: 14px }
   .poster { aspect-ratio: .97 }
   .poster .badges { inset: 9px 8px auto }
+  .card .bookmark { top: 6px; right: 6px; width: 34px; height: 34px }
   .badges>* { font-size: 11px; padding: 4px 6px }
   .meta,.why { font-size: 12px }
   .context { font-size: 13px }
   .overline { font-size: 10px }
   .hero-copy h2 { font-size: 29px }
   #showcase { padding: 70px 18px 18px; min-height: 220px }
+  #showcase .bookmark { position: absolute; inset: 12px 12px auto auto; background: #0c0f13bf }
   #showcase .hero-copy { max-width: 100% }
   #toast { width: calc(100% - 22px); gap: 8px; padding: 10px; font-size: 13px }
   #message { flex: 1 }
@@ -288,15 +330,37 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
   .line .line-title { min-width: 64% }
   .line .movement { width: 100%; justify-content: start; padding-left: 23px }
   dialog { padding: 18px }
+  #details.related .dialog-head { top: -18px; margin-top: -18px; padding-top: 12px }
+  #movie .movie-tools .action { font-size: 13px; padding-inline: 6px; gap: 5px }
+  .related-row { gap: 6px }
+  .related-row .profile-open { padding: 0 }
+  #movie .related-row .ratings { gap: 4px }
+  #movie .related-row .ratings button { width: 34px; height: 36px; min-height: 36px }
+  .similar-why { padding-left: 0 }
+  .saved-row { gap: 3px }
+  .saved-row .icon { margin: 0 }
+  .watch-clips { padding: 7px 6px; gap: 3px; font-size: 12px }
 }
 @media(max-width:430px) {
-  .card .rating.negative span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px }
+  .card .rating.negative span { display: none }
   .card .rating.negative { width: 38px; flex: none }
   .rating { font-size: 13px }
   #movie .rating { font-size: 13px }
   .mini { width: 46px; height: 42px }
+  #openProfile>span:first-of-type { display: none }
+  #movie .movie-tools .action { font-size: 12px }
+  .related-row .name b { font-size: 14px }
+  .related-row .mini { width: 38px; height: 38px }
 }
 @media(max-width:350px) {
+  #openSaved>span:first-of-type,.watch-clips svg { display: none }
+  #movie .movie-tools { grid-template-columns: 1fr }
+  #movie .ratings .rating { padding-inline: 6px }
+  .related-row .mini { display: none }
+  .saved-row .mini { width: 35px; height: 37px }
+  .card .has-clips { padding-inline: 3px }
+  .card .badges { gap: 3px }
+  .saved-row .name b { white-space: normal; overflow-wrap: anywhere }
   .hero-copy .action { font-size: 12px; padding-inline: 8px; gap: 6px }
   .hero-copy .actions { gap: 7px }
   .hero-copy .action svg { width: 15px }

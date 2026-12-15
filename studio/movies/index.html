@@ -17,6 +17,7 @@
     <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
     <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21 4 13A5.8 5.8 0 0 1 12 4.6 5.8 5.8 0 0 1 20 13Z"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.5L5 21Z"/></symbol>
     <symbol id="i-minus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4 20 12 7 20Z"/></symbol>
     <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16m10-16v16M3 9h4m10 0h4M3 15h4m10 0h4M7 12h10"/></symbol>
@@ -108,7 +109,18 @@
         </form>
         <div role="listbox" id="suggestions" aria-label="Варианты названий" hidden></div>
       </div>
-      <button id="openProfile" class="action"><svg aria-hidden="true"><use href="#i-person"/></svg>Мои оценки<span id="profileCount">0</span></button>
+      <div class="personal-tools">
+        <button id="openSaved" class="action" aria-haspopup="dialog" aria-controls="saved" title="Посмотреть позже">
+          <svg aria-hidden="true"><use href="#i-bookmark"/></svg>
+          <span><span class="tool-first">Посмотреть </span>позже</span>
+          <span id="savedCount">0</span>
+        </button>
+        <button id="openProfile" class="action" aria-haspopup="dialog" aria-controls="profile" title="Мои оценки">
+          <svg aria-hidden="true"><use href="#i-person"/></svg>
+          <span><span class="tool-first">Мои </span>оценки</span>
+          <span id="profileCount">0</span>
+        </button>
+      </div>
     </div>
   </header>
   <main class="wrap">
@@ -150,6 +162,26 @@
     <p>Источники данных о фильмах — MovieLens, GroupLens Research. Декоративные обложки созданы для каталога CINATRA.</p>
     <a href="/">Перейти в студию <svg aria-hidden="true"><use href="#i-right"/></svg></a>
   </footer>
+  <dialog id="saved" aria-labelledby="savedTitle" aria-describedby="savedHint">
+    <div class="dialog-head">
+      <h2 id="savedTitle">Посмотреть позже</h2>
+      <button class="icon" data-close aria-label="Закрыть список"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <p class="sub" id="savedHint">Список хранится только в этом браузере на этом устройстве. Закладки не влияют на рекомендации.</p>
+    <div class="saved-tools" hidden id="savedTools">
+      <span id="savedTotal" role="status"></span>
+      <button class="text" id="clearSaved" aria-haspopup="dialog">Очистить список</button>
+    </div>
+    <div id="savedList" aria-busy="false"></div>
+  </dialog>
+  <dialog id="confirmClear" aria-labelledby="clearTitle">
+    <h2 id="clearTitle">Очистить «Посмотреть позже»?</h2>
+    <p class="sub">Уберём все закладки в этом браузере. Оценки фильмов и история клипов сохранятся.</p>
+    <div class="actions">
+      <button class="action" data-close autofocus>Отмена</button>
+      <button id="clearAll" class="action primary">Очистить</button>
+    </div>
+  </dialog>
   <dialog id="profile" aria-labelledby="profileTitle">
     <div class="dialog-head">
       <h2 id="profileTitle">Мои оценки</h2>
@@ -161,7 +193,7 @@
   </dialog>
   <dialog id="confirm" aria-labelledby="confirmTitle">
     <h2 id="confirmTitle">Сбросить оценки фильмов?</h2>
-    <p id="scope" class="sub">Удалим все оценки фильмов и историю действий с клипами в этом браузере. Восстановить их не получится.</p>
+    <p id="scope" class="sub">Удалим все оценки фильмов и историю действий с клипами в этом браузере. Восстановить их не получится. Закладки в «Посмотреть позже» сохранятся.</p>
     <div class="actions">
       <button class="action" data-close autofocus>Отмена</button>
       <button id="reset" class="action primary">Сбросить</button>
@@ -169,7 +201,8 @@
   </dialog>
   <dialog id="details" aria-labelledby="detailsTitle">
     <div class="dialog-head">
-      <span class="overline">Фильм</span>
+      <span id="detailsKind" class="overline">Фильм</span>
+      <button class="text" id="backToMovie" hidden><svg aria-hidden="true"><use href="#i-left"/></svg><span>Назад</span></button>
       <button class="icon" data-close aria-label="Закрыть"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
     <div id="movie"></div>

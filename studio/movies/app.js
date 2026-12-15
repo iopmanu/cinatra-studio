@@ -74,7 +74,7 @@ function dismiss() {
 }
 function notify(text, undo) {
   dismiss();
-  const top = ['confirm', 'details', 'comparison', 'profile'].map($).find(d => d.open);
+  const top = ['confirm', 'confirmClear', 'details', 'comparison', 'profile', 'saved'].map($).find(d => d.open);
   (top || document.body).append($('toast'));
   $('message').textContent = text;
   $('undo').hidden = !undo;
@@ -143,13 +143,15 @@ function chooseSpotlight(job) {
     });
     info.setAttribute('aria-label', 'О фильме «' + job.title + '»');
     info.setAttribute('aria-haspopup', 'dialog');
-    info.title = 'О фильме и оценки MovieLens';
+    info.title = 'Оценки MovieLens и похожие фильмы';
     info.append(icon('info'));
     title.append(info);
   } else {
     title.textContent = job.title;
   }
-  copy.append(category, title, links(job));
+  const actions = links(job);
+  if (job.sourceId) actions.append(bookmark({id: job.sourceId, title: job.title}));
+  copy.append(category, title, actions);
   if (job.credit) copy.append(attribution(job));
   $('showcase').replaceChildren(imageFor(job), copy);
   for (const b of $('previews').children) pressed(b, b.dataset.job === spotlight);
@@ -219,6 +221,164 @@ function cover(movie, small = false) {
   node.append(label, badges);
   return node;
 }
+
+// Bookmarks are private to this browser. Only MovieLens IDs survive a reload;
+// unlike ratings, these actions never call the recommendations signals API.
+const savedKey = 'cinatra.watchlist.v1';
+const savedLimit = 100;
+let savedIds = readBookmarks(), savedRequest = 0, savedMovies = new Map();
+function readBookmarks() {
+  try {
+    const entries = JSON.parse(localStorage.getItem(savedKey) || '[]');
+    if (!Array.isArray(entries)) return [];
+    const valid = entries.filter(id => typeof id === 'string' && /^[1-9]\d{0,9}$/.test(id));
+    return [...new Set(valid)].slice(0, savedLimit);
+  } catch {
+    return [];
+  }
+}
+function styleBookmark(b) {
+  const on = savedIds.includes(b.dataset.bookmark);
+  const text = on ? 'Убрать из «Посмотреть позже»' : 'Посмотреть позже';
+  pressed(b, on);
+  b.title = text + ' · ' + b.dataset.name;
+  b.setAttribute('aria-label', b.title);
+  const label = b.querySelector('span');
+  if (label) label.textContent = on ? 'В закладках' : text;
+}
+function bookmark(movie, label = false) {
+  const b = button(label ? 'action bookmark' : 'icon bookmark', null, () => toggleBookmark(movie));
+  b.dataset.bookmark = movie.id;
+  b.dataset.name = nameOf(movie);
+  b.append(icon('bookmark'));
+  if (label) b.append(element('span'));
+  styleBookmark(b);
+  return b;
+}
+function syncBookmarks() {
+  $('savedCount').textContent = savedIds.length;
+  $('openSaved').setAttribute('aria-label', 'Посмотреть позже · ' + plural(savedIds.length, 'фильм', 'фильма', 'фильмов'));
+  $('openSaved').classList.toggle('has-saved', savedIds.length > 0);
+  document.querySelectorAll('[data-bookmark]').forEach(styleBookmark);
+  if ($('saved').open) renderSaved();
+}
+function commitBookmarks(ids, notice, undo = true) {
+  if (ids.length > savedLimit) {
+    notify('В списке уже 100 фильмов. Уберите один, чтобы добавить новый.');
+    return;
+  }
+  const before = savedIds;
+  try {
+    if (ids.length) localStorage.setItem(savedKey, JSON.stringify(ids));
+    else localStorage.removeItem(savedKey);
+  } catch {
+    notify('Не удалось изменить список. Проверьте настройки хранения данных сайта.');
+    return;
+  }
+  savedIds = ids;
+  syncBookmarks();
+  notify(notice, undo ? () => commitBookmarks(before, 'Действие отменено', false) : null);
+}
+function toggleBookmark(movie) {
+  const added = !savedIds.includes(movie.id);
+  const ids = added ? [movie.id, ...savedIds] : savedIds.filter(id => id !== movie.id);
+  commitBookmarks(ids, (added ? 'В «Посмотреть позже» · ' : 'Убрали из списка · ') + nameOf(movie));
+}
+function loadStored() {
+  const ids = readBookmarks();
+  if (ids.join() === savedIds.join()) return;
+  dismiss();
+  if ($('confirmClear').open) $('confirmClear').close();
+  savedIds = ids;
+  syncBookmarks();
+}
+window.addEventListener('storage', event => {
+  if (event.key === savedKey || event.key === null) loadStored();
+});
+function savedRow(id) {
+  const movie = savedMovies.get(id);
+  const row = element('div', 'profile-row saved-row');
+  row.dataset.id = id;
+  const title = movie ? nameOf(movie) : 'MovieLens ID ' + id;
+  if (movie) {
+    const b = button('profile-open', null, () => details(movie));
+    b.setAttribute('aria-label', 'Подробнее о фильме «' + title + '»');
+    b.title = title;
+    b.append(cover(movie, true), shortName(movie, meta(movie)));
+    row.append(b);
+    const job = footage(movie);
+    if (job) {
+      const watch = element('a', 'watch-clips', 'Клипы');
+      watch.href = '/feed/?job=' + encodeURIComponent(job.jobId);
+      watch.prepend(icon('play'));
+      watch.setAttribute('aria-label', 'Смотреть клипы «' + title + '»');
+      row.append(watch);
+    }
+  } else {
+    row.append(shortName({title}, 'Фильм недоступен в каталоге'));
+  }
+  const remove = button('icon', null, () => toggleBookmark(movie || {id, title}));
+  remove.title = 'Убрать из списка · ' + title;
+  remove.setAttribute('aria-label', remove.title);
+  remove.append(icon('close'));
+  row.append(remove);
+  return row;
+}
+async function renderSaved() {
+  const version = ++savedRequest;
+  const list = $('savedList');
+  const n = savedIds.length;
+  $('savedTools').hidden = !n;
+  $('savedTotal').textContent = plural(n, 'фильм', 'фильма', 'фильмов') + ' из ' + savedLimit;
+  const active = document.activeElement.closest('.saved-row');
+  const index = [...list.children].indexOf(active);
+  try {
+    if (!n) {
+      const empty = element('div', 'saved-empty');
+      empty.append(icon('bookmark'), element('h3', '', 'Здесь появятся ваши фильмы'),
+        element('p', 'sub', 'Нажмите на закладку в углу обложки или откройте карточку фильма.'),
+        button('action', 'К фильмам', () => $('saved').close()));
+      list.replaceChildren(empty);
+    } else {
+      if (savedIds.some(id => !savedMovies.has(id))) {
+        list.setAttribute('aria-busy', 'true');
+        list.replaceChildren(element('p', 'sub', 'Загружаем фильмы…'));
+        const {items} = await api('/api/movies/saved?ids=' + savedIds.join(','));
+        if (version !== savedRequest) return;
+        savedMovies = new Map(items.map(movie => [movie.id, movie]));
+      }
+      list.replaceChildren(...savedIds.map(savedRow));
+    }
+    if (index >= 0 && !$('details').open) {
+      const next = list.children[Math.min(index, n - 1)]?.querySelector('.icon');
+      (next || list.querySelector('button')).focus({preventScroll: true});
+    }
+  } catch (e) {
+    if (version !== savedRequest) return;
+    list.replaceChildren(element('p', 'sub', errorText(e)), button('action', 'Попробовать ещё раз', renderSaved));
+  } finally {
+    if (version === savedRequest) list.setAttribute('aria-busy', 'false');
+  }
+}
+$('openSaved').onclick = () => {
+  dismiss();
+  loadStored();
+  $('saved').showModal();
+  $('saved').scrollTop = 0;
+  renderSaved();
+};
+$('saved').addEventListener('close', () => {
+  if ($('saved').open) return;
+  savedRequest++;
+  savedMovies.clear();
+  $('savedList').replaceChildren();
+});
+$('clearSaved').onclick = () => $('confirmClear').showModal();
+$('clearAll').onclick = () => {
+  $('confirmClear').close();
+  commitBookmarks([], 'Список очищен');
+};
+syncBookmarks();
 function movement(movie) {
   const lift = movie.baseRank - movie.rank;
   if (!movie.baseRank || !movie.rank || !lift) return null;
@@ -230,12 +390,12 @@ function movement(movie) {
 function reason(movie) {
   const anchor = state.profile.find(p => p.id === movie.reasonMovieId);
   let text = movie.reason;
-  if (anchor && movie.reasonCount > 0) {
+  if (anchor && movie.reasonCount > 0 && movie.baseRank) {
     const audience = plural(movie.reasonCount, 'зрителя', 'зрителей', 'зрителей');
     text = '«' + nameOf(anchor) + '» и этот фильм получили 4–5 звёзд от ' + audience + '.';
   } else if (movie.channels?.length === 1 && movie.channels[0] === 'popular' && movie.ratingsCount) {
     text = plural(movie.ratingsCount, 'оценка', 'оценки', 'оценок') + ' на MovieLens';
-  } else {
+  } else if (movie.baseRank) {
     for (const p of state.profile) text = text?.replaceAll('«' + p.title + '»', '«' + nameOf(p) + '»');
   }
   const why = element('span', 'why', text);
@@ -264,14 +424,55 @@ function card(movie) {
   open.setAttribute('aria-label', 'Подробнее о фильме «' + nameOf(movie) + '»');
   open.title = nameOf(movie);
   open.append(cover(movie), element('span', 'meta', meta(movie)), reason(movie));
-  node.append(open);
+  node.append(open, bookmark(movie));
   const job = footage(movie);
   if (job?.credit) node.append(attribution(job));
   node.append(ratings(movie));
   return node;
 }
-function details(movie) {
+// One native modal is shared by a film and its related titles. Retain the
+// selection and scroll position when returning from a recommendation.
+const trail = [];
+let currentView;
+function navigate(view) {
   dismiss();
+  const dialog = $('details');
+  if (dialog.open && currentView) {
+    currentView.scroll = dialog.scrollTop;
+    currentView.focus = document.activeElement.closest('[data-id]')?.dataset.id;
+    trail.push(currentView);
+    if (trail.length > 20) trail.shift();
+  } else trail.length = 0;
+  renderView(view);
+}
+function details(movie) {
+  navigate({movie});
+}
+function renderView(view) {
+  currentView = view;
+  const dialog = $('details');
+  $('backToMovie').hidden = !trail.length;
+  $('detailsKind').hidden = !!trail.length;
+  dialog.classList.toggle('related', !!view.related);
+  if (view.related) renderRelated(view);
+  else renderMovie(view.movie);
+  if (!dialog.open) dialog.showModal();
+  const focus = view.focus
+    ? $('movie').querySelector('[data-id="' + view.focus + '"] .profile-open')
+    : view.scroll != null ? $('findSimilar') : null;
+  (focus || dialog.querySelector('.dialog-head button:not([hidden])')).focus({preventScroll: true});
+  dialog.scrollTop = view.scroll || 0;
+}
+$('backToMovie').onclick = () => {
+  dismiss();
+  if (trail.length) renderView(trail.pop());
+};
+$('details').addEventListener('close', () => {
+  if ($('details').open) return;
+  currentView = null;
+  trail.length = 0;
+});
+function renderMovie(movie) {
   const title = element('h2', '', nameOf(movie));
   title.id = 'detailsTitle';
   const box = $('movie');
@@ -279,16 +480,66 @@ function details(movie) {
   if (movie.ruTitle) box.append(element('p', 'source', original(movie)));
   const score = movie.rating != null ? rating(movie) + ' из 5 · ' + plural(movie.ratingsCount, 'оценка', 'оценки', 'оценок') : 'Нет оценок';
   box.append(element('p', 'meta', meta(movie)), element('p', 'source', 'MovieLens · ' + score + ' · ID ' + movie.id));
-  if (movie.reason && !movie.origin && !movie.channels?.includes('search')) box.append(reason(movie));
+  if (movie.reason && !movie.origin && !movie.channels?.some(c => ['search','catalog'].includes(c))) box.append(reason(movie));
   const lift = !state.q && movement(movie);
   if (lift) box.append(element('p', 'source', lift.title));
   const job = footage(movie);
   if (job) box.append(links(job));
   if (job?.credit) box.append(attribution(job));
   box.append(ratings(movie));
+  const tools = element('div', 'movie-tools');
+  const similar = button('action', 'Похожие фильмы', () => navigate({movie, related: true}));
+  similar.id = 'findSimilar';
+  similar.prepend(icon('spark'));
+  tools.append(bookmark(movie, true), similar);
+  box.append(tools);
   if (manual(movie)) box.append(element('p', 'sub', 'Чтобы снять оценку, нажмите на неё ещё раз.'));
-  $('details').showModal();
-  $('details').scrollTop = 0;
+}
+function relatedRatings(movie) {
+  const rate = ratings(movie);
+  rate.append(bookmark(movie));
+  return rate;
+}
+function relatedRow(movie) {
+  const row = element('article', 'related-row');
+  row.dataset.id = movie.id;
+  const open = button('profile-open', null, () => details(movie));
+  open.title = nameOf(movie);
+  open.setAttribute('aria-label', 'Подробнее о фильме «' + nameOf(movie) + '»');
+  const info = shortName(movie, meta(movie));
+  if (footage(movie)) info.append(element('small', 'has-video', 'Есть клипы'));
+  open.append(cover(movie, true), info);
+  row.append(open, relatedRatings(movie));
+  if (movie.reason) row.append(element('p', 'similar-why', movie.reason));
+  return row;
+}
+async function renderRelated(view) {
+  const box = $('movie');
+  const title = element('h2', '', 'Похожие фильмы');
+  title.id = 'detailsTitle';
+  const list = element('div', 'related-list');
+  const status = element('p', 'sub', 'Ищем похожие фильмы…');
+  status.setAttribute('role', 'status');
+  box.replaceChildren(title, status, list);
+  try {
+    if (!view.items) {
+      const {items} = await api('/api/movies/similar?id=' + encodeURIComponent(view.movie.id));
+      view.items = items;
+    }
+    if (currentView !== view) return;
+    if (!view.items.length) {
+      status.textContent = 'Пока нет похожих фильмов. Попробуйте другой фильм.';
+      return;
+    }
+    const genresOnly = view.items.every(m => m.channels?.length === 1 && m.channels[0] === 'genre');
+    const basis = genresOnly ? 'По жанрам' : 'По жанрам и оценкам зрителей';
+    status.textContent = basis + ' фильма «' + nameOf(view.movie) + '».';
+    list.replaceChildren(...view.items.map(relatedRow));
+  } catch (e) {
+    if (currentView !== view) return;
+    status.textContent = errorText(e);
+    list.append(button('action', 'Повторить поиск', () => renderRelated(view)));
+  }
 }
 function shortName(movie, subtitle) {
   const text = element('span', 'name');
@@ -297,6 +548,7 @@ function shortName(movie, subtitle) {
 }
 function renderProfile() {
   $('profileCount').textContent = state.profile.length;
+  $('openProfile').setAttribute('aria-label', 'Мои оценки · ' + state.profile.length);
   $('resetProfile').hidden = !state.profile.length;
   $('privacy').textContent = state.profile.length
     ? 'Учитываем ваши оценки и действия с клипами за последние 7 дней. Оценка фильма важнее просмотров. Данные привязаны к этому браузеру.'
@@ -413,7 +665,7 @@ function renderSummary(data) {
   } else if (!personal) {
     text.textContent = 'По оценкам зрителей MovieLens. Уже оценённые фильмы скрыты в обоих списках.';
   } else if (!state.profile.length) {
-    text.textContent = 'Начнём с популярных фильмов MovieLens. Подборка изменится после первой оценки.';
+    text.textContent = 'Пока показываем популярное. Оцените знакомый фильм и нажмите «Сравнить списки», чтобы увидеть изменения.';
   } else if (!data.total) {
     text.textContent = 'Для этого жанра пока нет рекомендаций.';
   } else {
@@ -443,6 +695,7 @@ async function refresh(append = false) {
     state.profile = data.profile;
     state.showcase = data.showcase.filter(job => /^\/media\/[a-z\d_-]+\/[a-z\d_-]+\.jpg$/i.test(job.poster))
       .sort((a,b) => Number(!a.sourceId) - Number(!b.sourceId));
+    if ($('saved').open && $('savedList').getAttribute('aria-busy') === 'false' && savedMovies.size) renderSaved();
     if (append) {
       state.items.push(...data.items);
       $('results').append(...data.items.map(card));
@@ -487,7 +740,8 @@ async function save(options, success, undo) {
   hideHints();
   try {
     await api('/api/movies/signals', options);
-    if ($('details').open) $('details').close();
+    const related = currentView?.related && $('details').open ? currentView : null;
+    if ($('details').open && !related) $('details').close();
     if ($('comparison').open) $('comparison').close();
     if (options.method === 'DELETE') {
       $('confirm').close();
@@ -496,6 +750,16 @@ async function save(options, success, undo) {
     const focus = document.activeElement;
     const cardIndex = [...$('results').children].indexOf(focus.closest('.card'));
     await refresh();
+    if (related && related === currentView && related.items) {
+      for (const movie of related.items) {
+        const old = $('movie').querySelector('[data-id="' + movie.id + '"] .ratings');
+        if (!old) continue;
+        const index = [...old.children].indexOf(document.activeElement);
+        const fresh = relatedRatings(movie);
+        old.replaceWith(fresh);
+        if (index >= 0) fresh.children[index].focus({preventScroll:true});
+      }
+    }
     if (document.activeElement === document.body) {
       const next = $('profile').open
         ? $('profile').querySelector('.profile-open') || $('profile').querySelector('[data-close]')
@@ -660,6 +924,9 @@ $('clearQuery').onclick = () => {
 };
 $('resetSearch').onclick = resetSearch;
 window.addEventListener('pageshow', event => {
-  if (event.persisted) refresh();
+  if (event.persisted) {
+    loadStored();
+    refresh();
+  }
 });
 refresh();
