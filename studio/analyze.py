@@ -1,6 +1,7 @@
 """Local clip proposal and scoring. Network access is confined to --download-models."""
 import argparse
 import hashlib
+from importlib.metadata import version
 import json
 import os
 from pathlib import Path
@@ -77,6 +78,10 @@ SCENES = {
 # For objects and actions, vary the capture style without changing the subject.
 STYLES = ("a photo of {}", "a scene from a film featuring {}",
           "a still from a black and white movie showing {}", "a scene from an animated movie featuring {}")
+TOPIC_REVISION = 2
+TITLE_ONLY = "Титры"
+TOPIC_CACHE = "clip-topics-v1.bin"
+VECTOR_SIZE = 512
 BROAD = {"Животные", "Транспорт", "Анимация", "Графика", "Интерьер", "Текст"}
 FAMILIES = {
     "Животные": {"Кошка", "Собака", "Лошади", "Птицы", "Крылатое существо"},
@@ -91,9 +96,59 @@ def scene_bank(text):
     variants = np.stack([text([style.format(cue) for cue in SCENES.values()]) for style in STYLES])
     result = unit(variants.mean(0))
     # Film-style prompts often predict title cards on any archival film.
-    index = list(SCENES).index("Титры")
+    index = list(SCENES).index(TITLE_ONLY)
     result[index] = variants[0, index]
     return result
+
+
+def topic_vectors(text):
+    """Only fixed hypotheses belong here. User descriptions are always encoded per video."""
+    return text([STYLES[0].format(cue) for cue in LABELS.values()]), scene_bank(text)
+
+
+def topic_digest(payload):
+    # Preserve key order inside the actual batches, including dynamic int8 neighbours.
+    metadata = dict(model=REV, weights=WEIGHTS, revision=TOPIC_REVISION, width=VECTOR_SIZE,
+                    labels=list(LABELS.items()), scenes=list(SCENES.items()), styles=STYLES,
+                    title_only=TITLE_ONLY, numpy=np.__version__, runtime=version("onnxruntime"),
+                    tokenizer=version("tokenizers"))
+    checksum = hashlib.sha256(json.dumps(metadata, sort_keys=True).encode("utf-8"))
+    checksum.update(payload)
+    return checksum.digest()
+
+
+def prepare_topic_cache(text):
+    # A fixed-length digest followed by two contiguous little-endian float32 matrices.
+    # No object deserialization, and no arbitrary shapes or offsets from the file.
+    matrix = np.concatenate(topic_vectors(text)).astype("<f4", copy=False)
+    if matrix.shape != (len(LABELS) + len(SCENES), VECTOR_SIZE) or not np.isfinite(matrix).all():
+        raise ValueError("Проверьте размерность и значения векторов CLIP.")
+    payload = matrix.tobytes()
+    with tempfile.TemporaryDirectory(dir=MODELS) as tmp:
+        local = Path(tmp) / TOPIC_CACHE
+        local.write_bytes(topic_digest(payload) + payload)
+        local.chmod(0o644)
+        local.replace(MODELS / TOPIC_CACHE)
+
+
+def cached_topics():
+    """Treat a missing, stale or damaged cache as a miss. Never write during analysis."""
+    size = (len(LABELS) + len(SCENES)) * VECTOR_SIZE * 4
+    try:
+        path = MODELS / TOPIC_CACHE
+        if not path.is_file():
+            return None
+        with path.open("rb") as stream:
+            digest = stream.read(32)
+            payload = stream.read(size + 1)
+    except OSError:
+        return None
+    if len(payload) != size or digest != topic_digest(payload):
+        return None
+    matrix = np.frombuffer(payload, dtype="<f4").reshape(-1, VECTOR_SIZE)
+    if not np.isfinite(matrix).all():
+        return None
+    return matrix[:len(LABELS)], matrix[len(LABELS):]
 
 
 def topic(video, center, base, scenes, contrast):
@@ -298,9 +353,7 @@ def analyze(path, out, title="", description=""):
     frames, audio = decode(path, duration, has_audio, size)
     regions = segments(frames, duration)
     image, text = clip_model()
-    prompts = ["a photo of " + cue for cue in LABELS.values()]
-    taxonomy = text(prompts)
-    scenes = scene_bank(text)
+    taxonomy, scenes = cached_topics() or topic_vectors(text)
     meta = (title[:160] + " " + description[:512]).strip()
     cues = []
     clips = []
@@ -339,20 +392,26 @@ def analyze(path, out, title="", description=""):
     context = text([p + ". " + meta for p in cues] if meta else cues)
     for clip, embedding in zip(clips, context):
         clip["textEmbedding"] = vector(embedding)
-    return dict(duration=duration, engine="CLIP ViT-B/32 · ONNX int8 · CPU", modelRevision=REV, topicRevision=2,
+    return dict(duration=duration, engine="CLIP ViT-B/32 · ONNX int8 · CPU", modelRevision=REV, topicRevision=TOPIC_REVISION,
                 elapsedSec=round(time.monotonic() - started, 3), clips=clips)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--download-models", action="store_true")
+    p.add_argument("--prepare-topic-cache", action="store_true",
+                   help="Precompute fixed CLIP prompt vectors in CINATRA_MODELS for read-only use")
     p.add_argument("input", type=Path, nargs="?")
     p.add_argument("out", type=Path, nargs="?")
     p.add_argument("--title", default="")
     p.add_argument("--description", default="")
     args = p.parse_args()
-    if args.download_models:
-        models(download=True)
+    if args.download_models or args.prepare_topic_cache:
+        models(download=args.download_models)
+        if args.prepare_topic_cache:
+            _, text = clip_model()
+            prepare_topic_cache(text)
+            print(json.dumps({"cache": TOPIC_CACHE, "rows": len(LABELS) + len(SCENES)}))
         return
     if args.input is None or args.out is None:
         p.error("INPUT_FILE OUTPUT_DIR required")

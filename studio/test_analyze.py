@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -69,6 +70,75 @@ class TopicTests(unittest.TestCase):
         self.assertEqual((label, policy), ("Транспорт", "family"))
 
 
+class TopicCacheTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.enterContext(patch.object(worker, "MODELS", self.root))
+        # No tokenizer or ONNX installation required for the synthetic matrix tests.
+        self.enterContext(patch.object(worker, "version", return_value="test"))
+        self.path = self.root / worker.TOPIC_CACHE
+        self.calls = []
+
+    def encoder(self, prompts):
+        self.calls.append(prompts)
+        start = len(self.calls) * 100
+        rows = np.arange(len(prompts) * 512, dtype=np.float32).reshape(-1, 512)
+        return worker.unit(rows + start)
+
+    def test_identical_vectors_and_no_text_calls_on_hit(self):
+        self.assertIsNone(worker.cached_topics())
+        self.assertFalse(self.path.exists())
+        expected = worker.topic_vectors(self.encoder)
+        self.assertEqual([len(batch) for batch in self.calls], [23, 54, 54, 54, 54])
+        self.calls.clear()
+        worker.prepare_topic_cache(self.encoder)
+        self.assertEqual(len(self.calls), 5)
+        self.calls.clear()
+        self.path.chmod(0o444)
+        actual = worker.cached_topics() or worker.topic_vectors(self.encoder)
+        self.assertEqual(self.calls, [])
+        for new, old in zip(actual, expected):
+            self.assertFalse(new.flags.writeable)
+            np.testing.assert_array_equal(new, old)
+
+    def test_invalidates_model_tokenizer_prompts_order_and_runtime(self):
+        worker.prepare_topic_cache(self.encoder)
+        previous = self.path.read_bytes()
+        for name, value in [
+            ("REV", "another-model"),
+            ("WEIGHTS", {**worker.WEIGHTS, "tokenizer.json": "updated"}),
+            ("LABELS", dict(reversed(worker.LABELS.items()))),
+            ("SCENES", {**worker.SCENES, "Лес": "a forest in a fog"}),
+            ("STYLES", (*worker.STYLES[:-1], "a different image of {}")),
+            ("TOPIC_REVISION", worker.TOPIC_REVISION + 1),
+            ("version", lambda name: "other"),
+        ]:
+            with self.subTest(name=name), patch.object(worker, name, value):
+                self.assertIsNone(worker.cached_topics())
+                self.assertEqual(self.path.read_bytes(), previous)
+
+    def test_corrupt_cache_falls_back_without_rewriting(self):
+        worker.prepare_topic_cache(self.encoder)
+        original = self.path.read_bytes()
+        invalid = np.full((len(worker.LABELS)+len(worker.SCENES), 512), np.nan, dtype="<f4").tobytes()
+        for payload in [b"", original[:-1], original + b"extra",
+                        original[:-1] + bytes([original[-1] ^ 1]), worker.topic_digest(invalid) + invalid]:
+            self.path.write_bytes(payload)
+            self.calls.clear()
+            base, scenes = worker.cached_topics() or worker.topic_vectors(self.encoder)
+            self.assertEqual((len(base), len(scenes), len(self.calls)), (23, 54, 5))
+            self.assertEqual(self.path.read_bytes(), payload)
+
+    def test_preparation_cannot_replace_a_good_cache_with_malformed_vectors(self):
+        worker.prepare_topic_cache(self.encoder)
+        previous = self.path.read_bytes()
+        with self.assertRaises(ValueError):
+            worker.prepare_topic_cache(lambda prompts: np.ones((len(prompts), 3), dtype=np.float32))
+        self.assertEqual(self.path.read_bytes(), previous)
+
+
 class MediaTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -102,6 +172,16 @@ class MediaTests(unittest.TestCase):
         path.write_bytes(b"Not a video")
         with self.assertRaises(subprocess.CalledProcessError):
             worker.probe(path)
+
+    @unittest.skipUnless(os.environ.get("RUN_CLIP_TEST") == "1", "Set RUN_CLIP_TEST=1 for inference")
+    def test_real_prompt_vectors_match_before_rounding(self):
+        worker.models()
+        _, text = worker.clip_model()
+        with patch.object(worker, "MODELS", self.root):
+            worker.prepare_topic_cache(text)
+            cached = worker.cached_topics()
+        for entry, fresh in zip(cached, worker.topic_vectors(text)):
+            np.testing.assert_array_equal(entry, fresh)
 
     @unittest.skipUnless(os.environ.get("RUN_CLIP_TEST") == "1", "Set RUN_CLIP_TEST=1 for inference")
     def test_end_to_end(self):
