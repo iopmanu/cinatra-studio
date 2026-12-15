@@ -25,7 +25,13 @@
         <a href="/movies/"><svg><use href="#film"/></svg>Каталог</a>
         <a href="/feed/" aria-current="page"><svg><use href="#spark"/></svg>Лента</a>
       </div>
-      <span class="feed-size" hidden></span>
+      <div class="feed-info">
+        <span class="feed-size" hidden></span>
+        <div id="pagination" hidden>
+          <span id="pageStatus" role="status" aria-live="polite" aria-atomic="true"></span>
+          <button id="loadMore" aria-controls="feed" aria-describedby="pageStatus">Загрузить ещё</button>
+        </div>
+      </div>
       <div class="header-actions">
         <button id="history" disabled title="История клипов" aria-label="История клипов" aria-haspopup="dialog">
           <svg viewBox="0 0 24 24"><path d="M3 9a9 9 0 1 1 1 8M3 3v6h6m3-2v5l3 2"/></svg>
@@ -162,6 +168,7 @@
       <section id="clip-stage" aria-labelledby="clip-stage-title">
         <h3 id="clip-stage-title">Сцены для ленты</h3>
         <p id="available-clips"></p>
+        <p id="loaded-clips"></p>
         <ol id="clip-counts"></ol>
         <details id="score-details">
           <summary>Что влияет на место

@@ -87,3 +87,18 @@ docker compose exec -T web sh -ec '
   python harness.py "$sample"
 ' < /path/to/sample.mp4
 ```
+
+## Внешняя конфигурация рекомендаций
+
+По умолчанию сервис берёт шесть файлов из JAR. Для экспериментов можно подключить каталог с копиями всех файлов. Выполните из папки `deploy`, предварительно собрав образы.
+
+```sh
+export CINATRA_PIPELINES="$(mktemp -d)"
+cp "${CINATRA_RANKER_REPO:-../../../ranker}"/services/clips/src/main/resources/pipelines/*.pbtxt "$CINATRA_PIPELINES/"
+chmod 755 "$CINATRA_PIPELINES"
+chmod 644 "$CINATRA_PIPELINES"/*.pbtxt
+docker compose -f compose.yaml -f pipelines.yaml run --rm --no-deps ranker --check-pipelines
+docker compose -f compose.yaml -f pipelines.yaml up -d --force-recreate ranker
+```
+
+Папка монтируется только для чтения. После правки повторите проверку и перезапустите ranker. Сохраните папку, пока используется это подключение. С моделью добавьте `-f order.yaml` к обеим командам. Для возврата к встроенным графам пересоздайте ranker с исходным набором файлов Compose.

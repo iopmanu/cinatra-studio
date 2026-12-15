@@ -2,7 +2,10 @@ const $ = selector => document.querySelector(selector);
 const feed = $('#feed');
 const template = $('#card-template');
 const empty = $('#empty');
-const filterJob = new URLSearchParams(location.search).get('job');
+const query = new URLSearchParams(location.search);
+const filterJob = query.get('job');
+const pagination = $('#pagination');
+const loadButton = $('#loadMore');
 const key = clip => JSON.stringify([clip.jobId, clip.id]);
 const studioURL = id => '/?job=' + encodeURIComponent(id);
 let pending = Promise.resolve();
@@ -15,9 +18,17 @@ let toastTimer;
 let visibleCard;
 let allClips = [];
 let funnel = null;
-let hiddenFilms = new Map();
+const hiddenFilms = new Map();
 let filterFilm;
 let changing = false;
+let cursor = null;
+let pageTotal = null;
+let pageRequest = null;
+let pageError = '';
+let manualOnly = false;
+let queuedSteps = 0;
+let targetClip = null;
+const usedCursors = new Set();
 const filmKey = clip => clip.filmKey || (clip.movieId ? 'movie:' + clip.movieId : 'file:' + clip.jobId);
 const plural = new Intl.PluralRules('ru');
 const total = (n, forms) => n + ' ' + forms[plural.select(n)];
@@ -80,6 +91,46 @@ async function api(path, options = {}) {
   const response = await fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(15000), ...options });
   if (!response.ok) throw new Error(String(response.status));
   return response;
+}
+
+async function readPage(after, signal) {
+  if (filterJob !== null && !/^[a-zA-Z0-9_-]+$/.test(filterJob)) throw new Error('404');
+  const path = filterJob ? '/api/jobs/' + encodeURIComponent(filterJob) + '/clips?mode=feed&limit=12' : '/api/feed?limit=12';
+  const response = await api(path + (after ? '&cursor=' + encodeURIComponent(after) : ''), signal ?
+    { signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) } : {});
+  const data = await response.json();
+  const { clips, hiddenFilms: hidden = [], page } = data;
+  if (!Array.isArray(clips) || !clips.every(c => c && typeof c.jobId === 'string' && c.jobId &&
+      typeof c.id === 'string' && c.id && (!filterJob || c.jobId === filterJob)) ||
+      !Array.isArray(hidden) || !hidden.every(item => item && typeof item.filmKey === 'string') ||
+      (page != null && (!countIsValid(page.total) ||
+        !(page.nextCursor === null || typeof page.nextCursor === 'string' && page.nextCursor)))) {
+    throw new Error('Invalid feed');
+  }
+  return data;
+}
+
+// Server order is authoritative within a page. Never replace a loaded clip
+// (including its current reaction and video) when a later page overlaps.
+function mergePage({ clips, page, hiddenFilms: hidden = [] }) {
+  const keys = new Set(allClips.map(key));
+  for (const clip of clips) {
+    const id = key(clip);
+    if (keys.has(id)) continue;
+    allClips.push(clip);
+    keys.add(id);
+  }
+  for (const item of hidden) hiddenFilms.set(item.filmKey, item.title || 'Без названия');
+  cursor = page?.nextCursor ?? null;
+  pageTotal = page?.total ?? null;
+  pageError = usedCursors.has(cursor) ? 'expired' : '';
+}
+
+function cancelPage() {
+  pageRequest?.abort();
+  pageRequest = null;
+  queuedSteps = 0;
+  targetClip = null;
 }
 
 // Serialize clicks with the next refresh. A reaction supersedes the opposite
@@ -244,7 +295,7 @@ function renderCard(clip, index, count, compare) {
   } else find('h2').textContent = movie;
   find('.source span').textContent = title + (clip.features?.hasAudio === false ? ' · Без звука' : '');
   find('video').setAttribute('aria-label', movie + ' · ' + title);
-  find('.counter').textContent = 'Место ' + (index + 1) + ' из ' + count;
+  setCounter(card, index, count);
   const prior = positions.get(key(clip));
   const change = find('.change');
   if (compare && prior && prior !== index + 1) {
@@ -280,38 +331,118 @@ function renderCard(clip, index, count, compare) {
   if (clip.shared) find('.studio').hidden = true;
   else find('.studio').href = studioURL(clip.jobId);
   find('.scope span').textContent = filterJob ? 'Все видео' : 'Только этот фильм';
-  if (!filterJob) find('.scope').href = '/feed/?job=' + encodeURIComponent(clip.jobId);
+  if (!filterJob) find('.scope').href = '/feed/?job=' + encodeURIComponent(clip.jobId) + '&clip=' + encodeURIComponent(clip.id);
   attribution(find('.credit'), clip);
   reactions(card, clip);
   player(card, clip);
   return card;
 }
 
+function setCounter(card, index, count) {
+  card.dataset.index = index;
+  const label = card.querySelector('.counter');
+  const size = cursor ? pageTotal : count;
+  const text = 'Место ' + (index + 1) + (size >= count ? ' из ' + size : '');
+  if (label.textContent !== text) label.textContent = text;
+}
+
+function canContinue() {
+  return Boolean(cursor && !(filterJob && hiddenFilms.has(filterFilm)));
+}
+
+function showPageStatus(remaining) {
+  const more = canContinue();
+  const state = !more ? 'end' : pageError || (pageRequest ? 'loading' : 'idle');
+  const status = $('#pageStatus');
+  const show = !busy && (remaining === 0 && (more || feed.childElementCount > 0) ||
+    more && (targetClip || pageError && remaining <= 3));
+  if (!show && document.activeElement === loadButton) focusCurrent();
+  pagination.hidden = !show;
+  pagination.dataset.state = state;
+  if (!show) return;
+  const [message, label] = {
+    idle: ['', 'Загрузить ещё'],
+    loading: [targetClip ? 'Ищем сцену…' : 'Загружаем…', !visibleCard || remaining || queuedSteps ? '' : 'Дальше'],
+    error: ['Сбой загрузки', 'Повторить'],
+    expired: ['Лента устарела', 'Обновить'],
+    end: ['Конец ленты', ''],
+  }[state];
+  if (status.textContent !== message) status.textContent = message;
+  if (!label && document.activeElement === loadButton) focusCurrent();
+  loadButton.hidden = !label;
+  loadButton.disabled = changing;
+  if (loadButton.textContent !== label) loadButton.textContent = label;
+}
+
 function updateNav() {
-  const top = feed.getBoundingClientRect().top;
-  const card = document.elementFromPoint(feed.clientWidth / 2, top + feed.clientHeight / 2)?.closest('.card');
-  if (!card) return;
-  visibleCard = card;
-  $('#prev').disabled = !card.previousElementSibling;
-  $('#next').disabled = !card.nextElementSibling;
-  const shared = card.querySelector('.studio').hidden;
-  $('.brand').href = shared ? '/' : studioURL(card.dataset.job);
-  $('.brand').setAttribute('aria-label', shared ? 'CINATRA, на главную' : 'CINATRA, в студию');
-  $('nav .studio').hidden = shared;
-  $('nav .studio').href = $('.brand').href;
+  if (busy) return;
+  const box = feed.getBoundingClientRect();
+  const card = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest('.card') ||
+    (visibleCard?.isConnected ? visibleCard : feed.firstElementChild);
+  if (card !== visibleCard) {
+    visibleCard?.removeAttribute('aria-current');
+    visibleCard = card;
+    if (card) {
+      card.setAttribute('aria-current', 'true');
+      const shared = card.querySelector('.studio').hidden;
+      $('.brand').href = shared ? '/' : studioURL(card.dataset.job);
+      $('.brand').setAttribute('aria-label', shared ? 'CINATRA, на главную' : 'CINATRA, в студию');
+      $('nav .studio').hidden = shared;
+      $('nav .studio').href = $('.brand').href;
+    }
+  }
+  const remaining = card ? feed.childElementCount - 1 - Number(card.dataset.index) : 0;
+  // Scrolling back from the boundary supersedes any queued forward steps.
+  if (remaining) queuedSteps = 0;
+  $('#prev').disabled = !card?.previousElementSibling;
+  $('#next').disabled = !remaining && (!canContinue() || Boolean(pageError));
+  $('.steps').hidden = feed.childElementCount < 2 && !canContinue();
+  showPageStatus(remaining);
+  if (remaining <= 3 || targetClip) loadMore();
+}
+
+function jump(card) {
+  const top = feed.scrollTop + card.getBoundingClientRect().top - feed.getBoundingClientRect().top;
+  // Smooth scrolling can coalesce successive key presses into a single step.
+  feed.scrollTo({ top, behavior: 'instant' });
+  updateNav();
 }
 
 function step(direction) {
-  const next = direction > 0 ? visibleCard?.nextElementSibling : visibleCard?.previousElementSibling;
-  if (!next || busy) return;
+  if (!visibleCard || busy) return;
+  targetClip = null;
+  if (direction < 0 && queuedSteps) {
+    queuedSteps--;
+    showPageStatus(0);
+    return;
+  }
+  const next = direction > 0 ? visibleCard.nextElementSibling : visibleCard.previousElementSibling;
+  if (!next) {
+    if (direction > 0 && canContinue() && !pageError && !changing) {
+      queuedSteps++;
+      showPageStatus(0);
+      loadMore(true);
+    }
+    return;
+  }
   pauseOthers();
   if (feed.contains(document.activeElement)) feed.focus({ preventScroll: true });
-  next.scrollIntoView({ block: 'start' });
+  jump(next);
 }
 
+loadButton.onclick = () => {
+  if (pageError === 'expired') reload();
+  else if (pageRequest) step(1);
+  else loadMore(true);
+};
 $('#prev').onclick = () => step(-1);
 $('#next').onclick = () => step(1);
 feed.addEventListener('scroll', updateNav, { passive: true });
+// A viewer who starts interacting takes precedence over a deep link which
+// is still looking for a scene on a later page.
+for (const event of ['pointerdown', 'wheel', 'keydown']) {
+  feed.addEventListener(event, () => { targetClip = null; }, { passive: true });
+}
 window.addEventListener('resize', updateNav);
 window.addEventListener('keydown', event => {
   if ($('dialog[open]') || event.target.matches('video') || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -354,15 +485,24 @@ function updateSummary(clips) {
   const movies = new Set(clips.map(filmKey)).size;
   for (const size of document.querySelectorAll('.feed-size')) {
     size.hidden = false;
-    size.textContent = total(movies, { one: 'фильм', few: 'фильма', many: 'фильмов' }) +
+    size.textContent = (canContinue() ? 'Загружено ' : '') + total(movies, { one: 'фильм', few: 'фильма', many: 'фильмов' }) +
       ' · ' + total(clips.length, { one: 'клип', few: 'клипа', many: 'клипов' });
   }
+  $('#loaded-clips').textContent = 'Из них в ленте уже ' +
+    total(clips.length, { one: 'клип', few: 'клипа', many: 'клипов' }) + '.';
   $('#history').classList.toggle('has-hidden', hiddenFilms.size > 0);
   $('#history').title = hiddenFilms.size ? 'Скрыто фильмов — ' + hiddenFilms.size : 'История клипов';
 }
 
 function showEmpty() {
   const single = filterJob && hiddenFilms.has(filterFilm);
+  if (canContinue()) {
+    const loading = !pageError && !manualOnly;
+    state(loading ? 'Подбираем следующие сцены…' : 'Загруженные сцены закончились',
+      loading ? '' : 'Продолжите загрузку или обновите ленту.', loading);
+    $('#retry').hidden = true;
+    return;
+  }
   if (!single && (filterJob || !hiddenFilms.size)) {
     state('Сцен пока нет', 'Выберите другое видео или вернитесь после обработки фильма.');
     return;
@@ -379,7 +519,7 @@ function showEmpty() {
 
 // Hiding or restoring a film preserves relative order. Remove just that film's
 // media nodes or insert the missing cards, keeping all other decoders untouched.
-function syncLocalCards(clips) {
+function syncLocalCards(clips, append) {
   for (const node of [...feed.children]) {
     if (!hiddenFilms.has(node.dataset.film)) continue;
     nearby.unobserve(node);
@@ -390,10 +530,12 @@ function syncLocalCards(clips) {
   return clips.map((clip, i) => {
     const node = feed.children[i];
     if (node?.dataset.job === clip.jobId && node.dataset.id === clip.id) {
-      node.querySelector('.counter').textContent = 'Место ' + (i + 1) + ' из ' + clips.length;
-      const change = node.querySelector('.change');
-      change.textContent = '';
-      change.removeAttribute('aria-label');
+      setCounter(node, i, clips.length);
+      if (!append) {
+        const change = node.querySelector('.change');
+        change.textContent = '';
+        change.removeAttribute('aria-label');
+      }
       return node;
     }
     const created = renderCard(clip, i, clips.length, false);
@@ -404,14 +546,14 @@ function syncLocalCards(clips) {
 
 // Keep the last server order in memory while applying local hides. An undo or
 // failed write can then put the exact clip back without another ranking request.
-function mount(clips, target, compare = false) {
+function mount(clips, target, mode = 'local') {
   let cards;
-  if (compare || !clips.length) {
-    cards = clips.map((clip, i) => renderCard(clip, i, clips.length, compare));
+  if (mode === 'refresh' || !clips.length) {
+    cards = clips.map((clip, i) => renderCard(clip, i, clips.length, true));
     clearFeed();
     feed.replaceChildren(...cards);
   } else {
-    cards = syncLocalCards(clips);
+    cards = syncLocalCards(clips, mode === 'append');
   }
   updateSummary(clips);
   positions = new Map(clips.map((clip, i) => [key(clip), i + 1]));
@@ -419,18 +561,64 @@ function mount(clips, target, compare = false) {
   if (!cards.length) {
     showEmpty();
     $('#empty-funnel').hidden = !funnel;
+    updateNav();
     return;
   }
   $('nav').hidden = false;
-  $('.steps').hidden = cards.length < 2;
-  const card = cards[positions.get(target) - 1] || cards[0];
-  const top = feed.scrollTop + card.getBoundingClientRect().top - feed.getBoundingClientRect().top;
-  feed.scrollTo({ top, behavior: 'instant' });
   for (const node of cards) {
     nearby.observe(node);
     playing.observe(node.querySelector('video'));
   }
-  updateNav();
+  if (mode === 'append' && !target && visibleCard?.isConnected) updateNav();
+  else jump(cards[positions.get(target) - 1] || cards[0]);
+}
+
+// A deep link identifies a scene by both upload and clip. A clip id alone
+// (e.g. c01) may identify many different films.
+function findTarget(clips) {
+  if (!targetClip) return;
+  const match = clips.find(targetClip);
+  if (match || !canContinue()) targetClip = null;
+  return match && key(match);
+}
+
+async function loadMore(manual = false) {
+  if (busy || changing || pageRequest || !canContinue() || pageError === 'expired' ||
+      (!manual && (pageError || manualOnly))) return;
+  const request = pageRequest = new AbortController();
+  pageError = '';
+  manualOnly = false;
+  const before = feed.childElementCount;
+  if (!before) showEmpty();
+  showPageStatus(visibleCard ? before - 1 - Number(visibleCard.dataset.index) : 0);
+  let data;
+  try {
+    data = await readPage(cursor, request.signal);
+  } catch (error) {
+    if (pageRequest !== request) return;
+    pageRequest = null;
+    pageError = error.message === '410' ? 'expired' : 'error';
+    if (!before) showEmpty();
+    updateNav();
+    return;
+  }
+  if (pageRequest !== request) return;
+  pageRequest = null;
+  usedCursors.add(cursor);
+  mergePage(data);
+  const clips = shownClips();
+  // Avoid automatically following a chain of empty or overlapping pages.
+  manualOnly = clips.length <= before;
+  let target = findTarget(clips);
+  if (queuedSteps && clips.length > before) {
+    const steps = Math.min(queuedSteps, clips.length - before);
+    target = key(clips[before + steps - 1]);
+    queuedSteps -= steps;
+    pauseOthers();
+    if (feed.contains(document.activeElement)) feed.focus({ preventScroll: true });
+  }
+  if (!canContinue()) queuedSteps = 0;
+  mount(clips, target, 'append');
 }
 
 function focusCurrent() {
@@ -448,6 +636,8 @@ function setChanging(value) {
 
 async function hideFilm(clip, keyboard) {
   if (busy || changing) return;
+  cancelPage();
+  setChanging(true);
   const id = filmKey(clip);
   const original = key(clip);
   const clips = shownClips();
@@ -457,20 +647,24 @@ async function hideFilm(clip, keyboard) {
   for (let delta = 1; delta < clips.length && !next; delta++) {
     next = [clips[i + delta], clips[i - delta]].find(other => other && filmKey(other) !== id);
   }
+  // The unrequested tail may contain any number of scenes from this film.
+  const previousTotal = pageTotal;
+  pageTotal = null;
   hiddenFilms.set(id, clip.jobTitle || 'Без названия');
   mount(shownClips(), next && key(next));
-  setChanging(true);
   if (visibleCard) focusCurrent();
   toast('Скрываем фильм…');
   const saved = await record(clip, 'dislike');
   setChanging(false);
   if (!saved) {
+    pageTotal = previousTotal;
     hiddenFilms.delete(id);
     mount(shownClips(), original);
     visibleCard?.querySelector('.dislike').focus({ preventScroll: true });
     toast('Не удалось скрыть фильм. Его клипы снова в ленте.');
     return;
   }
+  updateNav();
   lastMarked = null;
   toast('Все клипы фильма скрыты на 7 дней', () => restoreFilm(id, original));
   if (keyboard) $('#undo').focus({ preventScroll: true });
@@ -479,7 +673,9 @@ async function hideFilm(clip, keyboard) {
 async function restoreFilm(id, anchor) {
   if (busy || changing) return;
   $('#history-dialog').close();
+  cancelPage();
   setChanging(true);
+  updateNav();
   toast('Возвращаем фильм…');
   try {
     await pending;
@@ -490,12 +686,14 @@ async function restoreFilm(id, anchor) {
     });
   } catch {
     setChanging(false);
+    updateNav();
     toast('Не удалось вернуть фильм. Повторите попытку в истории.');
     $('#history').focus();
     return;
   }
   setChanging(false);
   hiddenFilms.delete(id);
+  pageTotal = null;
   const cached = allClips.find(clip => filmKey(clip) === id);
   if (cached) {
     mount(shownClips(), anchor || key(cached));
@@ -507,6 +705,11 @@ async function restoreFilm(id, anchor) {
 
 async function reload(reset = false, restored = null) {
   if (busy || changing) return false;
+  // A film refresh can rerank a scene after playback. Follow the viewer's
+  // current scene by id, falling back to the deep link on first navigation.
+  const requestedClip = filterJob && !reset && (visibleCard?.dataset.id || query.get('clip'));
+  cancelPage();
+  pagination.hidden = true;
   busy = feed.inert = $('#refresh').disabled = $('#history').disabled = $('#restore-empty').disabled = true;
   feed.setAttribute('aria-busy', 'true');
   toast('');
@@ -521,34 +724,33 @@ async function reload(reset = false, restored = null) {
       lastMarked = null;
       hiddenFilms.clear();
     }
-    if (filterJob !== null && !/^[a-zA-Z0-9_-]+$/.test(filterJob)) throw new Error('404');
-    const path = filterJob ? '/api/jobs/' + encodeURIComponent(filterJob) + '/clips?mode=feed' : '/api/feed';
-    const data = await (await api(path)).json();
-    const { clips, historyCount: count, opinionCount: ratings, hiddenFilms: hidden = [] } = data;
-    if (!Array.isArray(clips) || !clips.every(c => c.jobId && typeof c.id === 'string' && (!filterJob || c.jobId === filterJob)) ||
-        !Array.isArray(hidden) || !hidden.every(item => item && typeof item.filmKey === 'string')) {
-      throw new Error('Invalid feed');
-    }
-    allClips = clips;
+    const data = await readPage();
+    const { clips, historyCount: count, opinionCount: ratings } = data;
+    usedCursors.clear();
+    manualOnly = false;
+    allClips = [];
+    hiddenFilms.clear();
+    mergePage(data);
     funnel = !filterJob && data.funnel && typeof data.funnel === 'object' ? data.funnel : null;
-    hiddenFilms = new Map(hidden.map(item => [item.filmKey, item.title || 'Без названия']));
-    filterFilm = data.filmKey || (clips.length && filmKey(clips[0]));
+    filterFilm = data.filmKey || (clips.length ? filmKey(clips[0]) : null);
     historyCount = count ?? 0;
     opinionCount = ratings ?? 0;
     $('#refresh').classList.remove('changed');
     const visible = shownClips();
     const previous = positions;
-    const target = restored && visible.find(clip => filmKey(clip) === restored);
-    mount(visible, target && key(target), true);
+    if (requestedClip) targetClip = clip => clip.jobId === filterJob && clip.id === requestedClip;
+    else if (restored && !filterJob) targetClip = clip => filmKey(clip) === restored;
+    mount(visible, findTarget(visible), 'refresh');
     if (visible.length && !restored && (previous.size || reset)) {
       const marked = !reset && visible.find(clip => key(clip) === lastMarked);
       if (marked && previous.has(lastMarked) && positions.get(lastMarked) !== previous.get(lastMarked)) {
         const movie = marked.jobTitle || 'Видео';
         toast('«' + movie + '» · ' + stamp(marked.start) + ' · Место ' + previous.get(lastMarked) + ' → ' + positions.get(lastMarked));
       } else {
-        const changed = positions.size !== previous.size || visible.some(clip => !previous.has(key(clip)));
+        const changed = (!cursor && positions.size !== previous.size) || visible.some(clip => !previous.has(key(clip)));
         const moved = visible.filter((clip, i) => previous.has(key(clip)) && previous.get(key(clip)) !== i + 1).length;
-        const msg = changed ? 'Состав ленты изменился.' : moved ? 'Сменили место ' + moved + ' из ' + visible.length + ' сцен.' : 'Порядок сцен не изменился.';
+        const msg = changed ? 'Состав ленты изменился.' : moved ? 'Сменили место ' + moved + ' из ' + visible.length + ' сцен.' :
+          cursor ? 'Порядок первых сцен не изменился.' : 'Порядок сцен не изменился.';
         toast((reset ? 'История клипов сброшена. ' : 'Лента обновлена. ') + msg);
       }
     }
@@ -560,6 +762,9 @@ async function reload(reset = false, restored = null) {
       updateSummary(shownClips());
       toast((restored ? 'Фильм возвращён. ' : '') + 'Не удалось обновить ленту. Повторите попытку.');
     } else {
+      cursor = null;
+      allClips = [];
+      positions.clear();
       clearFeed();
       state(filterJob && error.message === '404' ? 'Видео недоступно' : 'Не удалось открыть ленту',
         (restored ? 'Фильм возвращён. ' : cleared ? 'История клипов сброшена. ' : '') + 'Повторите попытку или выберите другое видео.');

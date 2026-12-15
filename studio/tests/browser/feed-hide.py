@@ -10,11 +10,32 @@ from common import arguments, launch
 
 base, out = arguments()
 checks, errors = [], []
+first_page = base + '/api/feed?limit=12'
+
+
+def load_all():
+    """Exercise the original full-library checks after walking the real feed."""
+    page.wait_for_selector('#feed[aria-busy=false]')
+    status = page.locator('#pagination')
+    items = page.locator('#feed .card')
+    while (state := status.get_attribute('data-state')) != 'end':
+        assert state in ('idle', 'loading'), state
+        n = items.count()
+        items.last.evaluate("el => el.scrollIntoView({block:'start', behavior:'instant'})")
+        page.wait_for_function("""n => document.querySelectorAll('#feed .card').length > n ||
+            ['end','error','expired'].includes(document.querySelector('#pagination').dataset.state)""", arg=n)
+    if items.count():
+        items.last.evaluate("el => el.scrollIntoView({block:'start', behavior:'instant'})")
+        expect(page.locator('#pageStatus')).to_be_visible()
+        expect(page.locator('#next')).to_be_disabled()
+        expect(page.locator('#loadMore')).to_be_hidden()
+        items.first.evaluate("el => el.scrollIntoView({block:'start', behavior:'instant'})")
+        expect(items.first).to_have_attribute('aria-current', 'true')
 
 
 def load(path='/feed/'):
     page.goto(base + path)
-    page.wait_for_selector('#feed[aria-busy=false]')
+    load_all()
 
 
 def cards():
@@ -43,16 +64,16 @@ def hide(index=0):
 
 
 def refresh():
-    with page.expect_response(base + '/api/feed'):
+    with page.expect_response(first_page):
         page.click('#refresh')
     page.wait_for_selector('#feed[aria-busy=false]')
 
 
 def reset():
     page.click('#history')
-    with page.expect_response(base + '/api/feed'):
+    with page.expect_response(first_page):
         page.click('#reset')
-    page.wait_for_selector('#feed[aria-busy=false]')
+    load_all()
 
 
 with sync_playwright() as p:
@@ -167,13 +188,14 @@ with sync_playwright() as p:
     # Simulate another upload of the same movie and a public-only card.
     # Only the GET fixture is altered. The reaction still hits the real API.
     def shared_copy(route):
-        response = route.fetch()
+        response = route.fetch(url=base + '/api/feed')
         data = response.json()
         top = data['clips'][0]
         top['shared'] = True
         data['clips'].append({**top, 'jobId':'duplicate'})
+        data['page'] = {'nextCursor': None, 'total': len(data['clips'])}
         route.fulfill(response=response, json=data)
-    page.route('**/api/feed', shared_copy, times=1)
+    page.route(first_page, shared_copy, times=1)
     page.set_viewport_size({'width': 390, 'height': 844})
     load()
     duplicated = cards()

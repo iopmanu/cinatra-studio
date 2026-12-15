@@ -13,6 +13,7 @@ import {speechEnabled,transcribe} from './speech.mjs';
 import {renderPromo} from './promo.mjs';
 import {createRanker} from './ranker.mjs';
 import {createOrderPreview} from './learned.mjs';
+import {createFeedPages} from './pages.mjs';
 import {eventTypes,activeSelections,MAX_MOVIE_SIGNALS,movieChannel} from './catalog.mjs';
 
 const env=process.env, base=import.meta.dirname;
@@ -193,6 +194,10 @@ function manual(owner){
     .all(owner,Date.now()-7*day,MAX_MOVIE_SIGNALS);
 }
 const discovery=createDiscovery({client,visibility,history,manual,load});
+const feedPages=createFeedPages();
+function feed(owner,params,job=null){
+  return feedPages(owner,job?.id??null,params,page=>discovery.feed(owner,job,page));
+}
 async function discover(owner,params){
   const genre=cleanText(params.get('genre'),40),search=cleanText(params.get('q'),100);
   const mode=params.get('mode')??'personal',limit=Number(params.get('limit')??24),offset=Number(params.get('offset')??0);
@@ -323,7 +328,7 @@ const server=createServer(async(req,res)=>{
       return reply({ok:true});
     }
     if(route==='/api/jobs' && read)return reply({jobs:listJobs(owner)});
-    if(route==='/api/feed'&&read)return reply(await discovery.feed(owner));
+    if(route==='/api/feed'&&read)return reply(await feed(owner,url.searchParams));
     if(route==='/api/feed/restore'&&method==='POST'){
       const {filmKey:key}=await json(req);
       visibility.restore(owner,key);
@@ -368,7 +373,7 @@ const server=createServer(async(req,res)=>{
         purge(job.id);return reply({ok:true});
       }
       ensure(read&&job.status==='ready',409,'Подождите завершения анализа.');
-      return reply(await (scoped?discovery.feed(owner,job):discovery.editor(owner,job)));
+      return reply(await (scoped?feed(owner,url.searchParams,job):discovery.editor(owner,job)));
     }
     if(route==='/api/events'&&method==='DELETE'){
       visibility.reset(owner);

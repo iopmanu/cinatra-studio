@@ -56,7 +56,23 @@ header { background: #121417; border-bottom: 1px solid var(--rim) }
   border-radius: 50%; background: var(--lime);
 }
 .feed-size { white-space: nowrap; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums }
+.feed-info { display: grid; justify-items: center; gap: 2px }
+#pagination {
+  display: flex; align-items: center; justify-content: center; gap: 9px;
+  font-size: 13px; line-height: 1.25; color: var(--muted); text-wrap: balance;
+}
+#pageStatus:empty { display: none }
+#pagination:is([data-state=error],[data-state=expired]) { color: #ffc8b6 }
+#loadMore {
+  min-height: 38px; flex: none; font-size: 13px; padding: 6px 10px;
+  color: var(--lime); background: #d0fa7210; border-color: #d0fa7233;
+}
+#loadMore:not(:disabled):hover { background: #d0fa7224 }
 nav .feed-size { display: none }
+@media (min-width: 1011px) and (max-width: 1230px) {
+  .bar { gap: 24px; padding-inline: 24px }
+  #refresh span span { display: none }
+}
 @media (max-width: 1010px) and (min-width: 741px) {
   .bar { gap: 20px; padding-inline: 18px }
   .brand span, #refresh span span { display: none }
@@ -64,6 +80,7 @@ nav .feed-size { display: none }
 @media (max-width: 840px) and (min-width: 741px) {
   .header-actions, .bar { gap: 12px }
   #history span { display: none }
+  .feed-size { font-size: 12px }
 }
 
 #refresh.changed { background: var(--lime); color: #122008; border-color: transparent }
@@ -231,6 +248,17 @@ dialog .notice { color: var(--light) }
   }
   .mobile-link { display: flex; font-size: 14px; font-weight: 550; min-height: 44px }
   header .feed-size { display: none }
+  .feed-info { display: contents }
+  #pagination {
+    position: fixed; z-index: 1; bottom: env(safe-area-inset-bottom); left: var(--pad);
+    right: calc(var(--pad) + 104px); height: 66px; justify-content: start; gap: 6px;
+  }
+  #loadMore { min-height: 44px }
+  header:has(#pagination:not([hidden])) ~ nav .mobile-link,
+  header:has(#pagination:not([hidden],[data-state=end])) ~ nav .feed-size { display: none }
+  header:has(#pagination:not([hidden])) ~ nav .steps { margin-left: auto }
+  #pagination[data-state=end] { right: auto; width: 62px; color: var(--lime) }
+  header:has(#pagination[data-state=end]:not([hidden])) ~ nav .feed-size { padding-left: 62px }
   nav .feed-size { display: block; margin-inline: auto; white-space: normal; text-align: center; font-size: 12px; text-wrap: balance }
   .steps { display: flex; flex: none; gap: 10px }
   .mobile-link { flex: none }
@@ -249,6 +277,8 @@ dialog .notice { color: var(--light) }
   .bar { gap: 12px }
   #refresh span { display: none }
   #refresh { width: 42px }
+  #pagination, #loadMore { font-size: 12px }
+  #loadMore { padding-inline: 7px }
   .counter { letter-spacing: .02em }
   .seen svg { width: 15px }
   .eyebrow { gap: 6px }
@@ -277,6 +307,8 @@ dialog .notice { color: var(--light) }
   .credit { font-size: 10px }
   .video-wrap { max-height: max(150px, calc(100dvh - 165px)); aspect-ratio: auto; height: min(34vw, calc(100dvh - 165px)) }
   .steps button { width: 42px; height: 42px }
+  .feed-info { gap: 0 }
+  #loadMore { min-height: 30px; padding-block: 2px }
 }
 
 /* The global catalogue and the clips available to this viewer have different totals. */

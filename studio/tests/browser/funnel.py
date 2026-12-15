@@ -9,16 +9,17 @@ from common import arguments, launch
 
 base, out = arguments()
 checks, errors = [], []
+first_page = base + '/api/feed?limit=12'
 with sync_playwright() as p:
     browser = launch(p)
     page = browser.new_page(viewport={'width': 1366, 'height': 768}, reduced_motion='reduce')
     page.set_default_timeout(8000)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('request', lambda r: errors.append(r.url) if r.url.startswith('http') and not r.url.startswith(base + '/') else None)
-    with page.expect_response(base + '/api/feed') as request:
+    with page.expect_response(first_page) as request:
         page.goto(base + '/feed/')
     actual = request.value.json()
-    assert actual['clips']
+    assert len(actual['clips']) == min(12, actual['page']['total']) > 0
     panel = page.locator('#funnel')
     trigger = page.locator('.card .open-funnel').first
 
@@ -34,6 +35,7 @@ with sync_playwright() as p:
         expect(page.locator('#available-clips')).to_contain_text(str(f['scenes']) + ' сцен')
 
     if actual.get('funnel'):
+        assert actual['funnel']['scenes'] == actual['page']['total']
         verify(actual['funnel'])
         page.screenshot(path=out / 'feed-funnel-live.png')
         page.click('#close-funnel')
@@ -44,10 +46,11 @@ with sync_playwright() as p:
         trigger.click()
         expect(page.locator('#funnel-stale')).to_be_visible()
         page.click('#close-funnel')
-        with page.expect_response(base + '/api/feed') as refresh:
+        with page.expect_response(first_page) as refresh:
             page.click('#refresh')
         updated = refresh.value.json()
         assert updated['funnel']['personalized'] is True
+        assert updated['funnel']['scenes'] == updated['page']['total']
         page.wait_for_selector('#feed[aria-busy=false]')
         verify(updated['funnel'])
         expect(page.locator('#funnel-stale')).to_be_hidden()
@@ -65,6 +68,7 @@ with sync_playwright() as p:
 
     # A fixed response also covers new, empty, partial and older API versions.
     data = {**actual, 'clips': actual['clips'][:3]}
+    data.pop('page')  # The legacy fixture has no continuation to request.
     top = data['clips'][0]
     top.update(sourceRank=2, sceneRank=1, sourceReason='Похож на фильм из ваших оценок.')
     f = dict(catalogSize=9742, eligible=9634, pool=611, ranked=100, sources=8, films=6, scenes=52,
@@ -72,7 +76,7 @@ with sync_playwright() as p:
              channels=[dict(id='popular', count=390), dict(id='ease', count=352),
                        dict(id='genre', count=230), dict(id='collaborative', count=0)])
     data['funnel'] = f
-    page.route(base + '/api/feed', lambda route: route.fulfill(json=data))
+    page.route(first_page, lambda route: route.fulfill(json=data))
 
     def reload():
         page.reload()
