@@ -14,7 +14,7 @@ import { access, constants } from 'node:fs/promises';
 const { RANK_URL, STUDIO_DIR } = process.env;
 const health = await fetch('http://127.0.0.1:3000/api/health', {signal: AbortSignal.timeout(5000)});
 assert.equal(health.status, 200);
-for (const path of ['/', '/app.js', '/feed/', '/feed/app.js', '/movies/', '/movies/app.js']) {
+for (const path of ['/', '/app.js', '/feed/', '/feed/app.js', '/movies/', '/movies/app.js', '/promo.js', '/promo.css', '/pilot.html', '/pilot.css', '/pilot.js']) {
   const res = await fetch('http://127.0.0.1:3000' + path, {signal: AbortSignal.timeout(5000)});
   assert.equal(res.status, 200, path);
   assert.ok((await res.text()).length > 0, path);
@@ -26,6 +26,18 @@ const movies = await catalog.json();
 assert.equal(movies.engine, 'cinatra-core/movies-v2');
 if (movies.available) assert.equal(movies.items.length, Math.min(movies.catalogSize, 2));
 console.log('MovieLens:', movies.available ? movies.catalogSize : 'offline, see SOURCE.md');
+if (movies.available && movies.items.length > 1) {
+  const id=movies.items[0].id;
+  for (const path of ['similar?id='+id, 'saved?ids='+id]) {
+    const res=await fetch('http://127.0.0.1:3000/api/movies/'+path);
+    assert.equal(res.status, 200);
+    const body=await res.json();
+    assert.ok(body.items.length);
+    if (path.startsWith('similar')) assert.ok(body.items.every(x=>x.id!==id));
+    else assert.equal(body.items[0].id,id);
+  }
+  console.log('Movie neighbours and saved titles OK');
+}
 const scenes = await fetch('http://127.0.0.1:3000/api/feed');
 assert.equal(scenes.status, 200);
 const feed = await scenes.json();

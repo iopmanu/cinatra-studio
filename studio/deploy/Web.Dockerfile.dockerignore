@@ -11,3 +11,4 @@
 !movies/
 !movies/**
 !discovery_check.py
+!product_check.py
