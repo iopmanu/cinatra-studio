@@ -68,6 +68,7 @@ with sync_playwright() as p:
     expect(page.locator('#movie #detailsTitle')).to_have_text('Матрица')
     checks.append('nested details, return focus and scroll')
     page.keyboard.press('Escape')
+    page.select_option('#chooseVideo', value='sintel')
     page.click('#showcase .bookmark')
     page.click('#openSaved')
     page.click('.saved-row[data-id="80834"] .profile-open')

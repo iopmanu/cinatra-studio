@@ -71,15 +71,18 @@ with sync_playwright() as p:
                  if item[0] != original[i+1][0] and sum(x[0] == item[0] for x in original) > 1)
     first = original[index][0]
     remaining = [r for r in original if r[0] != first]
+    retained = page.locator('.card video').nth(index+1).element_handle()
     page.locator('.dislike').nth(index).focus()
     page.keyboard.press('Enter')
     expect(page.locator('#undo')).to_be_focused()
     assert cards() == remaining and current() == original[index+1]
+    assert retained.evaluate('video => video.isConnected')
     summary(remaining)
     page.screenshot(path=out / 'feed-hidden.png')
     page.keyboard.press('Enter')
     expect(page.locator('.card')).to_have_count(len(original))
     assert cards() == original and current() == original[index]
+    assert retained.evaluate('video => video.isConnected')
     summary(original)
     checks.append('all scenes hidden, nearest clip, keyboard undo and counters')
 

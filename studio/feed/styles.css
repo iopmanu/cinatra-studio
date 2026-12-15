@@ -278,3 +278,48 @@ dialog .notice { color: var(--light) }
   .video-wrap { max-height: max(150px, calc(100dvh - 165px)); aspect-ratio: auto; height: min(34vw, calc(100dvh - 165px)) }
   .steps button { width: 42px; height: 42px }
 }
+
+/* The global catalogue and the clips available to this viewer have different totals. */
+.explanation { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start }
+.explanation details { grid-area: 1 / 1 / 2 / 3 }
+.explanation summary { min-height: 40px }
+.explanation .context { grid-column: 1 / -1; margin-top: 0 }
+.explanation .open-funnel { grid-area: 1 / 2 }
+.open-funnel { color: var(--lime); min-height: 40px; font-size: 13px; padding: 6px 3px 6px 8px; gap: 6px; background: transparent; border-color: transparent }
+.open-funnel svg { width: 16px }
+.why strong { display: block; color: var(--light); margin: 10px 0 3px; font-weight: 600 }
+.why p + p { margin-top: 10px }
+#funnel { width: min(92vw, 704px); max-height: 90dvh; overscroll-behavior: contain }
+.funnel-head { display: flex; justify-content: space-between; gap: 12px; align-items: center }
+#close-funnel { flex: none; width: 42px; height: 42px; padding: 0; border-radius: 50% }
+#funnel-intro { margin-top: 8px }
+.funnel-steps { margin-top: 20px; display: flex; gap: 24px; border-top: 1px solid var(--rim); padding-top: 20px }
+.funnel-steps section { flex: 1; min-width: 0 }
+#catalog-stage:not([hidden]) + #clip-stage { border-left: 1px solid var(--rim); padding-left: 24px }
+#funnel h3 { margin: 0; font-size: 17px; font-weight: 620; letter-spacing: -.02em }
+#funnel section p, #funnel-stale { font-size: 13px; margin-top: 10px }
+#funnel ol, #funnel ul { padding: 0; margin: 12px 0; list-style: none }
+#funnel li { display: flex; position: relative; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; min-height: 34px; color: #d9dde0 }
+#funnel ol li { padding-left: 20px }
+#funnel ol li::before { content: ""; position: absolute; left: 0; width: 8px; height: 8px; background: #757b7f; border-radius: 50% }
+#funnel ol li:not(:last-child)::after { content: ""; position: absolute; top: calc(50% + 6px); left: 3px; height: calc(100% - 12px); width: 2px; background: #3b4044 }
+#funnel ol li:last-child::before { background: var(--lime) }
+#funnel ol li:last-child, #funnel ol li:last-child b { color: var(--lime) }
+#funnel b { font-variant-numeric: tabular-nums; font-size: 17px; white-space: nowrap; font-weight: 600; color: var(--light) }
+#funnel details summary { font-size: 14px; min-height: 36px }
+#funnel details summary svg { width: 15px; color: var(--muted) }
+#funnel details ul { margin: 0 }
+#funnel details li, #funnel details b { font-size: 13px; min-height: 25px }
+#funnel details p { margin-bottom: 10px }
+#funnel-stale { border-top: 1px solid var(--rim); padding-top: 14px }
+@media (max-width: 695px) {
+  .funnel-steps { flex-direction: column; gap: 16px; margin-top: 14px; padding-top: 14px }
+  #catalog-stage:not([hidden]) + #clip-stage { border-left: none; padding-left: 0; border-top: 1px solid var(--rim); padding-top: 14px }
+  #funnel ol { margin-block: 6px }
+  #funnel li { min-height: 28px }
+  #funnel b { font-size: 15px }
+  #funnel section p { margin-top: 6px }
+}
+@media (max-width: 345px) {
+  .open-funnel svg { display: none }
+}

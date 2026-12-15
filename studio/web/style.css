@@ -282,6 +282,12 @@ td { font-size: 13px }
 #matches button { padding:8px; justify-content:flex-start; text-align:left; border-radius:6px; color:var(--light) }
 #matches button:hover { background:#303438 }
 #linked { display:block; margin-top:5px; color:var(--lime); font-size:12px }
+#filmOrder { display:flex; align-items:center; column-gap:14px; row-gap:3px; flex-wrap:wrap; margin-top:14px; font-size:13px; color:var(--muted) }
+#filmOrder strong { display:flex; align-items:center; gap:7px; color:var(--lime); font-size:14px; font-weight:600 }
+#filmFirst { margin-left:auto; padding:5px 0; color:var(--lime); font-size:13px }
+#filmFirst:hover { text-decoration:underline }
+#filmOrder:not([hidden]) + #filmShelf { margin-top:8px }
+#filmReason { margin:-8px 0 6px; font-size:14px; color:var(--lime); overflow-wrap:anywhere }
 #filmShelf { display:flex; align-items:center; margin-top:20px; gap:8px }
 #filmShelf .icon { border-radius:50%; width:36px; height:36px; min-height:36px; padding:7px }
 .film-strip { display:grid; flex:1; min-width:0; grid-auto-flow:column; grid-auto-columns:minmax(var(--film-width,166px),1fr); gap:10px; overflow:auto hidden; scrollbar-width:none; overscroll-behavior-x:contain; scroll-snap-type:x mandatory }
@@ -292,6 +298,11 @@ td { font-size: 13px }
 .film-strip button { scroll-snap-align:start; text-align:left; background:#191c1f; border:1px solid #313539; border-radius:10px; padding:6px; justify-content:flex-start; gap:10px; min-width:0 }
 .film-strip button:hover { background:#24282b }
 .film-strip button[aria-pressed=true] { background:#20271b; border-color:#a6ce5e }
+.film-strip button[data-rank] { position:relative }
+.film-strip .film-rank {
+  position:absolute; left:6px; top:6px; padding:3px 5px; border-radius:6px 0 6px 0;
+  background:#121710ee; color:var(--lime); font-size:11px; font-weight:700; font-variant-numeric:tabular-nums
+}
 .film-strip img { width:clamp(44px,4vw,68px); flex-shrink:0; height:52px; object-fit:cover; border-radius:6px }
 .film-strip span { min-width:0; padding-right:2px }
 .film-strip b { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:13px; line-height:1.15 }
@@ -301,10 +312,13 @@ td { font-size: 13px }
   .film-strip button { flex:0 0 var(--film-width,198px) }
 }
 @media(max-width:910px) {
+  #filmOrder span { order:3; width:100%; font-size:12px }
   header .bar { flex-wrap:wrap; padding-top:14px; gap:12px }
   nav { order:3; flex-basis:100%; height:40px; gap:22px }
 }
 @media(max-width:650px){
+  #filmReason,#personal { font-size:12px }
+  #filmFirst { font-size:12px }
   #catalog { font-size:14px }
   #filmShelf { margin-top:12px; gap:5px }
   #filmShelf .icon { width:32px; height:32px; min-height:32px }

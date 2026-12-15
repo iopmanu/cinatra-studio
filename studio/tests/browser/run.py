@@ -8,7 +8,8 @@ import sys
 
 from common import arguments
 
-TESTS = ("edits-test", "draft", "watch-check", "watch-related", "watch-edges", "pilot-check", "feed-hide", "film-scenes")
+TESTS = ("edits-test", "draft", "watch-check", "watch-related", "watch-edges", "pilot-check", "feed-hide", "film-scenes",
+         "movie-ranking", "funnel", "studio-shelf")
 if os.environ.get("AUTHORIZED_VIDEO"):
     TESTS += ("share",)
 

@@ -144,6 +144,14 @@
         <p id="explain"></p>
         <button class="text" id="compare" aria-haspopup="dialog" hidden>Сравнить списки <svg aria-hidden="true"><use href="#i-right"/></svg></button>
       </div>
+      <details id="retrieval" hidden>
+        <summary><svg aria-hidden="true"><use href="#i-spark"/></svg>Как подобраны фильмы <svg aria-hidden="true"><use href="#i-down"/></svg></summary>
+        <div class="retrieval-body">
+          <ol id="steps" aria-label="Этапы отбора"></ol>
+          <div id="channels"></div>
+          <p id="videoStats"></p>
+        </div>
+      </details>
       <div id="genres" aria-label="Жанры" role="group"></div>
       <div id="error" class="empty" role="alert" hidden>
         <h2>Не удалось загрузить каталог</h2>

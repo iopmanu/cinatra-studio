@@ -63,6 +63,11 @@
       <button class="button" id="openLibrary" hidden>Мои видео</button>
     </div>
     <section id="project" hidden aria-labelledby="title">
+      <div id="filmOrder" hidden>
+        <strong><svg><use href="#stars"/></svg>Фильмы для вас</strong>
+        <span>На обложке — кадр из первой рекомендации</span>
+        <button id="filmFirst" type="button" aria-controls="filmStrip">К первому месту</button>
+      </div>
       <div id="filmShelf" hidden>
         <button class="button icon" id="filmPrev" aria-controls="filmStrip" aria-label="Предыдущие фильмы" hidden><svg><use href="#prev"/></svg></button>
         <div class="film-strip" role="group" aria-label="Фильмы в студии" id="filmStrip" hidden></div>
@@ -85,6 +90,7 @@
         <span>В этой вкладке сохранён предыдущий выбор с границами сцен.</span>
         <button id="undoSelection" class="text">Вернуть выбор</button>
       </div>
+      <p id="filmReason" hidden></p>
       <p id="notice" hidden></p>
       <p id="synopsis" hidden></p>
       <section id="sharePanel" aria-label="Публикация в общей ленте" hidden>

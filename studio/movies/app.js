@@ -132,10 +132,17 @@ function revealThumb(strip, item) {
   strip.scrollLeft += item.getBoundingClientRect().left - strip.getBoundingClientRect().left
     + (item.offsetWidth - strip.clientWidth) / 2;
 }
-function chooseSpotlight(job, jobs) {
-  spotlight = job.jobId;
+function rankingMode(personalized) {
+  if (state.mode === 'popular') return 'Без истории';
+  return personalized ? 'Для вас' : 'Стартовая подборка';
+}
+function chooseSpotlight(job, jobs, explicit = true) {
+  if (explicit) spotlight = job.jobId;
   const copy = element('div', 'hero-copy');
   const category = element('div', 'collection');
+  const rank = job.sourceRank ? ' · №' + job.sourceRank : '';
+  const mode = rankingMode(state.videoRanking?.personalized);
+  category.append(element('span', 'overline shelf-mode', (mode === 'Для вас' ? 'Видео для вас' : mode) + rank));
   if (jobs.length > 1) {
     const picker = element('label', 'collection-picker');
     const select = element('select');
@@ -143,7 +150,8 @@ function chooseSpotlight(job, jobs) {
     select.setAttribute('aria-label', 'Выбрать видео из коллекции');
     for (const video of jobs) {
       const source = video.shared ? ' · Общий доступ' : video.private ? ' · Ваше видео' : '';
-      select.add(new Option(video.title + source, video.jobId));
+      const position = video.sourceRank ? video.sourceRank + '. ' : '';
+      select.add(new Option(position + video.title + source, video.jobId));
     }
     select.value = job.jobId;
     select.onchange = () => {
@@ -154,7 +162,6 @@ function chooseSpotlight(job, jobs) {
     category.append(picker);
   }
   const origin = job.shared ? 'Общий доступ · ' : job.private ? 'Ваше видео · ' : '';
-  category.append(element('span','overline',origin + plural(job.count, 'сцена', 'сцены', 'сцен')));
   const title = element('h2');
   if (job.sourceId) {
     const info = button('spotlight-title', job.title, async () => {
@@ -163,7 +170,7 @@ function chooseSpotlight(job, jobs) {
         const data = await catalog({q: job.sourceId, genre: '', limit: 1});
         if (!info.isConnected) return;
         const movie = data.items.find(m => m.id === job.sourceId);
-        if (movie) details(movie, job.jobId);
+        if (movie) details(movie, job.jobId, job.clipId);
         else notify('Для этого фильма нет данных MovieLens.');
       } catch (e) {
         notify(errorText(e));
@@ -181,12 +188,17 @@ function chooseSpotlight(job, jobs) {
   }
   const actions = links(job);
   if (job.sourceId) actions.append(bookmark({id: job.sourceId, title: job.title}));
-  copy.append(category, title, actions);
+  copy.append(category, title);
+  const context = element('div', 'shelf-context');
+  const leader = job.clipTitle ? ' · Сначала «' + job.clipTitle + '»' : '';
+  context.append(element('b','',origin + plural(job.count, 'сцена', 'сцены', 'сцен') + leader));
+  if (job.reason) context.append(element('p','shelf-reason',job.reason));
+  copy.append(context, actions);
   if (job.credit) copy.append(attribution(job));
   $('showcase').replaceChildren(imageFor(job), copy);
   for (const b of $('previews').children) {
-    pressed(b, b.dataset.job === spotlight);
-    if (b.dataset.job === spotlight) revealThumb($('previews'), b);
+    pressed(b, b.dataset.job === job.jobId);
+    if (b.dataset.job === job.jobId) revealThumb($('previews'), b);
   }
 }
 function renderShowcase() {
@@ -194,17 +206,23 @@ function renderShowcase() {
   const jobs = state.q
     ? state.showcase.filter(job => state.items.some(m => m.id === job.sourceId)) : state.showcase;
   $('feature').hidden = !jobs.length;
-  if ($('feature').hidden) return;
+  if (!jobs.length) {
+    $('showcase').replaceChildren();
+    $('previews').replaceChildren();
+    return;
+  }
   $('previews').hidden = jobs.length <= 1;
   $('previews').replaceChildren(...jobs.map(job => {
     const b = button('', null, () => chooseSpotlight(job, jobs));
     b.dataset.job = job.jobId;
-    b.setAttribute('aria-label', 'Показать «' + job.title + '»');
+    const rank = job.sourceRank ? 'Место ' + job.sourceRank + '. ' : '';
+    b.setAttribute('aria-label', rank + 'Показать «' + job.title + '»');
     b.title = job.title;
     b.append(imageFor(job));
+    if (job.sourceRank) b.append(element('b','thumb-rank',job.sourceRank));
     return b;
   }));
-  chooseSpotlight(jobs.find(job => job.jobId === spotlight) || jobs[0], jobs);
+  chooseSpotlight(jobs.find(job => job.jobId === spotlight) || jobs[0], jobs, false);
 }
 
 // Each movie keeps its own motif across recommendations, history and search.
@@ -484,8 +502,8 @@ function navigate(view) {
   } else trail.length = 0;
   renderView(view);
 }
-function details(movie, jobId) {
-  navigate({movie, jobId});
+function details(movie, jobId, clipId) {
+  navigate({movie, jobId, clipId});
 }
 function renderView(view) {
   stopScene();
@@ -516,6 +534,7 @@ $('details').addEventListener('close', () => {
   currentView = null;
   updateAddress();
   trail.length = 0;
+  if (sceneHistoryDirty && !saving) refresh();
 });
 function stopScene() {
   const player = $('sceneVideo');
@@ -545,7 +564,16 @@ function sceneTime(seconds) {
   const two = n => String(n).padStart(2, '0');
   return two(Math.floor(ticks / 600)) + ':' + two(Math.floor(ticks / 10) % 60) + (ticks % 10 ? ',' + ticks % 10 : '');
 }
-function sceneGallery(clips, view) {
+let sceneHistoryDirty = false;
+let sceneWrites = Promise.resolve();
+function recordScene({jobId, id:clipId}, type) {
+  sceneHistoryDirty = true;
+  sceneWrites = sceneWrites.then(() => api('/api/events', {
+    method: 'POST', headers: {'Content-Type':'application/json'}, keepalive: true,
+    body: JSON.stringify({jobId,clipId,type})
+  })).catch(() => notify('Не удалось сохранить просмотр.'));
+}
+function sceneGallery(clips, view, personalized) {
   const panel = element('section', 'movie-scenes');
   panel.setAttribute('aria-label', 'Клипы фильма');
   const video = element('video');
@@ -560,9 +588,23 @@ function sceneGallery(clips, view) {
   const info = element('div', 'scene-info');
   info.setAttribute('aria-live','polite');
   const actions = element('div', 'scene-source');
+  const ranking = element('p', 'scene-ranking');
+  ranking.setAttribute('aria-live', 'polite');
   let selected = -1;
+  let opened = false;
+  video.onplaying = () => {
+    if (opened || video.paused || !panel.isConnected || !$('details').open) return;
+    opened = true;
+    recordScene(clips[selected], 'open');
+  };
+  video.onended = () => {
+    if (!opened || !video.ended) return;
+    opened = false;
+    recordScene(clips[selected], 'finish');
+  };
   function choose(index, play = true) {
     const clip = clips[index];
+    if (index !== selected) opened = false;
     view.jobId = clip.jobId;
     view.clipId = clip.id;
     selected = index;
@@ -573,6 +615,9 @@ function sceneGallery(clips, view) {
     video.setAttribute('aria-label', clip.title);
     const time = sceneTime(clip.start) + ' – ' + sceneTime(clip.end);
     info.replaceChildren(element('b', '', clip.title), element('span', '', time + ' · ' + (index+1) + ' из ' + clips.length));
+    const seen = clip.seen ? ' · Уже смотрели' : '';
+    ranking.replaceChildren(element('b','',rankingMode(personalized) + ' · №' + (index+1) + seen));
+    if (clip.rankReason) ranking.append(' · ' + clip.rankReason);
     const linksRow = links(clip, true);
     const job = state.showcase.find(j => j.jobId === clip.jobId);
     const source = clip.shared ? 'Общий доступ · ' : job?.private ? 'Ваше видео · ' : '';
@@ -598,14 +643,14 @@ function sceneGallery(clips, view) {
   clips.forEach((clip, index) => {
     const b = button('scene-thumb', null, () => choose(index));
     b.title = clip.title + ' · ' + sceneTime(clip.start);
-    b.setAttribute('aria-label', 'Воспроизвести ' + b.title);
+    b.setAttribute('aria-label', 'Место ' + (index+1) + '. Воспроизвести ' + b.title);
     const poster = imageFor(clip);
     poster.loading = 'lazy';
-    b.append(poster, element('span', '', sceneTime(clip.start)));
+    b.append(poster, element('b', 'thumb-rank', index+1), element('span', '', sceneTime(clip.start)));
     strip.append(b);
   });
   strip.hidden = clips.length < 2;
-  panel.append(video, error, controls, strip, actions);
+  panel.append(video, error, controls, ranking, strip, actions);
   // Different uploads may reuse a clip ID. Restore both parts of the selection.
   const start = clips.findIndex(c => c.jobId === view.jobId && (!view.clipId || c.id === view.clipId));
   choose(Math.max(0, start), false);
@@ -616,10 +661,11 @@ async function loadScenes(view, poster, status) {
   const {movie} = view;
   status.textContent = 'Ищем клипы…';
   try {
-    const {clips} = await api('/api/movies/' + encodeURIComponent(movie.id) + '/clips');
+    const mode = state.mode === 'popular' ? '?mode=popular' : '';
+    const {clips,personalized} = await api('/api/movies/' + encodeURIComponent(movie.id) + '/clips' + mode);
     if (!status.isConnected || !$('details').open) return;
     if (!clips.length) return status.replaceWith(noScenes(movie));
-    poster.replaceWith(sceneGallery(clips, view));
+    poster.replaceWith(sceneGallery(clips, view, personalized));
     status.remove();
     $('details').classList.add('with-scenes');
     $('detailsKind').textContent = 'Фильм · ' + plural(clips.length, 'клип', 'клипа', 'клипов');
@@ -812,7 +858,43 @@ function diff(items) {
   if (added) return 'В ' + group + ' ' + plural(added, 'новый фильм', 'новых фильма', 'новых фильмов') + '.';
   return 'В ' + group + ' те же фильмы, но в другом порядке.';
 }
+const channelLabels = {
+  ease: 'Сходство оценок (EASE)', collaborative: 'Общая аудитория', genre: 'Близкие жанры',
+  popular: 'Популярное', discovery: 'Новые открытия', playable: 'С клипами'
+};
+function renderRetrieval({retrieval, videoRanking, clipsTotal}) {
+  const panel = $('retrieval');
+  const valid = n => Number.isInteger(n) && n >= 0;
+  panel.hidden = !!state.q || !retrieval;
+  if (panel.hidden) return;
+  const stages = [['catalogSize','В MovieLens'], ['eligible','После фильтров'],
+    ['pool','Кандидаты'], ['ranked','В начале выдачи']];
+  $('steps').replaceChildren(...stages.filter(([key]) => valid(retrieval[key])).map(([key,label]) => {
+    const item = element('li', '', label);
+    item.prepend(element('b', '', count(retrieval[key])));
+    return item;
+  }));
+  const channels = $('channels');
+  channels.replaceChildren();
+  for (const {id,count:n} of retrieval.channels || []) {
+    if (!channelLabels[id] || !valid(n) || !n) continue;
+    const channel = element('span','',channelLabels[id]);
+    channel.append(element('b','',count(n)));
+    channels.append(channel);
+  }
+  if (channels.childElementCount) channels.append(element('small','','Один фильм может попасть в подборку по нескольким причинам.'));
+  const stats = $('videoStats');
+  stats.hidden = !videoRanking || !['sources','films','scenes','selected'].every(k => valid(videoRanking[k]));
+  if (!stats.hidden) {
+    const {sources,films,scenes,selected} = videoRanking;
+    const linked = valid(clipsTotal) ? ' (' + clipsTotal + ' в MovieLens)' : '';
+    stats.replaceChildren(element('b','','Видео · '), plural(sources,'источник','источника','источников') +
+      ' · ' + plural(films,'фильм','фильма','фильмов') + linked + ' · ' + plural(scenes,'сцена','сцены','сцен') +
+      '. В начале подборки — ' + plural(selected,'сцена','сцены','сцен') + '.');
+  }
+}
 function renderSummary(data) {
+  renderRetrieval(data);
   const searching = Boolean(state.q);
   const personal = state.mode === 'personal';
   $('title').textContent = searching ? 'Результаты поиска' : 'Что посмотреть';
@@ -862,12 +944,15 @@ async function refresh(append = false) {
   $('error').hidden = $('empty').hidden = true;
   $('clearQuery').hidden = !$('query').value;
   try {
+    await sceneWrites;
+    if (token !== reading) return;
+    sceneHistoryDirty = false;
     const data = await catalog({offset});
     if (token !== reading) return;
     state.total = data.total;
     state.profile = data.profile;
-    state.showcase = data.showcase.filter(job => /^\/media\/[a-z\d_-]+\/[a-z\d_-]+\.jpg$/i.test(job.poster))
-      .sort((a,b) => Number(!a.sourceId) - Number(!b.sourceId));
+    state.showcase = data.showcase.filter(job => /^\/media\/[a-z\d_-]+\/[a-z\d_-]+\.jpg$/i.test(job.poster));
+    state.videoRanking = data.videoRanking;
     if ($('saved').open && $('savedList').getAttribute('aria-busy') === 'false' && savedMovies.size) renderSaved();
     if (append) {
       state.items.push(...data.items);

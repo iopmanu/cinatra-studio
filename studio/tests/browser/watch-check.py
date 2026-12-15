@@ -56,11 +56,13 @@ with sync_playwright() as p:
     page.click(matrix + ' .bookmark')
     page.click(matrix + ' .rating.positive')
     expect(page.locator('#compare')).to_be_visible()
+    page.select_option('#chooseVideo', value='sintel')
     page.click('#showcase .bookmark')
     assert ids()[1] == '2571' and len(ids()) == 2
     assert page.locator('#profileCount').inner_text() == '1'
     page.reload()
     page.wait_for_selector('.card')
+    page.select_option('#chooseVideo', value='sintel')
     expect(page.locator('#showcase .bookmark')).to_have_attribute('aria-pressed', 'true')
     check.append('quick + undo + hero + persistence')
     page.click('.card .bookmark')

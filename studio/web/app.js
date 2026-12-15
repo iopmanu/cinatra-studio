@@ -313,18 +313,24 @@ function renderJob() {
     $('synopsis').append(film);
     if(job.description)$('synopsis').append(' · ' + job.description);
   }
-  for(const tab of $('filmStrip').children)tab.setAttribute('aria-pressed',String(tab.dataset.id===job.id));
+  const personalized = personal && Array.isArray(data.sourceOrder);
+  drawFilms(personalized ? data.sourceOrder : null);
+  for (const tab of strip.children) pressed(tab,tab.dataset.id===job.id);
   alignFilms();
   $('vertical').hidden = training;
   $('vertical').href = '/feed/';
   $('library').hidden = training;
   $('personal').hidden = $('rerank').hidden = $('history').hidden = !personal;
+  $('personal').textContent = personalized ? 'Рекомендации по сценам' : 'По вашим просмотрам';
   $('sorting').hidden = personal;
   pressed($('editor'), !personal);
   pressed($('feed'), personal);
   let notice = '';
   if (training) notice = 'Здесь показаны готовые результаты для примера. Новые файлы и действия не отправляются на сервер.';
-  if (personal) notice = data.historyCount || data.opinionCount
+  if (personalized) notice = data.historyCount || data.opinionCount
+    ? 'Учитываем просмотры, выбор сцен и оценки фильмов. «Обновить ленту» пересчитает порядок фильмов и сцен.'
+    : 'Пока мало данных о ваших вкусах. Откройте несколько сцен или оцените фильмы в MovieLens и обновите ленту.';
+  else if (personal) notice = data.historyCount || data.opinionCount
     ? 'Учитываем просмотры и оценки. Обновите ленту после просмотра. Порядок меняется внутри этого фильма.'
     : 'Откройте несколько сцен и обновите ленту. Сервис учитывает просмотры и выбор за последние семь дней.';
   $('notice').textContent = notice;
@@ -400,9 +406,11 @@ function failure(message, title='Не удалось открыть проект
   $('problem').textContent = message;
 }
 const strip = $('filmStrip');
+let examples = [], editorialShelf;
 function filmArrows() {
   $('filmPrev').disabled = strip.scrollLeft < 1;
   $('filmNext').disabled = strip.scrollWidth - strip.clientWidth - strip.scrollLeft < 1;
+  $('filmFirst').hidden = $('filmPrev').disabled;
 }
 function alignFilms() {
   if (strip.hidden || !strip.clientWidth) return;
@@ -422,33 +430,67 @@ function alignFilms() {
   filmArrows();
 }
 function scrollFilms(direction) {
+  if (strip.children.length < 2) return;
   const step = strip.children[1].offsetLeft - strip.children[0].offsetLeft;
   const page = Math.max(1,Math.round(strip.clientWidth / step));
   strip.scrollBy({left:direction * step * page,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant':'smooth'});
 }
+$('filmFirst').onclick = () => {
+  strip.scrollLeft = 0;
+  strip.firstElementChild?.focus({preventScroll:true});
+};
 $('filmPrev').onclick = () => scrollFilms(-1);
 $('filmNext').onclick = () => scrollFilms(1);
 strip.onscroll = filmArrows;
 new ResizeObserver(alignFilms).observe($('filmShelf'));
-function drawFilms(jobs) {
-  const films=jobs.filter(x=>x.demo&&x.status==='ready');
-  $('filmShelf').hidden=strip.hidden=training||films.length<2;
+function drawFilms(sourceOrder) {
+  // Switching films in the editor should keep the shelf, focus and poster requests intact.
+  if (!sourceOrder && editorialShelf === examples) return;
+  editorialShelf = sourceOrder ? null : examples;
+  // The global ranking can also contain uploads. Studio tabs are always drawn
+  // from the original demo list and never provide access to somebody else's job.
+  const ranks = new Map();
+  let films = examples;
+  if (sourceOrder) {
+    const hidden = new Set(data.hiddenFilms?.map(film=>film.filmKey));
+    sourceOrder.forEach((source,index)=>{
+      const rank = Number.isInteger(source.sourceRank) && source.sourceRank > 0 ? source.sourceRank : index+1;
+      ranks.set(source.jobId,{...source,rank});
+    });
+    films = examples.filter(item => {
+      const key = item.sourceId ? 'movie:'+item.sourceId : 'file:'+item.id;
+      return !hidden.has(key) && (ranks.has(item.id) || item.studioOnly);
+    }).sort((a,b)=>(ranks.get(a.id)?.rank ?? Infinity) - (ranks.get(b.id)?.rank ?? Infinity));
+  }
+  const selected = ranks.get(job.id);
+  $('filmReason').hidden = !selected?.reason || !job.demo;
+  $('filmReason').textContent = selected?.reason && job.demo ? '№'+selected.rank+' для вас · '+selected.reason : '';
+  $('filmOrder').hidden = !sourceOrder || !films.some(item=>ranks.has(item.id));
+  $('filmShelf').hidden=strip.hidden=training || films.length < (sourceOrder ? 1 : 2);
+  const focused = strip.contains(document.activeElement) ? document.activeElement.dataset.id : null;
   strip.replaceChildren();
   if(strip.hidden)return;
   for(const item of films){
+    const source = ranks.get(item.id);
     const button=el('button');
     button.type='button';
     button.dataset.id=item.id;
-    button.title=item.title;
+    const reason = source?.reason || (sourceOrder && !source ? 'Пример без места в рекомендациях' : '');
+    button.title=[item.title,reason].filter(Boolean).join(' · ');
+    if (source) {
+      button.dataset.rank=source.rank;
+      button.append(el('span','film-rank','№'+source.rank));
+    }
     const img=el('img');
     img.loading='lazy';
-    img.src='/media/'+item.id+'/c'+String(Math.floor(item.count/2)+1).padStart(2,'0')+'.jpg';
+    img.src=source?.poster || '/media/'+item.id+'/c'+String(Math.floor(item.count/2)+1).padStart(2,'0')+'.jpg';
     img.alt='';
     const text=el('span');
     text.append(el('b','',item.title),el('small','',stamp(item.duration).split('.')[0]+' · '+item.count+' '+({one:'сцена',few:'сцены'}[new Intl.PluralRules('ru').select(item.count)]||'сцен')));
     button.append(img,text);
     button.onclick=()=>{ if(item.id!==job?.id)loadProject(item,mode); };
     strip.append(button);
+    if (focused===item.id) button.focus({preventScroll:true});
   }
 }
 async function start(useDemo = false) {
@@ -456,7 +498,7 @@ async function start(useDemo = false) {
   $('loading').hidden = false;
   try {
     const {jobs} = await request('/api/jobs');
-    drawFilms(jobs);
+    examples = jobs.filter(item=>item.demo && item.status==='ready');
     const requested = useDemo || training ? 'demo' : new URLSearchParams(location.search).get('job');
     const chosen = jobs.find(item => item.id === requested && item.status === 'ready')
       || (!training && !requested && jobs.find(item=>item.id==='sintel')) || jobs.find(item => item.demo) || jobs.find(item => item.status === 'ready');

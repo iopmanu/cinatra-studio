@@ -89,6 +89,10 @@ nav a[aria-current=page]::after { content: ""; position: absolute; inset: auto 0
 .collection-picker select { position: absolute; inset: 0; width: 100%; opacity: 0; background: var(--pane); font-size: 15px }
 .collection-picker svg { height: 15px; width: 15px }
 .collection-picker:focus-within { outline: 2px solid var(--lime); outline-offset: 3px }
+.shelf-context { font-size: 14px; color: #e8e9ee; max-width: 53ch; text-shadow: 0 1px 5px #000b }
+.shelf-reason { margin-top: 3px; color: #c6cbd2 }
+.thumb-rank { position: absolute; left: 2px; top: 2px; display: grid; place-items: center; min-width: 18px; padding: 2px 4px; border-radius: 4px; font-size: 11px; background: #0d1015df; color: white; line-height: 1.2 }
+button[aria-pressed=true] .thumb-rank { background: var(--lime); color: #1a200f }
 .overline { display: inline-flex; gap: 8px; align-items: center; font-size: 11px; text-transform: uppercase; font-weight: 700; letter-spacing: .115em; color: var(--lime) }
 .overline svg { width: 16px; height: 16px }
 .hero-copy h2 { font-size: clamp(32px,3.5vw,60px); font-weight: 650; line-height: 1.06; max-width: 100%; letter-spacing: -.05em; text-shadow: 0 1px 24px #0003 }
@@ -119,6 +123,23 @@ a.credit:hover { text-decoration: underline }
 #mode button[aria-pressed=true] svg { color: var(--lime) }
 #mode button:hover { color: #fff }
 .context { margin-top: 8px; color: var(--sub); font-size: 14px }
+#retrieval { margin-top: 8px; font-size: 13px }
+#retrieval summary { display: flex; width: fit-content; gap: 6px; align-items: center; padding: 5px 0; cursor: pointer; color: var(--lime); font-weight: 600 }
+#retrieval summary::-webkit-details-marker { display: none }
+#retrieval summary svg { width: 16px; height: 16px }
+#retrieval[open] summary svg:last-child { transform: rotate(180deg) }
+.retrieval-body { background: #171a1e; border-radius: 12px; border: 1px solid var(--edge); margin-top: 5px; padding: 15px 18px; color: var(--sub) }
+#steps { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px }
+#steps li { border-left: 2px solid #48513b; padding-left: 12px }
+#steps li:last-child { border-color: var(--lime) }
+#steps b { display: block; font-size: 20px; color: var(--text); font-variant-numeric: tabular-nums }
+#channels { display: flex; flex-wrap: wrap; align-items: center; gap: 7px }
+#channels:not(:empty) { margin-top: 14px }
+#channels span { background: #25292d; padding: 5px 9px; border-radius: 6px }
+#channels b { color: var(--lime); margin-left: 8px }
+#channels small { font-size: 12px }
+#videoStats { border-top: 1px solid var(--edge); padding-top: 10px; margin-top: 12px }
+#videoStats b { color: var(--text) }
 #taste { margin-top: 12px; gap: 8px; overflow-x: auto; padding: 3px 1px; scrollbar-width: thin; scrollbar-color: #484d55 transparent }
 #taste p { flex: none; font-size: 14px; color: var(--sub); padding-right: 3px }
 .quick,.open-rated { gap: 6px; flex: none; font-size: var(--small); border-radius: 7px; padding: 7px 9px; color: #d8dddf; border: 1px solid #42454b; max-width: 240px }
@@ -211,6 +232,8 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
 .scene-info { flex: 1; display: grid; min-width: 0; text-align: center; font-size: 14px; overflow-wrap: anywhere }
 .scene-info span,.scene-thumb span { font-size: 12px; font-variant-numeric: tabular-nums }
 .scene-info span { color: var(--sub) }
+.scene-ranking { margin: 6px 0 9px; text-align: center; font-size: 13px; color: var(--sub) }
+.scene-ranking b { color: var(--lime) }
 .scene-strip { display: flex; gap: 6px; overflow-x: auto; padding: 3px 2px 6px; scrollbar-width: thin; scrollbar-color: #55585b transparent }
 .scene-thumb { position: relative; width: 86px; aspect-ratio: 16/10; flex: none; overflow: hidden; border-radius: 8px; border: 2px solid transparent; background: #0c0d10 }
 .scene-thumb[aria-pressed=true] { border-color: var(--lime) }
@@ -329,6 +352,12 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
   footer { flex-wrap: wrap }
 }
 @media(max-width:535px) {
+  #steps { grid-template-columns: repeat(2,minmax(0,1fr)); font-size: 12px }
+  #steps li { padding-left: 7px }
+  .retrieval-body { padding: 12px }
+  .shelf-context { font-size: 13px }
+  .collection { gap: 7px }
+  .overline.shelf-mode { letter-spacing: .05em; text-shadow: 0 1px 4px #0e1012 }
   :root { --h-pad: 15px; --small: 12px }
   .nav { grid-template-columns: 1fr auto; gap: 10px; padding: 13px var(--h-pad) 10px }
   .brand { font-size: 16px; gap: 8px }

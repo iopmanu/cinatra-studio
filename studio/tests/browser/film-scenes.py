@@ -39,6 +39,7 @@ with sync_playwright() as p:
     assert count >= 2, 'Install the bundled Sintel demo before running this check'
     unlinked = next(j for j in jobs if not j['sourceId'])
     expect(locate('#chooseVideo option')).to_have_count(len(jobs))
+    expect(locate('#chooseVideo')).to_have_value(jobs[0]['jobId'])
     page.select_option('#chooseVideo', value=unlinked['jobId'])
     expect(locate('#showcase h2')).to_have_text(unlinked['title'])
     expect(locate('#showcase .primary')).to_have_attribute('href', '/feed/?job=' + unlinked['jobId'])
@@ -51,6 +52,19 @@ with sync_playwright() as p:
     expect(locate('#onlyClips')).to_have_attribute('aria-pressed', 'true')
     expect(locate('#clipsTotal')).to_have_text(str(len(linked)))
     expect(locate('#chooseVideo option')).to_have_count(len(jobs))
+    expect(locate('#chooseVideo')).to_have_value(unlinked['jobId'])
+    first_page = filtered.value.json()
+    loaded = len(first_page['items'])
+    while loaded < first_page['total']:
+        with page.expect_response(lambda r: r.url.startswith(catalog)) as more:
+            page.click('#more')
+        query = parse_qs(urlsplit(more.value.url).query)
+        assert query['onlyClips'] == ['1'] and query['offset'] == [str(loaded)]
+        next_page = more.value.json()['items']
+        assert next_page
+        loaded += len(next_page)
+        expect(locate('#results .card')).to_have_count(loaded)
+    page.evaluate('window.scrollTo(0, 0)')
     expect(locate(card + ' .has-clips span').first).to_have_text(str(count))
     ids = locate('#results .card').evaluate_all('cards => cards.map(c => c.dataset.id)')
     assert '80834' in ids and set(ids) <= linked, ids
@@ -97,7 +111,7 @@ with sync_playwright() as p:
     expect(video).to_have_js_property('paused', True)
     checks.append('scene playback and navigation, stop on related view or close, 320–1440 px')
 
-    with page.expect_response(lambda r: r.url.startswith(catalog)) as combined:
+    with page.expect_response(lambda r: r.url.startswith(catalog) and 'mode=popular' in r.url) as combined:
         page.goto(base + '/movies/?onlyClips=1&q=80834&genre=Animation&mode=popular')
     params = parse_qs(urlsplit(combined.value.url).query)
     for key, value in dict(onlyClips='1', q='80834', genre='Animation', mode='popular', offset='0').items():
@@ -105,6 +119,14 @@ with sync_playwright() as p:
     expect(locate('#results .card')).to_have_count(1)
     expect(locate(card)).to_be_visible()
     checks.append('clip filter combined with search, genre and ranking mode')
+
+    scenes += '?mode=popular'
+    with page.expect_response(scenes) as popular:
+        page.click(card + ' .card-main')
+    expect(video).to_have_attribute('src', popular.value.json()['clips'][0]['src'])
+    expect(locate('.scene-ranking')).to_contain_text('Без истории')
+    page.keyboard.press('Escape')
+    expect(locate('#details')).to_be_hidden()
 
     # Local fixtures exercise retry and shared permissions without publishing a file.
     page.route(scenes, lambda r: r.fulfill(status=503, json={'error': 'Тестовая ошибка'}))
@@ -125,7 +147,8 @@ with sync_playwright() as p:
     expect(page).not_to_have_url(re.compile(r'[?&]movie='))
     # Two jobs for one film can have identically numbered clips.
     publication = {**next(j for j in jobs if j['jobId'] == shared['jobId']),
-                   'jobId': 'fixture', 'title': 'Второй источник', 'shared': True, 'count': 1}
+                   'jobId': 'fixture', 'title': 'Второй источник', 'shared': True, 'count': 1,
+                   'clipId': shared['id']}
     duplicate = {**shared, 'jobId': publication['jobId'], 'jobTitle': publication['title']}
     catalog_pattern = re.compile(re.escape(catalog))
 
@@ -163,7 +186,7 @@ with sync_playwright() as p:
     expect(locate('#details')).to_be_hidden()
     expect(locate('#onlyClips')).to_have_attribute('aria-pressed', 'true')
     expect(locate('#query')).to_have_value('')
-    expect(locate(card)).to_be_visible()
+    expect(locate('#results .card').first).to_be_visible()
     checks.append('empty MovieLens entry links to a prefilled upload or a fresh filtered catalog')
 
     page.goto(base + '/feed/?job=sintel')
