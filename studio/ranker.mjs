@@ -1,4 +1,4 @@
-import {aliasIds,localized} from './catalog.mjs';
+import {aliasIds,localized,MAX_MOVIE_SIGNALS} from './catalog.mjs';
 
 // This is the only HTTP boundary with the Java service. No user IDs, cookies,
 // video frames, private notes or arbitrary URLs are sent across it.
@@ -6,6 +6,32 @@ const failure=()=>Object.assign(new Error('Сервис рекомендаций
 const validId=id=>typeof id==='string'&&/^[1-9]\d{0,9}$/.test(id);
 const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
 function requireReply(ok){if(!ok)throw failure()}
+const learnedPath='/v2/movies/learned';
+const previewLimit=10;
+const positiveInt=n=>Number.isSafeInteger(n)&&n>0;
+function previewItems(page,rated,timed){
+  const {policy,pool,total,items}=page;
+  requireReply(timed?['learned','arrivals','implicit','unknown'].includes(policy):policy==='no-times');
+  requireReply(Number.isSafeInteger(pool)&&pool>=0&&pool===total&&items.length===Math.min(pool,previewLimit));
+  const seen=new Set(rated),positions=new Set();
+  return items.map(({rank,movie},index)=>{
+    const {id,title,year,genres,ratingsCount,rating,sourceScore,score,reason,
+      reasonMovieId,reasonCount,baseRank,rank:before,channels}=movie;
+    requireReply(rank===index+1&&validId(id)&&!seen.has(id)&&positiveInt(before)&&before<=pool
+      &&!positions.has(before)&&(policy==='learned'||before===rank)&&positiveInt(baseRank)
+      &&typeof title==='string'&&title.trim()&&(year==null||positiveInt(year))
+      &&Array.isArray(genres)&&genres.every(g=>typeof g==='string')
+      &&Number.isSafeInteger(ratingsCount)&&ratingsCount>=0
+      &&(rating==null||Number.isFinite(rating)&&rating>=0&&rating<=5)
+      &&unit(sourceScore)&&unit(score)&&typeof reason==='string'
+      &&(reasonMovieId==null||rated.has(reasonMovieId))&&(reasonCount==null||positiveInt(reasonCount))
+      &&Array.isArray(channels)&&channels.length&&channels.every(c=>typeof c==='string'&&c.length));
+    seen.add(id);
+    positions.add(before);
+    return {rank,movie:localized({id,title,year,genres,ratingsCount,rating,sourceScore,score,reason,
+      reasonMovieId,reasonCount,baseRank,rank:before,channels})};
+  });
+}
 export function encodeVector(values){
   if(!values?.length)return '';
   if(values.length!==512||!values.every(Number.isFinite))throw new Error('Invalid CLIP vector');
@@ -40,14 +66,35 @@ export function createRanker(url,request=fetch){
       if(!response.ok)throw new Error('HTTP '+response.status);
       const result=await response.json();
       const engine={'/v2/movies':'cinatra-core/movies-v2','/v2/draft':'cinatra-core/draft-v1',
+        [learnedPath]:'cinatra-core/movies-learned-v1',
         '/v2/clips':'cinatra-core/scenes-v2'}[path];
       requireReply(result.engine===engine&&Array.isArray(result.items));
       validate(result);
       return result;
     }catch(e){
-      console.warn('Ranker '+path,e.message);
+      console.warn('Ranker '+path,path===learnedPath?'Preview unavailable':e.message);
       throw failure();
     }
+  }
+  async function learned({signals,ageSeconds,gapSeconds}){
+    requireReply(Array.isArray(signals)&&signals.length>0&&signals.length<=MAX_MOVIE_SIGNALS);
+    const rated=new Set();
+    const votes=signals.map(s=>{
+      requireReply(validId(s?.id)&&!rated.has(s.id)&&[1,-1].includes(s.weight));
+      rated.add(s.id);
+      return {id:s.id,weight:s.weight};
+    });
+    const payload={signals:votes,limit:previewLimit};
+    const timed=ageSeconds!==undefined||gapSeconds!==undefined;
+    if(timed){
+      requireReply(Number.isSafeInteger(ageSeconds)&&Number.isSafeInteger(gapSeconds)
+        &&gapSeconds>=0&&gapSeconds<=ageSeconds&&ageSeconds<=7*86400);
+      Object.assign(payload,{ageSeconds,gapSeconds});
+    }
+    const {policy,pool,items}=await invoke(learnedPath,payload,page=>{
+      page.items=previewItems(page,rated,timed);
+    });
+    return {policy,pool,items};
   }
   async function movies({query='',limit=24,offset=0,genre='',signals=[],lookup=[],mode='personal',similarTo=null,eligibleIds,channel}={}){
     const aliases=!similarTo&&query?aliasIds(query):[];
@@ -135,5 +182,5 @@ export function createRanker(url,request=fetch){
       requireReply(pending.size===0&&sum===r.durationMs&&sum<=r.targetMs);
     });
   }
-  return {source,lookupMovies,movies,scenes,draft};
+  return {source,lookupMovies,movies,learned,scenes,draft};
 }

@@ -1,0 +1,15 @@
+# Optional override for the comparison page. Keep model files outside the source tree.
+services:
+  ranker:
+    environment:
+      CINATRA_MOVIE_POLICY: /model.json
+    volumes:
+      - type: bind
+        source: ${CINATRA_ORDER_MODEL:?Set CINATRA_ORDER_MODEL to the exported demo/model.json}
+        target: /model.json
+        read_only: true
+        bind:
+          create_host_path: false
+  web:
+    environment:
+      CINATRA_ORDER_PREVIEW: "1"

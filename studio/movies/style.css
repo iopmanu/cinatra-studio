@@ -122,7 +122,7 @@ a.credit:hover { text-decoration: underline }
 #mode button[aria-pressed=true] { background: #303337; color: var(--text) }
 #mode button[aria-pressed=true] svg { color: var(--lime) }
 #mode button:hover { color: #fff }
-.context { margin-top: 8px; color: var(--sub); font-size: 14px }
+.context { flex-wrap: wrap; margin-top: 8px; color: var(--sub); font-size: 14px }
 #extension { margin-left: auto; flex: none; gap: 5px; min-height: 36px; padding: 7px 10px 7px 13px; border-color: #576745; background: #20251e; color: var(--lime); white-space: nowrap }
 #extension:hover { border-color: var(--lime); background: #2a3026 }
 #extension b { font-variant-numeric: tabular-nums }

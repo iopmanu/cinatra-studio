@@ -1,5 +1,6 @@
 // Hand-maintained translations for a small starter shelf. The full catalogue lives in Java.
 const titles={
+  34:'Бэйб',150:'Аполлон-13',594:'Белоснежка и семь гномов',608:'Фарго',1089:'Бешеные псы',
   3306:'Цирк',
   25750:'Шерлок-младший',
   3310:'Малыш',

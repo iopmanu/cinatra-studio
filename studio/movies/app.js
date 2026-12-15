@@ -1104,6 +1104,8 @@ function renderSummary(data) {
   pressed($('personal'), personal);
   pressed($('plain'), !personal);
   $('compare').hidden = searching || !state.profile.length || !data.total;
+  $('orderPreview').href = './order.html?profile=' + (state.profile.length ? 'mine' : 'animation');
+  $('orderPreview').hidden = !orderEnabled || searching || state.onlyClips || !personal;
   const text = $('explain');
   if (searching) {
     text.textContent = '«' + state.q + '» · Найдено ' + count(data.total) + '. ';
@@ -1561,4 +1563,11 @@ window.addEventListener('pageshow', event => {
     refresh();
   }
 });
-refresh();
+let orderEnabled = false;
+refresh().then(async () => {
+  try {
+    const health = await api('/api/health');
+    orderEnabled = health.orderPreview === true;
+    $('orderPreview').hidden = !orderEnabled || Boolean(state.q) || state.onlyClips || state.mode !== 'personal';
+  } catch { /* The optional comparison must never block browsing. */ }
+});

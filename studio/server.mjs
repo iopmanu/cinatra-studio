@@ -12,6 +12,7 @@ import {prepareDraft} from './draft.mjs';
 import {speechEnabled,transcribe} from './speech.mjs';
 import {renderPromo} from './promo.mjs';
 import {createRanker} from './ranker.mjs';
+import {createOrderPreview} from './learned.mjs';
 import {eventTypes,activeSelections,MAX_MOVIE_SIGNALS,movieChannel} from './catalog.mjs';
 
 const env=process.env, base=import.meta.dirname;
@@ -45,6 +46,7 @@ db.exec(
  'CREATE TABLE IF NOT EXISTS feedback(at INTEGER,difficulty TEXT,comment TEXT,selected INTEGER);'
 );
 const query=sql=>db.prepare(sql);
+const previewOrder=env.CINATRA_ORDER_PREVIEW==='1'?createOrderPreview(db,client):null;
 const save=(id,meta)=>query('UPDATE jobs SET meta=? WHERE id=?').run(JSON.stringify(meta),id);
 const cleanText=(s,n=180)=>String(s??'').replace(/[\x00-\x1f]/g,' ').trim().slice(0,n);
 const analyses=new Map();
@@ -268,11 +270,16 @@ const server=createServer(async(req,res)=>{
       res.setHeader('set-cookie','cinatra='+token+'; HttpOnly; Path=/; Max-Age=604800; SameSite=Lax'+(tls?'; Secure':''));
     }
     if(read && route==='/api/health'){
-      let ready=false;
-      try{ready=(await fetch(rank+'/health',{signal:AbortSignal.timeout(1800)})).ok}catch{}
-      return reply({status:ready?'ok':'degraded',ranker:ready,speech:speechEnabled,demo:!!demoMeta()},ready?200:503);
+      let ready=false,orderPreview=false;
+      try{
+        const health=await fetch(rank+'/health',{signal:AbortSignal.timeout(1800)});
+        ready=health.ok;
+        if(ready&&previewOrder)orderPreview=(await health.json()).movies?.learned===true;
+      }catch{}
+      return reply({status:ready?'ok':'degraded',ranker:ready,speech:speechEnabled,demo:!!demoMeta(),orderPreview},ready?200:503);
     }
     if(route==='/api/movies'&&read)return reply(await discover(owner,url.searchParams));
+    if(route==='/api/movies/order'&&read&&previewOrder)return reply(await previewOrder(owner,url.searchParams));
     const titleClips=/^\/api\/movies\/([1-9]\d{0,9})\/clips$/.exec(route);
     if(titleClips&&read){
       const movieId=titleClips[1];
