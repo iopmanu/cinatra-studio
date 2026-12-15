@@ -104,6 +104,18 @@ def run(base):
         check('One rating per person and film',len(films()['profile'])==1 and films()['profile'][0]['weight']==-1)
         vote('1',0)
         check('Undo reverts to original order',ids(films())==ids(start))
+        for mid in ('1','3114','588','364','595','2355','78499','4886'):
+            vote(mid,1)
+        history=films()
+        sources={c['id']:c['count'] for c in history['retrieval']['channels']}
+        check('Peer, returning and release-year candidates reach the mixer',
+              all(0<sources.get(name,0)<=cap for name,cap in [('neighbors',128),('returning',64),('recent',64)]))
+        check('No repeats across personalized pages with a longer profile',
+              len(set(ids(history)+ids(films(params='&offset=10'))))==20 and
+              not set(ids(history)).intersection(m['id'] for m in history['profile']))
+        check('Explicit likes keep a separate non-personalized order',
+              ids(history)!=ids(films(mode='popular')) and ids(history)==ids(films()))
+        reset()
         rejected=next(c['movieId'] for c in initial[:10] if c['movieId'])
         vote(rejected,-1)
         after_movie=feed()
@@ -134,7 +146,7 @@ def run(base):
         first=likes['items'][0]
         return {'checks':checks,'catalogSize':start['catalogSize'],'ratingCount':start['ratingCount'],
             'scenes':len(initial),'filmsWithVideo':len(linked),'top10Sources':[c['jobId'] for c in initial[:10]],
-            'funnel':opening,'personalRetrieval':retrieval,
+            'funnel':opening,'personalRetrieval':retrieval,'longProfileRetrieval':history['retrieval'],
             'shelf':{'liked':'968','cold':shelf(start)[:5],'personal':shelf(horror)[:5],
                      'sintelCold':before[0]['id'],'sintelWithPreference':personal[0]['id'],
                      'afterWatchingFirst':next_gallery[0]['id']},

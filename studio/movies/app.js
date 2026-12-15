@@ -860,11 +860,17 @@ function diff(items) {
 }
 const channelLabels = {
   ease: 'Сходство оценок (EASE)', collaborative: 'Общая аудитория', genre: 'Близкие жанры',
-  popular: 'Популярное', discovery: 'Новые открытия', playable: 'С клипами'
+  neighbors: 'Зрители с похожим вкусом', returning: 'Выбор постоянных зрителей',
+  recent: 'Новинки в MovieLens', popular: 'Популярное', discovery: 'Новые открытия', playable: 'С клипами'
+};
+const channelHints = {
+  neighbors: 'Чем больше у вас общих любимых фильмов со зрителем, тем сильнее его выбор влияет на подборку.',
+  returning: 'Фильмы, которые зрители высоко оценили спустя время после начала пользования MovieLens.',
+  recent: 'Фильмы с высокими оценками, вышедшие в год последней оценки в обучающей выборке MovieLens.'
 };
 function renderRetrieval({retrieval, videoRanking, clipsTotal}) {
   const panel = $('retrieval');
-  const valid = n => Number.isInteger(n) && n >= 0;
+  const valid = n => Number.isSafeInteger(n) && n >= 0;
   panel.hidden = !!state.q || !retrieval;
   if (panel.hidden) return;
   const stages = [['catalogSize','В MovieLens'], ['eligible','После фильтров'],
@@ -876,9 +882,11 @@ function renderRetrieval({retrieval, videoRanking, clipsTotal}) {
   }));
   const channels = $('channels');
   channels.replaceChildren();
-  for (const {id,count:n} of retrieval.channels || []) {
-    if (!channelLabels[id] || !valid(n) || !n) continue;
+  for (const entry of Array.isArray(retrieval.channels) ? retrieval.channels : []) {
+    if (typeof entry?.id !== 'string' || !Object.hasOwn(channelLabels, entry.id) || !valid(entry.count) || !entry.count) continue;
+    const {id,count:n} = entry;
     const channel = element('span','',channelLabels[id]);
+    if (channelHints[id]) channel.title = channelHints[id];
     channel.append(element('b','',count(n)));
     channels.append(channel);
   }

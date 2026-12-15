@@ -574,16 +574,24 @@ async function reload(reset = false, restored = null) {
 
 const channelNames = new Map([
   ['ease', 'Сходство оценок (EASE)'], ['collaborative', 'Общая аудитория'],
+  ['neighbors', 'Зрители с похожим вкусом'], ['returning', 'Выбор постоянных зрителей'],
+  ['recent', 'Новинки в MovieLens'],
   ['genre', 'Близкие жанры'], ['popular', 'Популярные фильмы'],
   ['discovery', 'Новые открытия'], ['playable', 'Фильмы с клипами'],
 ]);
+const channelHints = {
+  neighbors: 'Чем больше у вас общих любимых фильмов со зрителем, тем сильнее его выбор влияет на подборку.',
+  returning: 'Фильмы, которые зрители высоко оценили спустя время после начала пользования MovieLens.',
+  recent: 'Фильмы с высокими оценками, вышедшие в год последней оценки в обучающей выборке MovieLens.'
+};
 const countIsValid = n => Number.isSafeInteger(n) && n >= 0;
 const number = new Intl.NumberFormat('ru-RU', { useGrouping: 'always' });
 
 function counts(node, rows) {
   node.replaceChildren();
-  for (const [label, value] of rows) {
+  for (const [label, value, hint] of rows) {
     const row = document.createElement('li');
+    if (hint) row.title = hint;
     const amount = document.createElement('b');
     amount.textContent = number.format(value);
     row.append(label, amount);
@@ -623,7 +631,7 @@ function showFunnel() {
       channelNames.has(c?.id) && countIsValid(c.count) && c.count > 0) : [];
     $('#channel-details').hidden = !channels.length;
     $('#channel-details').open = false;
-    counts($('#channel-counts'), channels.map(c => [channelNames.get(c.id), c.count]));
+    counts($('#channel-counts'), channels.map(c => [channelNames.get(c.id), c.count, channelHints[c.id]]));
   }
   if (clips) {
     $('#available-clips').textContent = [
