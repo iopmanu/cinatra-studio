@@ -8,6 +8,10 @@
   <title>CINATRA · Отбор сцен</title>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./promo.css">
+  <link rel="stylesheet" href="./draft.css">
+  <script defer src="./captions.js"></script>
+  <script defer src="./retime.js"></script>
+  <script defer src="./draft.js"></script>
   <script defer src="./promo.js"></script>
   <script defer src="./app.js"></script>
 </head>
@@ -19,6 +23,8 @@
     <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M7 5v14M17 5v14"/></symbol>
     <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
     <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="m14 3 7 7m-6-6L8 9l-3 1 9 9 1-3 5-7M9.5 14.5 3 21"/></symbol>
+    <symbol id="wave" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></symbol>
     <symbol id="film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16m10-16v16M3 9h4m10 0h4M3 15h4m10 0h4M7 12h10"/></symbol>
     <symbol id="stars" viewBox="0 0 24 24"><path d="m10 4 2 6 6 2-6 2-2 6-2-6-6-2 6-2Zm9-2v5m-2.5-2.5h5M19 17v4m-2-2h4"/></symbol>
     <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -59,11 +65,16 @@
           <h1 id="title"></h1>
         </div>
         <div class="actions">
+          <button id="createDraft" class="button primary" aria-haspopup="dialog" hidden><svg><use href="#stars"/></svg>Черновик с ИИ</button>
           <a id="vertical" class="button" href="/feed/"><svg><use href="#play"/></svg>Общая лента</a>
           <button id="library" class="button"><svg><use href="#film"/></svg>Мои видео</button>
           <button class="text" id="history" hidden>Сбросить историю</button>
           <button class="button" id="rerank" hidden><svg><use href="#refresh"/></svg>Обновить ленту</button>
         </div>
+      </div>
+      <div id="draftUndoBar" hidden>
+        <span>В этой вкладке сохранён предыдущий выбор с границами сцен.</span>
+        <button id="undoSelection" class="text">Вернуть выбор</button>
       </div>
       <p id="notice" hidden></p>
       <p id="synopsis" hidden></p>
@@ -127,12 +138,98 @@
     </div>
   </footer>
   <div id="toast" role="status" hidden></div>
-<dialog id="promo" aria-labelledby="promoTitle">
+<dialog id="draft" aria-labelledby="draftTitle">
+    <div class="dialog-heading">
+      <div>
+        <div id="draftFilm"></div>
+        <h2 id="draftTitle">Черновик с ИИ</h2>
+      </div>
+      <button id="draftClose" class="button icon" data-close aria-label="Закрыть черновик"><svg><use href="#close"/></svg></button>
+    </div>
+    <form id="draftForm">
+      <div class="draft-setup">
+        <section class="draft-inputs" aria-label="Задание для ИИ">
+          <fieldset id="draftStyle">
+            <legend>Темп промо</legend>
+            <div class="draft-choice">
+              <button type="button" data-style="balanced" aria-pressed="true">Баланс</button>
+              <button type="button" data-style="dynamic" aria-pressed="false">Динамично</button>
+              <button type="button" data-style="calm" aria-pressed="false">Спокойно</button>
+            </div>
+          </fieldset>
+          <fieldset id="draftLength">
+            <legend>Длительность</legend>
+            <div class="draft-choice">
+              <button type="button" data-sec="6" aria-pressed="false">6 с</button>
+              <button type="button" data-sec="10" aria-pressed="true">10 с</button>
+              <button type="button" data-sec="15" aria-pressed="false">15 с</button>
+              <label><input id="draftSeconds" type="text" inputmode="decimal" autocomplete="off" maxlength="6" aria-label="Своя длительность от 3 до 60 секунд" placeholder="3–60"><span>с</span></label>
+            </div>
+          </fieldset>
+          <div>
+            <label for="draftQuery">Тема или реплика <span>Необязательно</span></label>
+            <input id="draftQuery" type="search" autocomplete="off" maxlength="120" placeholder="Искать в темах сцен и субтитрах">
+            <div id="draftTopics" role="group" aria-label="Темы этого видео"></div>
+          </div>
+          <section class="caption-tools" aria-label="Субтитры">
+            <div class="actions">
+              <label class="button"><svg><use href="#upload"/></svg><span id="attachCaptions">Добавить SRT / VTT</span>
+                <input id="draftCaptions" type="file" accept=".srt,.vtt" aria-describedby="captionGuide">
+              </label>
+              <button type="button" id="transcribe" class="button" hidden><svg><use href="#wave"/></svg>Распознать речь</button>
+            </div>
+            <div id="captionDetails" hidden>
+              <span id="captionName"></span>
+              <button type="button" class="text" id="downloadCaptions">Скачать SRT</button>
+              <button type="button" class="text" id="clearCaptions">Убрать</button>
+            </div>
+            <details id="captionEditor" hidden>
+              <summary>Проверить и исправить реплики<svg><use href="#down"/></svg></summary>
+              <p>Исправления применяются к подбору и выгрузке SRT. При смене видео текст удалится.</p>
+              <div id="captionRows"></div>
+            </details>
+            <p id="captionGuide">Субтитры помогут найти фразу и сохранить реплики целиком. До 256 КиБ, UTF-8. Для подбора текст передаётся на сервер и не сохраняется.</p>
+            <p id="captionStatus" role="status" hidden></p>
+          </section>
+        </section>
+        <aside class="draft-guide">
+          <div id="draftStills"></div>
+          <b>Три сцены для промо</b>
+          <p id="draftIntro">ИИ подберёт фрагменты и их границы. Просмотрите их, закрепите удачные сцены и замените остальные.</p>
+          <p id="draftRetained"></p>
+        </aside>
+      </div>
+    </form>
+    <section id="draftResult" aria-label="Предложенные сцены" hidden>
+      <div class="draft-summary">
+        <div>
+          <h3 id="draftTotal"></h3>
+          <p id="draftSummary"></p>
+        </div>
+        <button type="button" id="draftPlayAll" class="button"><svg><use href="#play"/></svg>Смотреть всё</button>
+      </div>
+      <p id="draftWarning" role="status" hidden></p>
+      <div id="draftCards"></div>
+      <p id="draftHelp"></p>
+    </section>
+    <div class="draft-footer">
+      <p role="status" id="draftStatus" hidden></p>
+      <div class="actions">
+        <button id="backToDraft" class="text" hidden>Назад к сценам</button>
+        <button id="makeDraft" form="draftForm" type="submit" class="button primary"><svg><use href="#stars"/></svg>Подобрать сцены</button>
+        <button id="draftSettings" class="text" hidden><svg><use href="#prev"/></svg>Настройки</button>
+        <button id="rerollDraft" class="button" hidden><svg><use href="#refresh"/></svg>Другой вариант</button>
+        <button id="applyDraft" class="button primary" hidden>Перейти к монтажу<svg><use href="#next"/></svg></button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="promo" aria-labelledby="promoTitle">
     <div class="dialog-heading">
       <div>
         <div id="promoFilm"></div>
         <h2 id="promoTitle">Монтажный лист</h2>
       </div>
+      <button id="undoDraft" class="text" hidden>Вернуть выбор</button>
       <button class="button icon" aria-label="Закрыть монтажный лист" data-close><svg><use href="#close"/></svg></button>
     </div>
     <div class="cut-layout">
@@ -182,6 +279,7 @@
         <p>CSV учитывает порядок и подрезку. В MP4 границы округляются до кадра.</p>
       </div>
       <div class="actions">
+        <button class="button" id="promoSrt" aria-label="Скачать субтитры готового промо" title="Субтитры готового промо" hidden>SRT</button>
         <button class="button" id="promoCsv"><svg><use href="#download"/></svg>CSV монтажа</button>
         <button class="button primary" id="promoDownload"><svg><use href="#download"/></svg><span>Собрать MP4</span></button>
       </div>

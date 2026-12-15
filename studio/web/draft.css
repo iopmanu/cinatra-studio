@@ -1,0 +1,178 @@
+/* Proposal and review are separate steps. Only applying the proposal changes the edit list. */
+#project #createDraft { min-height:44px; padding-inline:18px; font-size:15px }
+#draftUndoBar { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:20px; border-block:1px solid var(--rim); padding:6px 0; color:var(--muted); font-size:13px }
+#draftUndoBar:not([hidden]) ~ #synopsis { margin-top:0 }
+#undoSelection,#undoDraft { color:var(--lime); margin-left:auto }
+#undoSelection:hover,#undoDraft:hover { color:var(--light) }
+#draft {
+  --edge:clamp(16px,2.1vw,26px);
+  width:min(94vw,900px); max-width:none; max-height:94dvh; padding:0;
+  border-radius:18px; background:var(--panel); overscroll-behavior:contain;
+}
+#draft[open] { display:flex; flex-direction:column }
+#draft:has(#draftForm[hidden]) { width:min(96vw,1120px) }
+#draft .dialog-heading { flex:none; margin:0; padding:16px var(--edge); border-bottom:1px solid var(--rim) }
+#draftFilm { color:var(--lime); font-size:12px; font-weight:600; margin-bottom:3px; overflow:hidden; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow-wrap:anywhere }
+#draftTitle { font-size:23px; letter-spacing:-.035em }
+#draftForm,#draftResult { display:block; overflow:auto; scrollbar-width:thin; scrollbar-color:#50565c transparent; padding:var(--edge) }
+.draft-setup { display:grid; grid-template-columns:minmax(0,1.32fr) minmax(0,1fr); gap:clamp(20px,3.2vw,45px) }
+.draft-inputs { display:grid; gap:17px; min-width:0 }
+#draft fieldset { min-width:0; display:block }
+#draft legend,#draft label[for=draftQuery] { font-size:14px; font-weight:600; color:var(--light); padding:0; margin:0 0 8px }
+#draft label[for=draftQuery] { display:flex; align-items:baseline; line-height:1.3; gap:10px }
+#draft label[for=draftQuery] span { font-size:12px; color:var(--muted); font-weight:400 }
+.draft-choice { display:flex; align-items:stretch; gap:5px }
+.draft-choice button,#draftLength label {
+  flex:1; min-height:42px; padding:6px 3px; border:1px solid #373b42; border-radius:9px; font-size:14px;
+  background:#21242a; color:#dadde1; justify-content:center; white-space:nowrap;
+}
+.draft-choice button:hover { background:#292d32; color:var(--light) }
+.draft-choice button[aria-pressed=true],#draftLength label.current,#draftLength label:focus-within {
+  color:var(--lime); background:var(--muted-lime); border-color:#87a74f;
+}
+#draftLength label { display:flex; align-items:center; gap:3px; min-width:83px; flex:none; padding:5px 7px; background:#111317; cursor:text }
+#draftLength #draftSeconds { padding:0; background:transparent; width:54px; font-size:14px; color:inherit; border:none; border-radius:0; text-align:center }
+#draftLength label:focus-within { outline:2px solid var(--lime); outline-offset:1px }
+#draftLength #draftSeconds:focus-visible { outline:none }
+#draft input::placeholder { color:#969da7; opacity:1 }
+#draftQuery { min-height:43px; font-size:14px }
+#draftTopics { display:flex; flex-wrap:wrap; gap:6px; margin-top:9px }
+#draftTopics:empty { display:none }
+#draftTopics button { border-radius:30px; font-size:12px; min-height:30px; padding:5px 10px; background:#292d33; color:#d5d8de }
+#draftTopics button:hover,#draftTopics button[aria-pressed=true] { background:#354529; color:var(--lime) }
+#draftTopics button:last-child:not([aria-pressed]) { background:none; color:var(--muted); padding-inline:5px }
+#draftTopics button:last-child:not([aria-pressed]):hover { color:var(--lime) }
+.caption-tools { border-top:1px solid var(--rim); padding-top:15px }
+.caption-tools .actions { gap:7px; flex-wrap:wrap }
+#draft .caption-tools .button { flex:1; position:relative; min-height:39px; font-size:13px; gap:6px; display:flex; flex-direction:row; align-items:center; padding:7px 10px }
+#draft .caption-tools svg { width:16px; height:16px }
+#draft .caption-tools label:focus-within { outline:2px solid var(--lime); outline-offset:2px }
+#draft .caption-tools label:has(:disabled) { opacity:.46 }
+#draft .caption-tools input[type=file] { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
+#captionGuide,#captionStatus,#captionName { color:var(--muted); margin-top:9px; font-size:12px; overflow-wrap:anywhere }
+#captionDetails { display:flex; gap:12px; align-items:center; flex-wrap:wrap; border-radius:8px; margin-top:9px; padding:4px 10px; background:#111317 }
+#captionName { margin:0; flex:1; line-height:1.3; color:var(--lime); min-width:80px }
+#captionDetails .text { font-size:12px; min-height:32px }
+#captionStatus.error,#draftStatus.error { color:#ffaba3 }
+.draft-guide { min-width:0; border-radius:14px; background:#111316; overflow:hidden; align-self:start; padding:0 19px 19px }
+#draftStills { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin:0 -19px 19px }
+#draftStills img { width:100%; aspect-ratio:2/1; object-fit:cover }
+#draftStills img:first-child { grid-column:1/-1; aspect-ratio:1.9/1 }
+.draft-guide b { font-size:18px; line-height:1.3; letter-spacing:-.03em }
+.draft-guide p { color:var(--muted); font-size:14px; margin-top:9px }
+.draft-guide #draftRetained:not(:empty) { margin-top:12px; font-size:12px; color:var(--lime) }
+.draft-footer { flex:none; border-top:1px solid var(--rim); background:#131518; padding:14px var(--edge) }
+#draftStatus { color:var(--muted); font-size:13px; margin:0 0 8px; overflow-wrap:anywhere }
+.draft-footer .actions { justify-content:flex-end; gap:12px; flex-wrap:wrap }
+#draft .draft-footer .button { min-height:44px }
+#backToDraft,#draftSettings { margin-right:auto }
+#draftSettings svg { width:15px; height:15px }
+.draft-summary { display:flex; gap:16px; align-items:center; justify-content:space-between; margin-bottom:18px }
+#draftTotal { font-size:20px; font-weight:600; letter-spacing:-.03em }
+#draftSummary,#draftHelp { color:var(--muted); font-size:13px; margin-top:5px; overflow-wrap:anywhere }
+#draftHelp { margin-top:15px }
+#draftWarning { font-size:14px; background:#362e20; color:#f4d79e; border-radius:10px; padding:10px 14px; margin:0 0 16px; overflow-wrap:anywhere }
+#draftCards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px }
+#draftCards article { display:flex; flex-direction:column; min-width:0; overflow:hidden; border:1px solid #373b42; border-radius:13px; background:#1c1f24 }
+#draftCards article:has(.draft-lock[aria-pressed=true]) { border-color:#8eaf5a }
+#draftCards article:has(.draft-play[aria-pressed=true]) { border-color:var(--lime) }
+.draft-play { position:relative; display:flex; aspect-ratio:16/9; width:100%; overflow:hidden; background:#08090a; color:#fff; outline-offset:-3px }
+.draft-play video { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none }
+.draft-play span { position:absolute; font-size:12px; font-weight:500; border-radius:5px; background:#0c0d10da; padding:4px 7px }
+.draft-play .draft-position { top:10px; left:10px; font-size:13px }
+.draft-play .draft-run { bottom:11px; right:10px }
+.draft-play svg { position:absolute; width:44px; height:44px; padding:11px; border-radius:50%; background:#0e0f13b0; box-shadow:0 1px 12px #0002; backdrop-filter:blur(4px) }
+.draft-play:hover svg { color:#14170e; background:var(--lime) }
+.draft-play[aria-pressed=true]:not(:hover) svg { opacity:.2 }
+.draft-play i { position:absolute; bottom:0; left:0; height:3px; background:var(--lime); width:0 }
+.draft-description { padding:15px 14px 0; flex:1; overflow-wrap:anywhere }
+.draft-description h4 { font-size:16px; font-weight:600; line-height:1.25; letter-spacing:-.02em; margin:0 }
+.draft-description .mono { display:block; margin-top:5px; color:var(--muted); font-size:12px }
+.draft-description p { color:#d1d5dd; font-size:13px; margin:11px 0 0 }
+.draft-description .draft-excerpt { color:var(--lime); font-size:13px }
+.draft-description .draft-risk { color:#face8d }
+.draft-card-actions { display:flex; gap:6px; margin:16px 12px 12px }
+#draftCards .button { min-height:38px; flex:1; gap:5px; padding:6px 5px; font-size:13px }
+#draftCards .button svg { width:15px; height:15px }
+#draft .spin { width:18px; height:18px }
+#draft .primary .spin { border-color:#8ca74d; border-top-color:#111 }
+#draft .button:disabled { cursor:default }
+@media(max-width:1030px) {
+  #draftCards { gap:9px }
+  #draftCards .button { font-size:12px }
+  .draft-card-actions { margin:13px 9px 10px }
+  .draft-description { padding:12px 10px 0 }
+}
+@media(max-width:845px) {
+  #draftCards { grid-template-columns:minmax(0,1fr); gap:13px }
+  #draftCards article { display:grid; grid-template-columns:38% 1fr; align-items:start }
+  .draft-play { grid-row:1/3; height:100%; max-height:235px }
+  .draft-description { padding:13px 15px 0 }
+  .draft-card-actions { margin:13px 15px }
+  .draft-setup { gap:16px }
+  #draftStyle button { font-size:13px }
+  #draft label[for=draftQuery] span { margin-left:auto }
+  #draft #attachCaptions,#draft #transcribe { font-size:12px }
+  #project #createDraft { padding-inline:14px; font-size:14px }
+}
+@media(max-width:700px) {
+  #project #createDraft { min-height:40px; padding-inline:12px; font-size:13px }
+  #draft,#draft:has(#draftForm[hidden]) { width:100%; height:100dvh; max-height:100dvh; border:0; border-radius:0 }
+  #draft .dialog-heading { padding-block:max(11px,env(safe-area-inset-top)) 12px }
+  #draftTitle { font-size:20px }
+  #draftForm,#draftResult { flex:1; min-height:0 }
+  .draft-setup { grid-template-columns:minmax(0,1fr) }
+  .draft-guide { padding:0; background:none; border-radius:0 }
+  #draftStills { display:flex; gap:4px; margin:0 0 10px; overflow:hidden; border-radius:9px }
+  #draftStills img,#draftStills img:first-child { min-width:0; width:calc((100% - 8px) / 3); aspect-ratio:16/9 }
+  .draft-guide b { font-size:15px }
+  .draft-guide p { font-size:13px; margin-top:4px }
+  #draftQuery,#draftLength #draftSeconds { font-size:16px }
+  .draft-footer { padding:10px var(--edge) max(11px,env(safe-area-inset-bottom)) }
+  .draft-footer .actions { gap:7px }
+  #draft .draft-footer .button { flex:1; font-size:13px; padding:8px }
+  #draftSettings,#backToDraft { font-size:13px; gap:4px }
+  #draftTotal { font-size:18px }
+  #draftPlayAll { font-size:13px; padding-inline:9px; gap:4px }
+  #draftResult,#draftForm { scroll-padding:12px }
+  #draftStatus { max-height:16dvh; overflow:auto }
+  #undoDraft { font-size:12px }
+}
+@media(max-width:550px) {
+  #project #createDraft { flex-basis:100%; font-size:15px; min-height:44px }
+  #draftCards article { display:flex; align-items:stretch }
+  .draft-play { height:auto; aspect-ratio:1.92; max-height:none }
+  .draft-description { padding:13px 13px 0 }
+  .draft-description p { margin-top:7px }
+  .draft-card-actions { margin:13px }
+  #draftCards .button { font-size:13px; min-height:40px }
+  #draftSettings,#backToDraft { flex-basis:100%; min-height:32px }
+  #draft label[for=draftQuery] { gap:4px }
+  #draft label[for=draftQuery] span { font-size:11px }
+  .draft-footer .actions { gap:4px 8px }
+  #draft .draft-footer .button { gap:5px }
+}
+@media(max-width:370px) {
+  #draft { --edge:12px }
+  #draft label[for=draftQuery] span,#applyDraft svg,#rerollDraft svg,#draftPlayAll svg { display:none }
+  #draftStyle button { font-size:12px }
+  #draft .draft-footer .button { font-size:12px }
+  #draft .caption-tools .button { min-width:100% }
+  #draftFilm,#promoFilm { max-width:160px }
+}
+@media(max-height:460px) {
+  #draft[open] { display:block; overflow:auto; max-height:100dvh }
+  #draft .dialog-heading { padding-block:8px }
+  #draftForm,#draftResult { overflow:visible }
+}
+#captionEditor { margin-top:8px; font-size:12px; border-top:none }
+#captionEditor summary { color:var(--lime); font-size:13px; padding:8px 0 }
+#captionEditor summary svg { color:currentColor; width:16px; height:16px }
+#captionEditor summary:focus-visible { outline-offset:0 }
+#captionRows { margin-top:6px; max-height:242px; overflow:auto; scrollbar-width:thin; scrollbar-color:#45484e transparent }
+.caption-row { display:grid; grid-template-columns:1fr auto; align-items:center; gap:0 8px; padding:5px; border-bottom:1px solid var(--rim) }
+.caption-row label { font-size:11px; color:var(--muted) }
+.caption-row button { font-size:12px; min-height:30px; color:var(--lime) }
+.caption-row textarea { grid-column:1/-1; min-height:58px; padding:7px 9px; font-size:14px; margin-bottom:3px }
+.caption-row textarea[aria-invalid=true] { border-color:#ed947f }
+@media(max-width:600px) { .caption-row textarea { font-size:16px; min-height:68px } }

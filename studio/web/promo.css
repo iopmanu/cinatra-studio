@@ -118,6 +118,12 @@
 #promoBottom { position:sticky; bottom:0; z-index:2; border-top:1px solid var(--rim); padding:15px var(--edge); justify-content:space-between; background:#14161a }
 #promoStatus { font-size:14px; color:var(--lime); overflow-wrap:anywhere }
 #promoStatus.error { color:#ffaca1 }
+#promoBottom .actions:has(#promoSrt:not([hidden])) { display:flex; flex-wrap:wrap; gap:7px }
+#promoBottom #promoSrt { flex:0 0 auto }
+#promoBottom .actions:has(#promoSrt:not([hidden])) svg { display:none }
+@media(max-width:440px) {
+  #promoBottom .actions:has(#promoSrt:not([hidden])) button { padding-inline:6px; font-size:12px }
+}
 #promoDownload .spin { width:16px; height:16px; border-color:#8ca74d; border-top-color:#111 }
 #promo .button { min-height:42px }
 #promo #promoVideoError .button { min-height:36px }

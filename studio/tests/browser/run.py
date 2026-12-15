@@ -7,7 +7,7 @@ import sys
 
 from common import arguments
 
-TESTS = ("edits-test", "watch-check", "watch-related", "watch-edges", "pilot-check")
+TESTS = ("edits-test", "draft", "watch-check", "watch-related", "watch-edges", "pilot-check")
 
 
 def main():

@@ -2,7 +2,7 @@
 
 // Keep a single edit list for preview, ordered CSV and the server request.
 // Internally all cuts are integer milliseconds relative to the individual clip.
-function createPromoEditor({$, el, thumbnail, icon, byTime, pathFor, downloadCsv, confirmAction, showDialog, training}) {
+function createPromoEditor({$, el, thumbnail, icon, byTime, pathFor, downloadCsv, confirmAction, showDialog, training, captions, saveSrt}) {
   const dialog = $('promo'), player = $('promoVideo'), result = $('resultVideo');
   const list = $('cutList'), minMs = 500;
   const duration = clip => Math.round((clip.end - clip.start) * 1000);
@@ -27,7 +27,7 @@ function createPromoEditor({$, el, thumbnail, icon, byTime, pathFor, downloadCsv
     } catch {}
   }
 
-  function sync(project, selection) {
+  function sync(project, selection, replacement) {
     $('composePromo').hidden = training;
     if (training || !project) return;
     if (dialog.open) dialog.close();
@@ -35,7 +35,7 @@ function createPromoEditor({$, el, thumbnail, icon, byTime, pathFor, downloadCsv
     job = project;
     clips = [...selection.values()].sort(byTime);
     const remaining = new Map(clips.map(c => [c.id,c]));
-    let saved = previous;
+    let saved = replacement ?? previous;
     if (!saved) {
       try { saved = JSON.parse(sessionStorage.getItem(storageKey(job.id))); } catch {}
     }
@@ -305,6 +305,15 @@ function createPromoEditor({$, el, thumbnail, icon, byTime, pathFor, downloadCsv
       selectCut(0);
     });
   };
+  $('promoSrt').onclick = () => {
+    const intervals=cuts.map(cut=>({startMs:sourceStart(cut)+cut.inMs,endMs:sourceStart(cut)+cut.outMs}));
+    const timed=window.retimeCaptions(captions(),intervals);
+    if (!timed.cues.length) return status('После подрезки в этих сценах нет реплик. Измените границы.');
+    saveSrt(timed.cues,'-promo');
+    status(timed.partialCount
+      ? 'SRT сохранён. Неполных реплик — '+timed.partialCount+'. Проверьте их текст и границы.'
+      : 'Время субтитров пересчитано от начала промо.',timed.partialCount>0);
+  };
   $('promoCsv').onclick = () => {
     downloadCsv(cuts.map(cut => ({
       ...cut.clip,
@@ -400,6 +409,7 @@ function createPromoEditor({$, el, thumbnail, icon, byTime, pathFor, downloadCsv
   };
   $('composePromo').onclick = () => {
     if (training || !cuts.length) return;
+    $('promoSrt').hidden = !captions().length;
     $('promoFilm').textContent = job.title;
     status('');
     drawList();
@@ -407,5 +417,5 @@ function createPromoEditor({$, el, thumbnail, icon, byTime, pathFor, downloadCsv
     dialog.scrollTop = 0;
     selectCut(0);
   };
-  return {sync, forget};
+  return {sync, forget, stop, snapshot:payload};
 }

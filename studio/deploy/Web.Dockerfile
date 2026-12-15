@@ -11,8 +11,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 CINATRA_MODELS=/app/models
 COPY requirements.txt ./
 RUN python -m pip install --no-cache-dir -r requirements.txt
 FROM runtime
-COPY --chown=studio:studio analyze.py ./
-RUN python analyze.py --download-models && chmod -R a+rX /app/models
+RUN --mount=type=bind,source=analyze.py,target=/app/studio/analyze.py \
+    --mount=type=bind,source=requirements-speech.txt,target=/app/studio/requirements-speech.txt \
+    python -m pip install --no-cache-dir -r requirements-speech.txt \
+    && python analyze.py --download-models --prepare-topic-cache \
+    && chmod -R a+rX /app/models
 # The adjacent Dockerfile.dockerignore whitelists API, smoke test and UI files.
 COPY --chown=studio:studio . ./
 USER studio

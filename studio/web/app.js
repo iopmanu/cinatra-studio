@@ -95,9 +95,13 @@ function track(clip, type) {
     .catch(() => speak('Не удалось обновить историю. Подборка осталась в браузере.'));
 }
 const promoEditor = createPromoEditor({
-  $, el, thumbnail, icon, byTime, pathFor, downloadCsv, confirmAction, showDialog, training
+  $, el, thumbnail, icon, byTime, pathFor, downloadCsv, confirmAction, showDialog, training,
+  captions:() => draftEditor.captions(), saveSrt:(cues,suffix) => draftEditor.saveSrt(cues,suffix)
 });
-function drawSelection() {
+const draftEditor = createDraftEditor({
+  $, el, thumbnail, icon, pathFor, request, showDialog, confirmAction, speak, training, selection, promoEditor, drawSelection
+});
+function drawSelection(replacement) {
   if(job && !training) {
     // Keep each film's draft in this tab only, independently of viewing history.
     try { sessionStorage.setItem('selection/'+job.id, JSON.stringify([...selection.keys()])); } catch {}
@@ -105,7 +109,7 @@ function drawSelection() {
   const count = selection.size;
   $('count').textContent = count ? 'Выбрано сцен · ' + count : 'Подборка';
   $('hint').textContent = count ? 'Таймкоды для монтажа' : 'Выберите три сцены кнопкой «+»';
-  promoEditor.sync(job, selection);
+  promoEditor.sync(job, selection, replacement);
   $('save').disabled = $('clear').disabled = count === 0;
   $('slots').replaceChildren();
   for (const clip of [...selection.values()].slice(0, 3)) {
@@ -319,6 +323,7 @@ function renderJob() {
     : 'Откройте несколько сцен и обновите ленту. Сервис учитывает просмотры и выбор за последние семь дней.';
   $('notice').textContent = notice;
   $('notice').hidden = !notice;
+  draftEditor.sync(job, data.clips);
   drawTimeline();
   order('rank');
 }
@@ -468,6 +473,7 @@ async function showLibrary() {
             try {
               await request(pathFor(item.id),{method:'DELETE'});
               promoEditor.forget(item.id);
+              draftEditor.forget(item.id);
               row.remove();
               if (item.id === job?.id) {
                 video.pause();

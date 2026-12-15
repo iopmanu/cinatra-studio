@@ -39,7 +39,8 @@ export function createRanker(url,request=fetch){
         body:JSON.stringify(payload),signal:AbortSignal.timeout(6000)});
       if(!response.ok)throw new Error('HTTP '+response.status);
       const result=await response.json();
-      const engine=path==='/v2/movies'?'cinatra-core/movies-v2':'cinatra-core/scenes-v2';
+      const engine={'/v2/movies':'cinatra-core/movies-v2','/v2/draft':'cinatra-core/draft-v1',
+        '/v2/clips':'cinatra-core/scenes-v2'}[path];
       requireReply(result.engine===engine&&Array.isArray(result.items));
       validate(result);
       return result;
@@ -105,5 +106,22 @@ export function createRanker(url,request=fetch){
         &&typeof m.reason==='string'&&typeof m.selected==='boolean'&&typeof m.disliked==='boolean');
     });
   }
-  return {source,lookupMovies,movies,scenes};
+  async function draft(payload){
+    return invoke('/v2/draft',payload,r=>{
+      requireReply(r.items.length===3&&r.targetMs===payload.targetMs);
+      const pending=new Set(payload.locked),available=new Map(payload.candidates.map(c=>[c.id,c]));
+      let sum=0,last=0;
+      for(const item of r.items){
+        const {id,inMs,outMs,score,reason,speechCut}=item;
+        const c=available.get(id);
+        requireReply(c&&!payload.excluded.includes(id)&&c.start>=last&&unit(score)
+          &&typeof reason==='string'&&typeof speechCut==='boolean'&&Number.isInteger(inMs)&&inMs>=0
+          &&Number.isInteger(outMs)&&outMs-inMs>=500&&outMs<=Math.round((c.end-c.start)*1000));
+        pending.delete(id);available.delete(id);
+        last=c.end;sum+=outMs-inMs;
+      }
+      requireReply(pending.size===0&&sum===r.durationMs&&sum<=r.targetMs);
+    });
+  }
+  return {source,lookupMovies,movies,scenes,draft};
 }

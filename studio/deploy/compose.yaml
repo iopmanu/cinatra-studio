@@ -40,12 +40,17 @@ services:
       RANK_URL: http://ranker:8791
       STUDIO_SHOWCASE: /app/studio/showcase
       CINATRA_MODELS: /app/models
+      CINATRA_SPEECH: /app/speech
       PYTHON: /usr/local/bin/python
     ports:
       - "127.0.0.1:${STUDIO_PORT:-3000}:3000"
     networks: [default, ranking]
     volumes:
       - state:/data
+      - type: bind
+        source: ${CINATRA_SPEECH:-./empty}
+        target: /app/speech
+        read_only: true
       - type: bind
         source: ${STUDIO_DEMO:-../demo}
         target: /app/studio/demo

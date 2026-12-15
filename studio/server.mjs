@@ -6,6 +6,8 @@ import {writeFile} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {randomBytes, randomUUID,createHash} from 'node:crypto';
 import {resolve,join,extname} from 'node:path';
+import {prepareDraft} from './draft.mjs';
+import {speechEnabled,transcribe} from './speech.mjs';
 import {renderPromo} from './promo.mjs';
 import {candidate,createRanker} from './ranker.mjs';
 import {eventTypes,movieProfile,activeSelections} from './catalog.mjs';
@@ -23,9 +25,9 @@ if(existsSync(manifest)){
   if(!Array.isArray(items)||items.length>50)throw new Error('Bad sample manifest');
   for(const m of items){
     if(!/^[a-z][a-z0-9-]{0,30}$/.test(m.id)||m.id==='demo'||samples.has(m.id)
-       ||!/^[1-9][0-9]{0,9}$/.test(m.sourceId)||!m.title||!m.credit||!/^https:\/\//.test(m.url))
+       ||(m.studioOnly!==true&&!/^[1-9][0-9]{0,9}$/.test(m.sourceId))||!m.title||!m.credit||!/^https:\/\//.test(m.url))
       throw new Error('Invalid film manifest entry');
-    samples.set(m.id,{id:m.id,title:m.title,description:m.description,sourceId:String(m.sourceId),
+    samples.set(m.id,{id:m.id,title:m.title,description:m.description,studioOnly:m.studioOnly===true,sourceId:m.sourceId?String(m.sourceId):null,
       credit:m.credit,url:m.url,demo:true,status:'ready',progress:100});
   }
 }
@@ -141,9 +143,9 @@ async function readBody(req,limit){
   }
   return Buffer.concat(chunks);
 }
-async function json(req){
+async function json(req,limit=8192){
   ensure(req.headers['content-type']?.startsWith('application/json'),415,'Нужен JSON.');
-  const data=await readBody(req,8192);
+  const data=await readBody(req,limit);
   try {return JSON.parse(data)||{}}catch{ensure(false,400,'Ошибка JSON.')}
 }
 async function upload(req,owner){
@@ -199,7 +201,7 @@ async function discover(owner,params){
   ]);
   const byId=new Map(metadata.map(m=>[m.id,m]));
   const profile=signals.filter(s=>byId.has(s.id)).map(s=>({...byId.get(s.id),...s}));
-  const showcase=jobs.filter(j=>j.demo||j.sourceId).map(j=>{
+  const showcase=jobs.filter(j=>!j.studioOnly&&(j.demo||j.sourceId)).map(j=>{
     const a=load(j.id),poster=a.clips[Math.floor(a.clips.length/2)];
     const url='/media/'+j.id+'/'+poster.id;
     return {jobId:j.id,title:j.title,sourceId:j.sourceId||null,poster:url+'.jpg',src:url+'.mp4',
@@ -240,7 +242,7 @@ async function getClips(jobs,owner,mode){
     opinionCount:opinions.length,clips};
 }
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.jpg':'image/jpeg',
-  '.csv':'text/csv; charset=utf-8','.mp4':'video/mp4','.gif':'image/gif','.zip':'application/zip','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp'};
+  '.srt':'application/x-subrip; charset=utf-8','.vtt':'text/vtt; charset=utf-8','.csv':'text/csv; charset=utf-8','.mp4':'video/mp4','.gif':'image/gif','.zip':'application/zip','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp'};
 function sendFile(req,res,path){
   ensure(existsSync(path)&&statSync(path).isFile(),404,'Нет файла.');
   const size=statSync(path).size;
@@ -310,7 +312,7 @@ const server=createServer(async(req,res)=>{
     if(read && route==='/api/health'){
       let ready=false;
       try{ready=(await fetch(rank+'/health',{signal:AbortSignal.timeout(1800)})).ok}catch{}
-      return reply({status:ready?'ok':'degraded',ranker:ready,demo:!!demoMeta()},ready?200:503);
+      return reply({status:ready?'ok':'degraded',ranker:ready,speech:speechEnabled,demo:!!demoMeta()},ready?200:503);
     }
     if(route==='/api/movies'&&read)return reply(await discover(owner,url.searchParams));
     if(route==='/api/movies/saved' && read){
@@ -348,8 +350,28 @@ const server=createServer(async(req,res)=>{
       return reply({ok:true});
     }
     if(route==='/api/jobs' && read)return reply({jobs:listJobs(owner)});
-    if(route==='/api/feed' && read) return reply(await getClips(listJobs(owner).filter(j=>j.status==='ready'),owner,'feed'));
+    if(route==='/api/feed' && read) return reply(await getClips(listJobs(owner).filter(j=>j.status==='ready'&&!j.studioOnly),owner,'feed'));
     if(route==='/api/jobs' && method==='POST')return reply(await upload(req,owner),202);
+    const edit=/^\/api\/jobs\/([a-z0-9-]+)\/(draft|transcribe)$/.exec(route);
+    if(edit&&method==='POST'){
+      const [,id,action]=edit;
+      const job=getJob(owner,id);
+      ensure(job,404,'Нет такой загрузки.');
+      ensure(job.status==='ready',409,'Подождите завершения анализа.');
+      let result;
+      if(action==='transcribe'){
+        await readBody(req,256);
+        result=await transcribe(folder(id),Math.round(job.duration*1000),res);
+      }else{
+        const data=await json(req,768*1024);
+        ensure(getJob(owner,id),404,'Видео уже удалено.');
+        const {payload,describe}=prepareDraft(job,load(id).clips,data);
+        result=describe(await client.draft(payload));
+      }
+      if(res.destroyed)return;
+      ensure(getJob(owner,id)?.status==='ready',404,'Видео уже удалено.');
+      return reply(result);
+    }
     const promo=/^\/api\/jobs\/([a-z0-9-]+)\/promo$/.exec(route);
     if(promo && method==='POST')return await sendPromo(req,res,owner,promo[1]);
     const jobUrl=/^\/api\/jobs\/([a-z0-9-]+)(\/clips)?$/.exec(route);
@@ -389,7 +411,7 @@ const server=createServer(async(req,res)=>{
     if (read && ['/feed','/movies'].includes(route)){res.writeHead(302,{location:route+'/'+url.search});return res.end();}
     if (read && env.COURSE_DIR && route==='/course/'){res.writeHead(302,{location:'/course'});return res.end();}
     if(read && env.COURSE_DIR && route==='/demo.html')res.setHeader('content-security-policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:");
-    if(read && env.COURSE_DIR && ['/promo.mp4','/promo.csv','/demo.html','/demo.gif','/CINATRA.zip','/course/','/course','/demo.mp4','/semester.zip','/catalog.mp4','/defense.mp4','/studio.zip'].includes(route)){
+    if(read && env.COURSE_DIR && ['/orbit-ru.mp4','/orbit-ru.srt','/earth.srt','/sintel.vtt','/draft.mp4','/draft.csv','/promo.mp4','/promo.csv','/demo.html','/demo.gif','/CINATRA.zip','/course/','/course','/demo.mp4','/semester.zip','/catalog.mp4','/defense.mp4','/studio.zip'].includes(route)){
       return sendFile(req,res,join(env.COURSE_DIR,route.startsWith('/course')?'index.html':route.slice(1)));
     }
     if(read && /^\/(?:(?:feed|movies)\/)?(?:[\w-]+\.(?:js|css|html|svg|webp|woff2))?$/.test(route)){

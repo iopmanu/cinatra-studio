@@ -1,6 +1,9 @@
 **
 !requirements.txt
 !analyze.py
+!transcribe.py
+!requirements-speech.txt
+!draft_check.py
 !harness.py
 !*.mjs
 *.test.mjs
