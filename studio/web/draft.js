@@ -230,7 +230,22 @@ function createDraftEditor({$, el, thumbnail, icon, pathFor, request, showDialog
     $('draftWarning').textContent='';
     $('backToDraft').hidden=true;
   }
+  let unsaved=false;
+  function warnOnLeave(e) { e.preventDefault(); e.returnValue=true; }
+  function markEdited(value) {
+    unsaved=value;
+    if (value) window.addEventListener('beforeunload',warnOnLeave);
+    else window.removeEventListener('beforeunload',warnOnLeave);
+  }
+  function protect(action,label='Заменить') {
+    if (!unsaved) return action();
+    const current=job.id;
+    confirmAction('Отказаться от правок субтитров?',
+      'Исправленный текст будет потерян. Чтобы сохранить его, отмените действие и скачайте исходный SRT в настройках черновика.',
+      label,()=>{ if (job.id===current) action(); });
+  }
   function resetCaptions(keepLocks=false) {
+    markEdited(false);
     discardProposal(keepLocks);
     $('captionEditor').hidden=true;
     $('captionEditor').open=false;
@@ -279,6 +294,7 @@ function createDraftEditor({$, el, thumbnail, icon, pathFor, request, showDialog
         $('draftQuery').select();
       };
       text.oninput=()=>{
+        markEdited(true);
         cue.text=text.value.replace(/\s+/g,' ').trim();
         text.setAttribute('aria-invalid',String(!cue.text));
         use.disabled=!cue.text;
@@ -297,10 +313,11 @@ function createDraftEditor({$, el, thumbnail, icon, pathFor, request, showDialog
     message('captionStatus','Введите текст реплики '+(invalid+1)+' или уберите субтитры.',true);
     return false;
   }
-  $('clearCaptions').onclick=()=>resetCaptions(true);
+  $('clearCaptions').onclick=()=>protect(()=>resetCaptions(true),'Убрать');
   $('downloadCaptions').onclick=()=>{
     if (!validCaptions()) return;
     saveSrt(cues,'');
+    markEdited(false);
   };
   function saveSrt(lines,suffix) {
     const srt=lines.map((c,i)=>[i+1,srtTime(c.startMs)+' --> '+srtTime(c.endMs),c.text].join('\r\n')).join('\r\n\r\n');
@@ -352,6 +369,9 @@ function createDraftEditor({$, el, thumbnail, icon, pathFor, request, showDialog
     const file=$('draftCaptions').files[0];
     $('draftCaptions').value='';
     if (!file || pending) return;
+    protect(()=>readFile(file));
+  };
+  async function readFile(file) {
     const {token}=start('file');
     try {
       if (!/\.(srt|vtt)$/i.test(file.name)) throw new Error('Выберите файл SRT или VTT.');
@@ -363,14 +383,17 @@ function createDraftEditor({$, el, thumbnail, icon, pathFor, request, showDialog
     } catch (e) {
       if (version===token) message('captionStatus',e.message,true);
     } finally { done(token); }
-  };
+  }
 
-  $('transcribe').onclick=async()=>{
+  $('transcribe').onclick=()=>{
     if (pending?.type==='speech') {
       abort();
       return message('captionStatus','Распознавание отменено.');
     }
     if (pending) return;
+    protect(recognize);
+  };
+  async function recognize() {
     const {controller,token}=start('speech');
     const timeout=setTimeout(()=>controller.abort(),150000);
     message('captionStatus','Распознаём русскую речь. Это может занять пару минут…');
@@ -391,7 +414,7 @@ function createDraftEditor({$, el, thumbnail, icon, pathFor, request, showDialog
     }
   };
 
-form.onsubmit = e => {
+  form.onsubmit = e => {
     e.preventDefault();
     if (pending || !validCaptions()) return;
     const chosen=$('draftLength').querySelector('[aria-pressed=true]')?.dataset.sec;
@@ -570,5 +593,5 @@ form.onsubmit = e => {
   }
   $('draftPlayAll').onclick=()=>active?.all?stop():playItem(0,true);
   document.addEventListener('visibilitychange',()=>{if (document.hidden) stop();});
-  return {sync,forget,saveSrt,captions:()=>cues.every(c=>c.text)?cues:[]};
+  return {sync,forget,saveSrt,protect,captions:()=>cues.every(c=>c.text)?cues:[]};
 }

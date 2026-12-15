@@ -56,6 +56,7 @@ function confirmAction(question, explanation, label, action) {
     $('confirm').close();
     action();
   };
+  $('confirm').onclose=()=>{ if (!$('confirm').open) $('accept').onclick=null; };
   $('confirm').showModal();
 }
 function showDialog(id) {
@@ -328,7 +329,11 @@ function renderJob() {
   order('rank');
 }
 
-async function loadProject(nextJob, nextMode = 'editor') {
+function loadProject(nextJob, nextMode = 'editor') {
+  const load=()=>fetchProject(nextJob,nextMode);
+  return job && job.id!==nextJob.id ? draftEditor.protect(load,'Сменить видео') : load();
+}
+async function fetchProject(nextJob, nextMode) {
   const token = ++loadToken;
   $('loading').hidden = Boolean(job);
   $('failure').hidden = true;

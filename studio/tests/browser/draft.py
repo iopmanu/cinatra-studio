@@ -154,6 +154,14 @@ with sync_playwright() as playwright:
     page.click("#captionEditor summary")
     caption = "Утренняя ярмарка"
     page.locator("#captionRows textarea").first.fill(caption)
+    page.click("#clearCaptions")
+    close("#confirm")
+    page.set_input_files("#draftCaptions", {"name":"replace.srt","mimeType":"text/plain",
+                        "buffer":b"1\n00:00:01,000 --> 00:00:02,000\nOther\n"})
+    page.wait_for_selector("#confirm[open]")
+    close("#confirm")
+    check("Cancel clear and replace preserves unsaved caption edits",
+          page.locator("#captionRows textarea").first.input_value()==caption)
     page.locator("#captionRows button").first.click()
     srt = download("#downloadCaptions").read_text(encoding="utf-8")
     check("VTT corrections included in SRT", caption in srt and "00:00:06,200 --> 00:00:08,700" in srt)
@@ -202,6 +210,11 @@ with sync_playwright() as playwright:
             page.click("#draftSettings")
             corrected = "Даже ночью по огням легко узнать долину Нила."
             page.locator("#captionRows textarea").nth(5).fill(corrected)
+            page.click("#transcribe")
+            page.wait_for_selector("#confirm[open]")
+            close("#confirm")
+            check("Re-running speech protects unsaved corrections",
+                  page.locator("#captionRows textarea").nth(5).input_value()==corrected)
             page.fill("#draftQuery", "Нила")
             check("Corrected speech exports to SRT", corrected in download("#downloadCaptions").read_text(encoding="utf-8"))
             updated = generate()
