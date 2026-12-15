@@ -592,26 +592,35 @@ function sceneGallery(clips, view, personalized) {
   ranking.setAttribute('aria-live', 'polite');
   let selected = -1;
   let opened = false;
+  let finished = false;
   video.onplaying = () => {
     if (opened || video.paused || !panel.isConnected || !$('details').open) return;
     opened = true;
     recordScene(clips[selected], 'open');
   };
   video.onended = () => {
-    if (!opened || !video.ended) return;
-    opened = false;
+    if (!opened || finished || !video.ended || !Number.isFinite(video.duration) || video.duration <= 0) return;
+    // A seek can also fire ended. Use the same distinct playback coverage as the feed.
+    const ranges = video.played;
+    let watched = 0;
+    for (let i = 0; i < ranges.length; i++) watched += ranges.end(i) - ranges.start(i);
+    if (watched < video.duration * .9) return;
+    finished = true;
     recordScene(clips[selected], 'finish');
   };
   function choose(index, play = true) {
     const clip = clips[index];
-    if (index !== selected) opened = false;
+    // Reloading the active source would discard the playhead and its played ranges.
+    if (index !== selected || video.error) {
+      video.pause();
+      opened = finished = false;
+      selected = index;
+      video.poster = clip.poster;
+      video.src = clip.src;
+    }
     view.jobId = clip.jobId;
     view.clipId = clip.id;
-    selected = index;
     error.hidden = true;
-    video.pause();
-    video.poster = clip.poster;
-    video.src = clip.src;
     video.setAttribute('aria-label', clip.title);
     const time = sceneTime(clip.start) + ' – ' + sceneTime(clip.end);
     info.replaceChildren(element('b', '', clip.title), element('span', '', time + ' · ' + (index+1) + ' из ' + clips.length));
@@ -861,9 +870,11 @@ function diff(items) {
 const channelLabels = {
   ease: 'Сходство оценок (EASE)', collaborative: 'Общая аудитория', genre: 'Близкие жанры',
   neighbors: 'Зрители с похожим вкусом', returning: 'Выбор постоянных зрителей',
+  forecast: 'Прогноз высоких оценок',
   recent: 'Новинки в MovieLens', popular: 'Популярное', discovery: 'Новые открытия', playable: 'С клипами'
 };
 const channelHints = {
+  forecast: 'По прошлым оценкам модель предсказывает, какие фильмы вам понравятся. Балл модели — только прогноз.',
   neighbors: 'Чем больше у вас общих любимых фильмов со зрителем, тем сильнее его выбор влияет на подборку.',
   returning: 'Фильмы, которые зрители высоко оценили спустя время после начала пользования MovieLens.',
   recent: 'Фильмы с высокими оценками, вышедшие в год последней оценки в обучающей выборке MovieLens.'

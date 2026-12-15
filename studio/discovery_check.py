@@ -104,10 +104,15 @@ def run(base):
         check('One rating per person and film',len(films()['profile'])==1 and films()['profile'][0]['weight']==-1)
         vote('1',0)
         check('Undo reverts to original order',ids(films())==ids(start))
-        for mid in ('1','3114','588','364','595','2355','78499','4886'):
+        liked_ids=('1','3114','588','364','595','2355','78499','4886')
+        for mid in liked_ids:
             vote(mid,1)
         history=films()
         sources={c['id']:c['count'] for c in history['retrieval']['channels']}
+        forecast=sources.get('forecast')
+        check('Eight likes activate forecast candidates in the full catalog',
+              {m['id'] for m in history['profile'] if m['weight']==1}==set(liked_ids)
+              and type(forecast) is int and forecast>0)
         check('Peer, returning and release-year candidates reach the mixer',
               all(0<sources.get(name,0)<=cap for name,cap in [('neighbors',128),('returning',64),('recent',64)]))
         check('No repeats across personalized pages with a longer profile',

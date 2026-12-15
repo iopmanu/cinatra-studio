@@ -63,25 +63,50 @@ with sync_playwright() as p:
     shot(1440, 'plain')
     with page.expect_response(gallery) as scenes:
         page.goto(base + '/movies/?movie=80834')
-    lead = scenes.value.json()['clips'][0]
+    lead, skipped = scenes.value.json()['clips'][:2]
     video = find('#sceneVideo')
     expect(video).to_have_attribute('src', lead['src'])
     expect(find('.scene-ranking')).to_contain_text(lead['rankReason'])
     assert not plays, plays
     shot(1440, 'gallery')
     shot(320, 'gallery-mobile')
-    with page.expect_response(events) as opened:
-        video.evaluate('v=>v.play()')
+    def event(clip, kind):
+        return dict(jobId=clip['jobId'], clipId=clip['id'], type=kind)
+
+    def recorded(clip, kind):
+        return page.expect_response(lambda r: r.url == events and r.request.post_data_json == event(clip, kind))
+
+    # Seeking to the tail fires a real ended event but must never count as a full view.
+    with recorded(skipped, 'open') as opened:
+        find('.scene-thumb').nth(1).click()
     assert opened.value.ok
-    video.evaluate('v=>v.pause()')
-    with page.expect_response(events) as finished:
-        video.evaluate('v=>{v.playbackRate=6; return v.play()}')
+    video.evaluate('v=>v.currentTime=v.duration-.15')
+    expect(video).to_have_js_property('ended', True)
+    expect(video).to_have_js_property('controls', True)
+    with recorded(lead, 'open') as opened:
+        find('.scene-thumb').first.click()
+    assert opened.value.ok
+    # Writes are serialized. The next open is a barrier for any earlier finish.
+    assert plays == [event(skipped, 'open'), event(lead, 'open')], plays
+
+    # Resume a paused scene via its thumbnail without losing the native playhead.
+    page.wait_for_timeout(350)
+    position = video.evaluate('v=>{v.pause(); return v.currentTime}')
+    assert position > 0
+    find('.scene-thumb').first.click()
+    assert video.evaluate('v=>v.currentTime') >= position
+    with recorded(lead, 'finish') as finished:
+        video.evaluate('v=>v.playbackRate=6')
     assert finished.value.ok
     expect(video).to_have_js_property('ended', True)
-    assert plays == [dict(jobId=lead['jobId'], clipId=lead['id'], type=t) for t in ('open','finish')], plays
+    expect(video).to_have_js_property('controls', True)
+    # Scrubbing the completed scene must not reuse its old coverage to count it again.
+    video.evaluate('v=>{v.currentTime=v.duration-.2; return v.play()}')
+    expect(video).to_have_js_property('ended', True)
     with page.expect_response(lambda r: r.url.startswith(movies)) as after:
         page.keyboard.press('Escape')
     check_shelf(after.value)
+    assert plays == [event(skipped, 'open'), event(lead, 'open'), event(lead, 'finish')], plays
     assert not errors, errors
-    print('PASS shelf order, real retrieval stats, like, modes, no passive events, open/pause/resume/finish, refresh')
+    print('PASS shelf order, real retrieval stats, like, modes, no passive events, seek, change scene, resume, single finish, refresh')
     browser.close()
