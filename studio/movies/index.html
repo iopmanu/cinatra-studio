@@ -242,6 +242,20 @@
     </div>
     <div id="movie"></div>
   </dialog>
+  <dialog id="rankComparison" aria-labelledby="rankTitle" aria-describedby="rankSummary">
+    <header class="rank-heading">
+      <div class="dialog-head">
+        <div><span class="overline" id="rankKind"></span><h2 id="rankTitle"></h2></div>
+        <button class="icon" data-close aria-label="Закрыть сравнение" autofocus><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <p class="sub" id="rankSummary" role="status"></p>
+      <button class="action" id="rankRetry" hidden>Повторить</button>
+      <div id="rankLabels" aria-hidden="true" hidden>
+        <span id="rankEntry"></span><span>Для меня</span><span>Без истории</span><span>Сдвиг</span>
+      </div>
+    </header>
+    <div id="rankRows"></div>
+  </dialog>
   <dialog id="comparison" aria-labelledby="comparisonTitle">
     <div class="dialog-head">
       <h2 id="comparisonTitle">Как изменился список</h2>

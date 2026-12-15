@@ -164,6 +164,11 @@ function chooseSpotlight(job, jobs, explicit = true) {
     };
     picker.append(icon('film'), 'Все видео · ' + jobs.length, icon('down'), select);
     category.append(picker);
+    if (!state.q) category.append(compareButton('compareVideos', 'Сравнить места', () =>
+      compareVideoOrder({items:jobs, current:job, pick:index => {
+        chooseSpotlight(jobs[index],jobs);
+        $('compareVideos').focus({preventScroll:true});
+      }})));
   }
   const origin = job.shared ? 'Общий доступ · ' : job.private ? 'Ваше видео · ' : '';
   const title = element('h2');
@@ -539,6 +544,7 @@ $('backToMovie').onclick = () => {
   if (trail.length) renderView(trail.pop());
 };
 $('details').addEventListener('close', () => {
+  if (rankDialog.open) rankDialog.close();
   if ($('details').open) return;
   stopScene();
   currentView = null;
@@ -669,7 +675,16 @@ function sceneGallery(clips, view, personalized) {
     strip.append(b);
   });
   strip.hidden = clips.length < 2;
-  panel.append(video, error, controls, ranking, strip, actions);
+  panel.append(video, error, controls, ranking, strip);
+  if (clips.length > 1) panel.append(compareButton('compareScenes', 'Сравнить сцены', () => {
+    video.pause();
+    compareVideoOrder({items:clips, current:clips[selected], view, pick:index => {
+      choose(index, false);
+      revealThumb(strip, strip.children[index]);
+      strip.children[index].focus({preventScroll:true});
+    }});
+  }));
+  panel.append(actions);
   // Different uploads may reuse a clip ID. Restore both parts of the selection.
   const start = clips.findIndex(c => c.jobId === view.jobId && (!view.clipId || c.id === view.clipId));
   choose(Math.max(0, start), false);
@@ -1255,6 +1270,140 @@ function chooseMode(mode) {
 }
 $('personal').onclick = () => chooseMode('personal');
 $('plain').onclick = () => chooseMode('popular');
+
+// Compare two freshly ranked snapshots without changing the current viewing mode.
+const rankDialog = $('rankComparison');
+let rankRequest;
+rankDialog.addEventListener('close', () => {
+  if (rankDialog.open) return;
+  rankRequest?.abort();
+  rankRequest = null;
+  $('rankRows').replaceChildren();
+  $('rankRetry').onclick = null;
+});
+
+function compareVideoOrder({items, current, pick, view = null}) {
+  dismiss();
+  const scenes = !!view;
+  const title = scenes ? 'Порядок сцен' : 'Порядок видео';
+  const key = item => JSON.stringify(scenes ? [item.jobId, item.id] : [item.jobId]);
+  const active = new Map(items.map((item, index) => [key(item), index]));
+  const summary = $('rankSummary'), rows = $('rankRows'), retry = $('rankRetry');
+  $('rankTitle').textContent = title;
+  $('rankKind').textContent = scenes ? nameOf(view.movie) : 'Коллекция с клипами';
+  $('rankEntry').textContent = scenes ? 'Сцена' : 'Видео';
+  $('rankLabels').hidden = retry.hidden = true;
+  rows.replaceChildren();
+  if (!rankDialog.open) rankDialog.showModal();
+  rankDialog.scrollTop = 0;
+
+  async function load(mode, signal) {
+    if (scenes) {
+      const suffix = mode === 'popular' ? '?mode=popular' : '';
+      const {clips, personalized} = await api('/api/movies/' + encodeURIComponent(view.movie.id)
+        + '/clips' + suffix, {signal});
+      return {list: clips, personalized};
+    }
+    const data = await catalog({mode, q:'', genre:'', limit:1, signal});
+    return {list:data.showcase, personalized:data.videoRanking?.personalized};
+  }
+
+  async function compare() {
+    rankRequest?.abort();
+    const request = rankRequest = new AbortController();
+    const valid = () => request === rankRequest && rankDialog.open && (!scenes || $('details').open);
+    retry.hidden = true;
+    summary.textContent = 'Сравниваем позиции…';
+    rows.setAttribute('aria-busy','true');
+    try {
+      if (scenes) await sceneWrites;
+      if (!valid()) return;
+      const [personal, plain] = await Promise.all(['personal','popular'].map(mode => load(mode, request.signal)));
+      if (!valid()) return;
+      const positions = list => {
+        const result = new Map();
+        for (const [i,item] of list.entries()) {
+          const id = key(item);
+          // Several uploads of the same movie share a shelf rank. The gallery ranks clips separately.
+          const rank = scenes ? i + 1 : item.sourceRank;
+          if (!active.has(id) || result.has(id) || !Number.isSafeInteger(rank) || rank < 1)
+            throw new Error('Состав подборки изменился. Обновите страницу.');
+          result.set(id, rank);
+        }
+        if (result.size !== items.length) throw new Error('Состав подборки изменился. Обновите страницу.');
+        return result;
+      };
+      let before = positions(plain.list), after = positions(personal.list);
+      const shown = positions(items);
+      const showPlain = state.mode === 'popular';
+      const latest = showPlain ? before : after;
+      const changedSinceOpen = [...shown].some(([id, rank]) => latest.get(id) !== rank);
+      // A play or an edit in another tab may change the fresh response. Keep the
+      // visible order for this mode, so clicking a row still selects its stated rank.
+      if (showPlain) before = shown;
+      else after = shown;
+      const order = !showPlain && changedSinceOpen ? items : personal.list;
+      let changed = 0;
+      const fragment = document.createDocumentFragment();
+      for (const item of order) {
+        const id = key(item), index = active.get(id);
+        const rank = after.get(id), baseRank = before.get(id);
+        if (rank !== baseRank) changed++;
+        const row = button('rank-row', null, () => {
+          if (!valid()) return;
+          rankDialog.close();
+          pick(index);
+        });
+        row.dataset.job = item.jobId;
+        if (scenes) row.dataset.clip = item.id;
+        row.dataset.personal = rank;
+        row.dataset.plain = baseRank;
+        if (id === key(current)) row.setAttribute('aria-current','true');
+        const identity = element('span', 'rank-name');
+        const poster = imageFor(item);
+        poster.loading = 'lazy';
+        const copy = element('span', 'rank-copy');
+        copy.append(element('strong','',item.title));
+        const note = scenes
+          ? sceneTime(item.start) + ' – ' + sceneTime(item.end) + (item.seen ? ' · Просмотрено' : '')
+          : plural(item.count,'сцена','сцены','сцен') + (item.shared ? ' · Общий доступ' : '');
+        copy.append(element('small','',note));
+        identity.append(poster, copy);
+        const shift = movement({rank,baseRank}) || element('span','rank-even','—');
+        row.append(identity,element('b','rank-mine',rank),element('span','rank-before',baseRank),shift);
+        row.setAttribute('aria-label', item.title + '. ' + note + '. Для меня — место ' + rank
+          + ', без истории — ' + baseRank + '. ' + (scenes ? 'Выбрать сцену' : 'Показать видео'));
+        fragment.append(row);
+      }
+      summary.textContent = changed
+        ? 'Изменили позицию ' + changed + ' из ' + items.length
+          + (scenes ? ' сцен. Нажмите на сцену, чтобы выбрать её.' : ' видео. Нажмите на строку, чтобы открыть видео на полке.')
+        : personal.personalized
+          ? 'Оба порядка совпадают. Оценки и просмотры не изменили позиции.'
+          : 'Оба порядка совпадают. Оцените фильм или посмотрите клип, чтобы настроить рекомендации.';
+      if (changedSinceOpen) summary.append(' В текущем режиме показаны места при открытии. Чтобы учесть новые действия, обновите страницу.');
+      $('rankLabels').hidden = false;
+      rows.replaceChildren(fragment);
+    } catch (e) {
+      if (!valid()) return;
+      request.abort();
+      summary.textContent = errorText(e);
+      retry.hidden = false;
+    } finally {
+      if (valid()) rows.setAttribute('aria-busy','false');
+    }
+  }
+  retry.onclick = compare;
+  compare();
+}
+
+function compareButton(id, label, open) {
+  const trigger = button('compare-video',label,open);
+  trigger.id = id;
+  trigger.setAttribute('aria-haspopup','dialog');
+  trigger.prepend(icon('spark'));
+  return trigger;
+}
 
 function comparisonList(title, movies, personal) {
   const group = element('section');
