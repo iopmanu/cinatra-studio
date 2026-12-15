@@ -870,10 +870,12 @@ function diff(items) {
 const channelLabels = {
   ease: 'Сходство оценок (EASE)', collaborative: 'Общая аудитория', genre: 'Близкие жанры',
   neighbors: 'Зрители с похожим вкусом', returning: 'Выбор постоянных зрителей',
+  focus: 'Любимый жанр',
   forecast: 'Прогноз высоких оценок',
   recent: 'Новинки в MovieLens', popular: 'Популярное', discovery: 'Новые открытия', playable: 'С клипами'
 };
 const channelHints = {
+  focus: 'Любимый жанр определяем, когда несколько ваших положительных отметок указывают на один и тот же жанр.',
   forecast: 'По прошлым оценкам модель предсказывает, какие фильмы вам понравятся. Балл модели — только прогноз.',
   neighbors: 'Чем больше у вас общих любимых фильмов со зрителем, тем сильнее его выбор влияет на подборку.',
   returning: 'Фильмы, которые зрители высоко оценили спустя время после начала пользования MovieLens.',
@@ -881,6 +883,8 @@ const channelHints = {
 };
 function renderRetrieval({retrieval, videoRanking, clipsTotal}) {
   const panel = $('retrieval');
+  const channels = $('channels');
+  channels.replaceChildren();
   const valid = n => Number.isSafeInteger(n) && n >= 0;
   panel.hidden = !!state.q || !retrieval;
   if (panel.hidden) return;
@@ -891,8 +895,6 @@ function renderRetrieval({retrieval, videoRanking, clipsTotal}) {
     item.prepend(element('b', '', count(retrieval[key])));
     return item;
   }));
-  const channels = $('channels');
-  channels.replaceChildren();
   for (const entry of Array.isArray(retrieval.channels) ? retrieval.channels : []) {
     if (typeof entry?.id !== 'string' || !Object.hasOwn(channelLabels, entry.id) || !valid(entry.count) || !entry.count) continue;
     const {id,count:n} = entry;
@@ -901,7 +903,10 @@ function renderRetrieval({retrieval, videoRanking, clipsTotal}) {
     channel.append(element('b','',count(n)));
     channels.append(channel);
   }
-  if (channels.childElementCount) channels.append(element('small','','Один фильм может попасть в подборку по нескольким причинам.'));
+  if (channels.childElementCount) {
+    const note = element('small','','Один фильм может попасть в подборку по нескольким причинам.');
+    channels.append(note);
+  }
   const stats = $('videoStats');
   stats.hidden = !videoRanking || !['sources','films','scenes','selected'].every(k => valid(videoRanking[k]));
   if (!stats.hidden) {
@@ -941,7 +946,12 @@ function renderSummary(data) {
   } else if (!data.total) {
     text.textContent = 'Для этого жанра пока нет рекомендаций.';
   } else {
-    text.textContent = diff(data.items) + ' Стрелки показывают сдвиг относительно списка без истории.';
+    const genre = data.retrieval?.focusGenre;
+    const focused = !state.genre && Object.hasOwn(categories, genre) && data.retrieval.channels?.some(c => c.id === 'focus' && c.count > 0);
+    const matchCount = focused ? data.items.slice(0, 10).filter(m => m.genres.includes(genre)).length : 0;
+    text.textContent = matchCount
+      ? 'В первой десятке ' + plural(matchCount, 'фильм', 'фильма', 'фильмов') + ' в жанре «' + categories[genre] + '».'
+      : diff(data.items) + ' Стрелки показывают сдвиг относительно списка без истории.';
   }
   $('live').textContent = 'Показано ' + state.items.length + ' из ' + data.total + '. ' + text.textContent;
 }

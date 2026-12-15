@@ -113,6 +113,14 @@ def run(base):
         check('Eight likes activate forecast candidates in the full catalog',
               {m['id'] for m in history['profile'] if m['weight']==1}==set(liked_ids)
               and type(forecast) is int and forecast>0)
+        check('Consistent animation likes add a separate genre source and visible titles',
+              history['retrieval'].get('focusGenre')=='Animation'
+              and 0<sources.get('focus',0)<=64
+              and sum('Animation' in m['genres'] for m in history['items'][:10])>=3)
+        common=films(mode='popular')
+        check('Neutral mode has no favorite genre',
+              not common['retrieval'].get('focusGenre') and
+              all(row['id']!='focus' for row in common['retrieval']['channels']))
         check('Peer, returning and release-year candidates reach the mixer',
               all(0<sources.get(name,0)<=cap for name,cap in [('neighbors',128),('returning',64),('recent',64)]))
         check('No repeats across personalized pages with a longer profile',
