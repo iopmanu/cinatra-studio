@@ -98,3 +98,29 @@ test('A structurally valid response from a different engine fails closed',async(
   }));
   await assert.rejects(s.movies(),{status:503});
 });
+
+test('Similar films use the seed alone and cannot be confused with a personal top ten',async()=>{
+  const item={id:'1',title:'Toy Story',genres:[],sourceScore:.65};
+  const request=async (url,{body})=>{
+    const params=JSON.parse(body);
+    assert.deepEqual(params,{similarTo:'2571',limit:10});
+    return Response.json({engine:'cinatra-core/movies-v2',similarTo:'2571',available:true,
+      total:1,genres:[],items:[item]});
+  };
+  const client=createRanker('http://test',request);
+  const result=await client.movies({similarTo:'2571',limit:10,signals:[{id:'1',weight:-1}]});
+  assert.equal(result.items[0].ruTitle,'История игрушек');
+  const stale=createRanker('http://test',async()=>Response.json({
+    engine:'cinatra-core/movies-v2',available:true,total:1,genres:[],items:[item]
+  }));
+  await assert.rejects(stale.movies({similarTo:'2571'}),{status:503});
+});
+
+test('Watchlist metadata is ordered by requested ID even if the ranker reorders it',async()=>{
+  const client=createRanker('http://test',async()=>Response.json({
+    engine:'cinatra-core/movies-v2',available:true,total:2,genres:[],items:
+    ['1','2'].map(id=>({id,title:'Film '+id,genres:[],sourceScore:.6}))
+  }));
+  assert.deepEqual((await client.lookupMovies(['2','1','3'])).map(f=>f.id),['2','1']);
+  assert.deepEqual((await client.lookupMovies(['1','2'])).map(f=>f.id),['1','2']);
+});

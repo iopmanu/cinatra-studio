@@ -1,10 +1,12 @@
 import {createServer} from 'node:http';
+import {finished} from 'node:stream/promises';
 import {DatabaseSync} from 'node:sqlite';
 import {createReadStream, existsSync, readFileSync, mkdirSync, rmSync, statSync} from 'node:fs';
 import {writeFile} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {randomBytes, randomUUID,createHash} from 'node:crypto';
 import {resolve,join,extname} from 'node:path';
+import {renderPromo} from './promo.mjs';
 import {candidate,createRanker} from './ranker.mjs';
 import {eventTypes,movieProfile,activeSelections} from './catalog.mjs';
 
@@ -238,7 +240,7 @@ async function getClips(jobs,owner,mode){
     opinionCount:opinions.length,clips};
 }
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.jpg':'image/jpeg',
-  '.mp4':'video/mp4','.gif':'image/gif','.zip':'application/zip','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp'};
+  '.csv':'text/csv; charset=utf-8','.mp4':'video/mp4','.gif':'image/gif','.zip':'application/zip','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp'};
 function sendFile(req,res,path){
   ensure(existsSync(path)&&statSync(path).isFile(),404,'Нет файла.');
   const size=statSync(path).size;
@@ -257,6 +259,34 @@ function sendFile(req,res,path){
   const stream=createReadStream(path,{start,end});
   res.once('close',()=>stream.destroy());
   stream.on('error',()=>res.destroy()).pipe(res);
+}
+// Bound CPU and RAM for interactive exports independently of the upload queue.
+const exporting=new Set();
+async function sendPromo(req,res,owner,jobId){
+  const {cuts}=await json(req);
+  const job=getJob(owner,jobId);
+  ensure(job,404,'Нет такой загрузки.');
+  ensure(job.status==='ready',409,'Подождите завершения анализа.');
+  ensure(!exporting.has(owner),429,'Промо уже собирается. Дождитесь окончания экспорта.');
+  ensure(exporting.size<2,429,'Оба места для сборки заняты. Повторите через минуту.');
+  exporting.add(owner);
+  const controller=new AbortController();
+  const disconnect=()=>controller.abort();
+  res.once('close',disconnect);
+  try{
+    const {data,durationMs}=await renderPromo({cuts,clips:load(jobId).clips,folder:folder(jobId),signal:controller.signal});
+    if(res.destroyed)return;
+    ensure(getJob(owner,jobId)?.status==='ready',404,'Видео уже удалено.');
+    res.writeHead(200,{'content-type':'video/mp4','content-length':data.length,
+      'content-disposition':'attachment; filename="cinatra-promo.mp4"',
+      'x-promo-duration-ms':String(durationMs)});
+    res.end(data);
+    // A slow download still owns its output buffer. Keep the slot until it drains.
+    try{await finished(res,{cleanup:true})}catch(err){if(!res.destroyed)throw err}
+  }finally{
+    res.off('close',disconnect);
+    exporting.delete(owner);
+  }
 }
 const server=createServer(async(req,res)=>{
   function reply(value,status=200){
@@ -283,6 +313,19 @@ const server=createServer(async(req,res)=>{
       return reply({status:ready?'ok':'degraded',ranker:ready,demo:!!demoMeta()},ready?200:503);
     }
     if(route==='/api/movies'&&read)return reply(await discover(owner,url.searchParams));
+    if(route==='/api/movies/saved' && read){
+      const ids=(url.searchParams.get('ids')||'').split(',');
+      ensure(ids.length<=100 && new Set(ids).size===ids.length && ids.every(id=>/^[1-9]\d{0,9}$/.test(id)),
+        400,'Укажите от одного до ста разных фильмов.');
+      return reply({items:await client.lookupMovies(ids)});
+    }
+    if(route==='/api/movies/similar' && read){
+      const id=url.searchParams.get('id');
+      ensure(id&&/^[1-9]\d{0,9}$/.test(id),400,'Укажите фильм из каталога.');
+      ensure(await client.source(id),404,'Фильм не найден в каталоге.');
+      const {items}=await client.movies({similarTo:id,limit:10});
+      return reply({items});
+    }
     if(route==='/api/movies/signals'&&method==='POST'){
       const {id,weight}=await json(req);
       ensure(typeof id==='string'&&/^[1-9]\d{0,9}$/.test(id)&&[-1,0,1].includes(weight),400,'Проверьте фильм и оценку.');
@@ -307,6 +350,8 @@ const server=createServer(async(req,res)=>{
     if(route==='/api/jobs' && read)return reply({jobs:listJobs(owner)});
     if(route==='/api/feed' && read) return reply(await getClips(listJobs(owner).filter(j=>j.status==='ready'),owner,'feed'));
     if(route==='/api/jobs' && method==='POST')return reply(await upload(req,owner),202);
+    const promo=/^\/api\/jobs\/([a-z0-9-]+)\/promo$/.exec(route);
+    if(promo && method==='POST')return await sendPromo(req,res,owner,promo[1]);
     const jobUrl=/^\/api\/jobs\/([a-z0-9-]+)(\/clips)?$/.exec(route);
     if(jobUrl){
       const job=getJob(owner,jobUrl[1]);
@@ -344,7 +389,7 @@ const server=createServer(async(req,res)=>{
     if (read && ['/feed','/movies'].includes(route)){res.writeHead(302,{location:route+'/'+url.search});return res.end();}
     if (read && env.COURSE_DIR && route==='/course/'){res.writeHead(302,{location:'/course'});return res.end();}
     if(read && env.COURSE_DIR && route==='/demo.html')res.setHeader('content-security-policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:");
-    if(read && env.COURSE_DIR && ['/demo.html','/demo.gif','/CINATRA.zip','/course/','/course','/demo.mp4','/semester.zip','/catalog.mp4','/defense.mp4','/studio.zip'].includes(route)){
+    if(read && env.COURSE_DIR && ['/promo.mp4','/promo.csv','/demo.html','/demo.gif','/CINATRA.zip','/course/','/course','/demo.mp4','/semester.zip','/catalog.mp4','/defense.mp4','/studio.zip'].includes(route)){
       return sendFile(req,res,join(env.COURSE_DIR,route.startsWith('/course')?'index.html':route.slice(1)));
     }
     if(read && /^\/(?:(?:feed|movies)\/)?(?:[\w-]+\.(?:js|css|html|svg|webp|woff2))?$/.test(route)){
@@ -354,7 +399,7 @@ const server=createServer(async(req,res)=>{
     ensure(false,404,'Страница не найдена.');
   }catch(e){
     if(!e.status)console.error('Request failed',e.message);
-    if(!res.headersSent)reply({error:e.status?e.message:'Внутренняя ошибка. Попробуйте ещё раз.'},e.status||500);
+    if(!res.destroyed&&!res.headersSent)reply({error:e.status?e.message:'Внутренняя ошибка. Попробуйте ещё раз.'},e.status||500);
   }
 });
 server.listen(Number(env.PORT||3000),env.HOST||'127.0.0.1',()=>console.log('CINATRA Studio',server.address()));

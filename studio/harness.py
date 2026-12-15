@@ -15,7 +15,7 @@ class Client:
             headers = {'Content-Type':'application/json'}
         req = http.Request(self.base + route, method=method, data=obj, headers=headers or {})
         try:
-            r = self.session.open(req, timeout=60)
+            r = self.session.open(req, timeout=135)
         except urllib.error.HTTPError as e:
             r = e
         with r:
@@ -75,6 +75,11 @@ def run(base, sample, check_source):
             c=clips[0]
             b.call(c['src'],expected=404)
             check('Cross-session isolation',True)
+            cuts = [{'id': x['id'], 'inMs': 0, 'outMs': 500} for x in clips[:3]]
+            b.call(route+'/promo','POST',{'cuts':cuts},404)
+            check('Only the upload owner can render the selection',True)
+            mp4 = a.call(route+'/promo','POST',{'cuts':cuts})
+            check('Three-cut promotion from a new upload', isinstance(mp4, bytes) and b'ftyp' in mp4[:32])
             preview=a.call(c['src'],expected=206,headers={'Range':'bytes=0-31'})
             check('Video range and thumbnail',b'ftyp' in preview and a.call(c['poster'])[:2]==b'\xff\xd8')
             feed=route+'/clips?mode=feed'
