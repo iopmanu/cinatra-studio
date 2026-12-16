@@ -16,14 +16,14 @@
 
 ## Проверка
 
-На свежем стенде с демокаталогом выполните браузерные сценарии в изолированных профилях. [Подготовка окружения](tests/browser/README.md).
+Используйте отдельный тестовый стенд с демокаталогом и MovieLens. Для Compose запустите его с `STUDIO_PORT=3099`. Из папки `studio` выполните сценарии в изолированных профилях. [Подготовка окружения](tests/browser/README.md).
 
 ```sh
 node --test pages.test.mjs
 out="$(mktemp -d)"
 for t in pagination feed-hide funnel
 do
-  python tests/browser/"$t".py --base http://127.0.0.1:3000 --out "$out"
+  python tests/browser/"$t".py --base http://127.0.0.1:3099 --out "$out"
 done
 ```
 
