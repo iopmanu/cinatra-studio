@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101113">
+  <link rel="icon" href="data:,">
+  <title>CINATRA · Наблюдение за сессией</title>
+  <link rel="stylesheet" href="./pilot.css">
+  <script defer src="./pilot.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap header">
+      <div class="brand"><i></i>CINATRA</div>
+      <span class="section-name">Исследование</span>
+      <span id="code" class="mono"></span>
+      <button id="reset" class="quiet" hidden>Стереть сессию</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <p id="storage" class="warning" role="alert" hidden>Браузер не разрешает сохранить черновик. Не обновляйте страницу до скачивания файлов.</p>
+    <ol id="path" aria-label="Этапы исследования">
+      <li>Согласие</li><li>Редактор</li><li>Проверка</li><li>Зритель</li>
+    </ol>
+    <h1 id="heading" tabindex="-1">Сессия с редактором</h1>
+    <div id="intro" class="columns">
+      <section class="card">
+        <div class="label">Зачитайте участнику</div>
+        <blockquote>Мы проверяем, что в интерфейсе понятно, а где возникают вопросы. Основная задача займёт около десяти минут. После неё по желанию можно попробовать выбрать фильм. В любой момент можно остановиться. Можно ли вести обезличенные заметки без записи экрана и голоса?</blockquote>
+        <p>До начала расскажите об обработке данных в студии. Если человек откажется, закройте эту вкладку без записей.</p>
+        <details>
+          <summary>Какие данные хранит студия</summary>
+          <p>Студия узнаёт браузер по случайному cookie. Видео удаляется после анализа, клипы загрузки и её события доступны до суток. История примеров и оценки хранятся до семи дней, отправленные отзывы — до 30 дней. Список «Посмотреть позже» остаётся в браузере до очистки.</p>
+        </details>
+        <div class="divider">
+          <label class="check"><input type="checkbox" id="consent">Участник согласился на обезличенные заметки</label>
+          <button id="prepare" class="primary" disabled>Перейти к заданию <span aria-hidden="true">→</span></button>
+        </div>
+      </section>
+      <aside class="card prep">
+        <div class="label">Только для модератора</div>
+        <h2>Подготовка</h2>
+        <ul>
+          <li>Приготовьте минутное видео «Земля с орбиты» в файле <code>proxy.mp4</code>.</li>
+          <li>Откройте студию в чистом профиле. Для задания зрителю понадобится второй профиль. В новой вкладке история общая.</li>
+          <li>Держите этот экран у себя. Исключите из заметок имена, контакты и личные предпочтения.</li>
+        </ul>
+        <a href="/?training=1" target="_blank" rel="noopener noreferrer">Репетиция на готовых сценах <span aria-hidden="true" class="out">→</span></a>
+        <p class="hint">Репетиция имитирует анализ. Для исследования используйте обычную студию с новой загрузкой.</p>
+      </aside>
+    </div>
+
+    <div id="editor" hidden>
+      <section class="card">
+        <div class="between"><div class="label">Задание участнику</div><a href="/" target="_blank" rel="noopener noreferrer">Открыть студию <span aria-hidden="true" class="out">→</span></a></div>
+        <blockquote>Представьте, что вы готовите короткий анонс «Земли с орбиты». Из полученного минутного ролика выберите три разных плана. Передайте монтажёру файл, по которому он найдёт их в исходнике. Покажите, как вы убедились, что выбрали нужные моменты. По возможности говорите вслух, что ожидаете после своих действий.</blockquote>
+        <p>Запустите таймер после чтения. Остановите его, когда участник откроет скачанный файл или прекратит попытку. Ожидание анализа входит в замер.</p>
+      </section>
+      <section class="timer card">
+        <div><div id="clockState" class="label" role="status"></div><div id="time" class="mono" role="timer">00:00</div></div>
+        <div class="actions">
+          <button id="toggle" class="primary">Старт</button>
+          <button id="stop" disabled>Стоп</button>
+        </div>
+      </section>
+      <section id="observation" class="card" hidden>
+        <h2>Во время попытки</h2>
+        <p>При паузе спросите «Что вы сейчас ищете?». Если дальше нужна помощь, запишите подсказку дословно.</p>
+        <label>Где возникло затруднение<textarea maxlength="1600" data-key="where_stuck" rows="2"></textarea></label>
+        <div class="between"><label for="help">Что подсказали</label><button id="hint" class="quiet">+ Отметить время</button></div>
+        <textarea maxlength="1600" data-key="help_given" id="help" rows="2"></textarea>
+      </section>
+    </div>
+
+    <div id="review" hidden>
+      <div class="columns">
+        <section class="card">
+          <h2>Файл участника</h2>
+          <p>Выберите CSV, который передал участник. Проверка идёт в этом браузере. В черновик попадут только проверенные строки или причина ошибки. Имя файла не сохраняется.</p>
+          <div class="actions">
+            <label class="file button">Выбрать CSV<input type="file" id="file" aria-label="Выбрать CSV" accept=".csv,text/csv"></label>
+            <button id="noFile" class="quiet">Файла нет</button>
+          </div>
+          <div id="verdict" role="status"></div>
+          <div id="clipTable" hidden>
+            <table>
+              <thead><tr><th>Сцена</th><th>От, с</th><th>До, с</th><th>Балл</th></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <label id="countField" hidden>Сколько разных сцен выбрано на экране
+            <input type="number" inputmode="numeric" data-key="distinct" min="0" max="12" step="1" placeholder="Если известно">
+          </label>
+          <p class="hint">Для «Земли с орбиты» нужны три строки с разными номерами и интервалами в пределах 60 секунд. Проверка файла не оценивает качество монтажа.</p>
+        </section>
+        <section class="card">
+          <h2>Проверка по экрану</h2>
+          <p>Зафиксируйте только то, что удалось проверить.</p>
+          <div id="checks"></div>
+          <label>Подсказывали ли вы участнику?
+            <select data-key="assisted" id="assisted"><option value="">Выберите ответ</option><option value="no">Нет</option><option value="yes">Да</option></select>
+          </label>
+          <p class="hint">Если записана подсказка, попытку засчитываем как прохождение с помощью.</p>
+          <label>Ожидание анализа, с
+            <input type="number" data-key="wait" min="0" step="1" inputmode="numeric" placeholder="Если замеряли">
+          </label>
+        </section>
+      </div>
+      <section class="card">
+        <h2>Разбор попытки</h2>
+        <details>
+          <summary>Вопросы участнику</summary>
+          <ul>
+            <li>Почему вы остановились именно на этих сценах?</li>
+            <li>Как вы поняли, что означают баллы рядом со сценами?</li>
+            <li>В какой момент вы сомневались, что делать дальше?</li>
+            <li>Что ещё понадобилось бы монтажёру?</li>
+          </ul>
+        </details>
+        <div class="fields">
+          <label>Где возникло затруднение<textarea data-key="where_stuck" rows="3" maxlength="1600"></textarea></label>
+          <label>Дословная подсказка<textarea data-key="help_given" rows="3" maxlength="1600"></textarea></label>
+          <label>Пересказ отзыва<textarea data-key="paraphrased_feedback" rows="3" maxlength="1600"></textarea></label>
+          <label>Изменение и повторная проверка<textarea data-key="proposed_change" rows="3" maxlength="1600"></textarea></label>
+        </div>
+        <label>Результат повторной попытки, если она была<textarea data-key="retest" rows="2" maxlength="1600"></textarea></label>
+        <div class="divider">
+          <p id="outcome" role="status"></p>
+          <button id="lockEditor" class="primary">Зафиксировать результат</button>
+          <p class="hint">После фиксации ответы редактора доступны только для чтения. Неудачную попытку тоже можно сохранить.</p>
+        </div>
+      </section>
+    </div>
+
+    <section id="result" class="card" hidden>
+      <div class="label">Редактор · <span id="totalTime"></span></div>
+      <h2 id="summary"></h2>
+      <p id="detail"></p>
+      <div class="actions">
+        <button class="primary" id="exportEditor">Скачать строку CSV</button>
+        <button id="exportJson">Скачать протокол JSON</button>
+      </div>
+      <p class="hint">CSV содержит только наблюдение за редактором. В JSON входят подробная проверка и текущие заметки о зрителе. Храните файлы в закрытой папке.</p>
+      <details><summary>Посмотреть запись редактора</summary><dl id="snapshot"></dl></details>
+    </section>
+    <section id="viewerIntro" class="card" hidden>
+      <div class="label">По желанию · около 5 минут</div>
+      <h2>Задание для зрителя</h2>
+      <p>Попросите отдельное согласие и подготовьте второй чистый профиль. Перед действием спросите, чего человек ожидает, а после — что изменилось. Не записывайте названия выбранных фильмов.</p>
+      <label class="check"><input type="checkbox" id="viewerConsent">Участник согласился продолжить</label>
+      <div class="actions">
+        <button id="beginViewer" class="primary" disabled>Начать вторую часть</button>
+        <button id="skipViewer">Завершить без неё</button>
+      </div>
+    </section>
+    <div id="viewer" hidden>
+      <section class="card">
+        <div class="between"><h2>Выбор фильма</h2><a href="/movies/" target="_blank" rel="noopener noreferrer">Открыть каталог <span aria-hidden="true" class="out">→</span></a></div>
+        <p>Открывайте ссылку в отдельном чистом профиле. Уточняйте ожидания до действия. Если участник сомневается перед сбросом, остановите его.</p>
+        <div class="fields">
+          <label>Устройство и версия стенда<input type="text" maxlength="140" data-key="device"></label>
+          <label>Состояние профиля и доступность клипов<input type="text" maxlength="200" data-key="initial"></label>
+        </div>
+      </section>
+      <div id="viewerTasks"></div>
+      <section class="card">
+        <h2>Итог второй части</h2>
+        <label>Что наблюдали и как участник это объяснил<textarea maxlength="1600" rows="2" data-key="viewerFacts"></textarea></label>
+        <label>Как это трактует команда<textarea maxlength="1600" rows="2" data-key="interpretation"></textarea></label>
+        <label>Что изменить и как проверить<textarea maxlength="1600" rows="2" data-key="next"></textarea></label>
+        <p id="viewerStatus" role="status"></p>
+        <button class="primary" id="finishViewer">Завершить и скачать JSON</button>
+      </section>
+    </div>
+    <p class="hint" id="privacy">Обезличенные заметки хранятся только в этой вкладке до сброса или её закрытия. Выгруженные файлы останутся на устройстве.</p>
+  </main>
+  <dialog id="confirm" aria-labelledby="question">
+    <h2 id="question">Стереть черновик сессии?</h2>
+    <p>В этой вкладке исчезнут таймер, заметки и результаты проверки. Скачанные файлы сохранятся.</p>
+    <div class="actions"><button id="cancel">Отмена</button><button id="erase" class="danger">Стереть</button></div>
+  </dialog>
+</body>
+</html>

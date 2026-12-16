@@ -1,0 +1,218 @@
+import {aliasIds,localized,MAX_MOVIE_SIGNALS} from './catalog.mjs';
+import {MAX_PAGE,MAX_EXCLUSIONS} from './pages.mjs';
+
+// This is the only HTTP boundary with the Java service. No user IDs, cookies,
+// video frames, private notes or arbitrary URLs are sent across it.
+const failure=()=>Object.assign(new Error('Сервис рекомендаций временно недоступен. Повторите запрос.'),{status:503});
+const validId=id=>typeof id==='string'&&/^[1-9]\d{0,9}$/.test(id);
+const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
+function requireReply(ok){if(!ok)throw failure()}
+const sceneId=id=>typeof id==='string'&&id.length<=256&&id.trim().length>0;
+const idList=ids=>Array.isArray(ids)&&ids.length<=MAX_EXCLUSIONS&&ids.every(sceneId)&&new Set(ids).size===ids.length;
+function scenePage({limit,excludedIds,blockedGroups,focus}){
+  requireReply(Number.isInteger(limit)&&limit>=1&&limit<=MAX_PAGE&&idList(excludedIds)&&
+    idList(blockedGroups)&&(focus===null||sceneId(focus)));
+  return {limit,excludedIds,blockedGroups,focus};
+}
+function checkScenePage(result,page,candidates,pending){
+  const blocked=new Set(page.blockedGroups),excluded=new Set(page.excludedIds),groups=new Set();
+  let eligible=0;
+  for(const c of candidates){
+    const key=c.movieId?'movie:'+c.movieId:'file:'+c.sourceId;
+    if(!blocked.has(key))groups.add(key);
+    if(blocked.has(key)||(page.focus!==null&&c.sourceId!==page.focus)){
+      pending.delete(c.id);
+      continue;
+    }
+    eligible++;
+    if(excluded.has(c.id))pending.delete(c.id);
+  }
+  // Java also removes overlapping cuts. The raw candidate count is an upper bound.
+  const {total,hasMore}=result.page??{},count=result.items.length;
+  requireReply(Number.isSafeInteger(total)&&total>=count&&total<=eligible&&
+    (eligible===0||total>0)&&typeof hasMore==='boolean'&&count<=page.limit);
+  if(hasMore)requireReply(count===page.limit&&total>count&&pending.size>count);
+  else requireReply(total-count<=eligible-pending.size);
+  requireReply(result.slate.sources.every(s=>groups.delete(s.key))&&!groups.size);
+}
+const learnedPath='/v2/movies/learned';
+const previewLimit=10;
+const positiveInt=n=>Number.isSafeInteger(n)&&n>0;
+function previewItems(page,rated,timed){
+  const {policy,pool,total,items}=page;
+  requireReply(timed?['learned','arrivals','implicit','unknown'].includes(policy):policy==='no-times');
+  requireReply(Number.isSafeInteger(pool)&&pool>=0&&pool===total&&items.length===Math.min(pool,previewLimit));
+  const seen=new Set(rated),positions=new Set();
+  return items.map(({rank,movie},index)=>{
+    const {id,title,year,genres,ratingsCount,rating,sourceScore,score,reason,
+      reasonMovieId,reasonCount,baseRank,rank:before,channels}=movie;
+    requireReply(rank===index+1&&validId(id)&&!seen.has(id)&&positiveInt(before)&&before<=pool
+      &&!positions.has(before)&&(policy==='learned'||before===rank)&&positiveInt(baseRank)
+      &&typeof title==='string'&&title.trim()&&(year==null||positiveInt(year))
+      &&Array.isArray(genres)&&genres.every(g=>typeof g==='string')
+      &&Number.isSafeInteger(ratingsCount)&&ratingsCount>=0
+      &&(rating==null||Number.isFinite(rating)&&rating>=0&&rating<=5)
+      &&unit(sourceScore)&&unit(score)&&typeof reason==='string'
+      &&(reasonMovieId==null||rated.has(reasonMovieId))&&(reasonCount==null||positiveInt(reasonCount))
+      &&Array.isArray(channels)&&channels.length&&channels.every(c=>typeof c==='string'&&c.length));
+    seen.add(id);
+    positions.add(before);
+    return {rank,movie:localized({id,title,year,genres,ratingsCount,rating,sourceScore,score,reason,
+      reasonMovieId,reasonCount,baseRank,rank:before,channels})};
+  });
+}
+export function encodeVector(values){
+  if(!values?.length)return '';
+  if(values.length!==512||!values.every(Number.isFinite))throw new Error('Invalid CLIP vector');
+  const scale=Math.max(...values.map(Math.abs))||1;
+  return Buffer.from(Int8Array.from(values,v=>Math.round(127*v/scale)).buffer).toString('base64');
+}
+// Analysis vectors are immutable after parsing. Their identity is local to one analysis,
+// unlike scene labels such as c01, which can recur across private jobs.
+// Evicting or deleting an analysis also releases the keys in this weak cache.
+const encodedVectors=new WeakMap();
+function packedVector(values){
+  if(!values?.length)return '';
+  const hit=encodedVectors.get(values);
+  if(hit!==undefined)return hit;
+  const encoded=encodeVector(values);
+  encodedVectors.set(values,encoded);
+  return encoded;
+}
+export function candidate(job,c,mode) {
+  const vector=key=>mode==='feed'?packedVector(c[key]):'';
+  return {id:job.id+':'+c.id,sourceId:job.id,movieId:job.source?.id||job.sourceId||null,
+    genres:job.source?.genres??[],sourceScore:job.source?.score??.5,start:c.start,end:c.end,
+    quality:c.quality,appeal:c.appeal,image:vector('imageEmbedding'),
+    video:vector('videoEmbedding'),text:vector('textEmbedding')};
+}
+
+export function createRanker(url,request=fetch){
+  async function invoke(path,payload,validate){
+    try{
+      const response=await request(url+path,{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify(payload),signal:AbortSignal.timeout(6000)});
+      if(!response.ok)throw new Error('HTTP '+response.status);
+      const result=await response.json();
+      const engine={'/v2/movies':'cinatra-core/movies-v2','/v2/draft':'cinatra-core/draft-v1',
+        [learnedPath]:'cinatra-core/movies-learned-v1',
+        '/v2/clips':'cinatra-core/scenes-v2'}[path];
+      requireReply(result.engine===engine&&Array.isArray(result.items));
+      validate(result);
+      return result;
+    }catch(e){
+      console.warn('Ranker '+path,path===learnedPath?'Preview unavailable':e.message);
+      throw failure();
+    }
+  }
+  async function learned({signals,ageSeconds,gapSeconds}){
+    requireReply(Array.isArray(signals)&&signals.length>0&&signals.length<=MAX_MOVIE_SIGNALS);
+    const rated=new Set();
+    const votes=signals.map(s=>{
+      requireReply(validId(s?.id)&&!rated.has(s.id)&&[1,-1].includes(s.weight));
+      rated.add(s.id);
+      return {id:s.id,weight:s.weight};
+    });
+    const payload={signals:votes,limit:previewLimit};
+    const timed=ageSeconds!==undefined||gapSeconds!==undefined;
+    if(timed){
+      requireReply(Number.isSafeInteger(ageSeconds)&&Number.isSafeInteger(gapSeconds)
+        &&gapSeconds>=0&&gapSeconds<=ageSeconds&&ageSeconds<=7*86400);
+      Object.assign(payload,{ageSeconds,gapSeconds});
+    }
+    const {policy,pool,items}=await invoke(learnedPath,payload,page=>{
+      page.items=previewItems(page,rated,timed);
+    });
+    return {policy,pool,items};
+  }
+  async function movies({query='',limit=24,offset=0,genre='',signals=[],lookup=[],mode='personal',similarTo=null,eligibleIds,channel}={}){
+    const aliases=!similarTo&&query?aliasIds(query):[];
+    const constrained=Array.isArray(eligibleIds);
+    if(constrained&&aliases.length){
+      eligibleIds=eligibleIds.filter(id=>aliases.includes(id));
+      query='';
+    }
+    const params=similarTo?{similarTo,limit}:!constrained&&aliases.length
+      ? {query:'',genre:'',signals:[],mode:'popular',limit:60,offset:0,lookup:aliases}
+      : {query,limit,offset,genre,eligibleIds,channel,signals:signals.map(({id,weight})=>({id,weight})),lookup,mode};
+    const data=await invoke('/v2/movies',params,r=>{
+      requireReply(typeof r.available==='boolean'&&Array.isArray(r.genres)&&Number.isInteger(r.total)
+        &&r.items.length<=Math.max(params.limit,params.lookup?.length??0));
+      if(similarTo)requireReply(r.similarTo===similarTo);
+      const seen=new Set();
+      for(const m of r.items){
+        requireReply(validId(m.id)&&(!constrained||eligibleIds.includes(m.id))&&m.id!==similarTo&&!seen.has(m.id)&&typeof m.title==='string'
+          &&Array.isArray(m.genres)&&unit(m.sourceScore));
+        if(channel)requireReply(Array.isArray(m.channels)&&m.channels.includes(channel));
+        seen.add(m.id);
+      }
+    });
+    if(!constrained&&aliases.length){
+      const rows=data.items.filter(m=>!genre||m.genres.includes(genre));
+      data.total=rows.length;
+      data.items=rows.slice(offset,offset+limit).map((m,i)=>({...m,rank:offset+i+1,
+        baseRank:offset+i+1,reason:'Совпадение с русским названием'}));
+    }
+    data.items=data.items.map(localized);
+    return data;
+  }
+
+  const cache=new Map();
+  async function lookupMovies(ids){
+    const keys=[...new Set(ids.filter(validId))];
+    const missing=keys.filter(id=>!cache.has(id));
+    for(let i=0;i<missing.length;i+=100){
+      const lookup=missing.slice(i,i+100);
+      const {items,available}=await movies({lookup});
+      if(!available)break;
+      for(const id of lookup){
+        // Cache catalogue metadata only. Never cache a user's recommendations.
+        if(cache.size>=1024)cache.delete(cache.keys().next().value);
+        cache.set(id,items.find(m=>m.id===id)??null);
+      }
+    }
+    return keys.map(id=>cache.get(id)).filter(Boolean);
+  }
+  async function source(id){
+    const [m]=await lookupMovies([id]);
+    return m?{id:m.id,title:m.title,ruTitle:m.ruTitle,year:m.year,genres:m.genres,score:m.sourceScore,ratingsCount:m.ratingsCount}:null;
+  }
+  async function scenes(mode,candidates,rows,preferences,{movieOrder,context=[],page}={}){
+    const pending=new Set(candidates.map(c=>c.id)),now=Date.now();
+    const references=new Set(context.map(c=>c.id));
+    const events=rows.map(e=>({id:e.jobId+':'+e.clipId,type:e.type,
+      ageSec:Math.max(0,Math.floor((now-e.at)/1000))})).filter(e=>pending.has(e.id)||references.has(e.id));
+    if(page)requireReply(mode==='feed'&&Array.isArray(movieOrder));
+    const window=page?scenePage(page):undefined;
+    return invoke('/v2/clips',{mode,candidates,events,preferences,movieOrder,context,page:window},r=>{
+      if(movieOrder){
+        requireReply(Array.isArray(r.slate?.sources)&&r.slate.sources.every(s=>
+          typeof s.key==='string'&&typeof s.reason==='string')&&
+          ['shortlist','finalists','selected'].every(k=>Number.isSafeInteger(r.slate[k])&&r.slate[k]>=0));
+      }
+      if(window)checkScenePage(r,window,candidates,pending);
+      else requireReply(r.items.length>0);
+      for(const m of r.items)requireReply(pending.delete(m.id)&&unit(m.score)
+        &&Number.isFinite(m.affinity)&&Math.abs(m.affinity)<=1&&Number.isInteger(m.seen)&&m.seen>=0
+        &&typeof m.reason==='string'&&typeof m.selected==='boolean'&&typeof m.disliked==='boolean');
+    });
+  }
+  async function draft(payload){
+    return invoke('/v2/draft',payload,r=>{
+      requireReply(r.items.length===3&&r.targetMs===payload.targetMs);
+      const pending=new Set(payload.locked),available=new Map(payload.candidates.map(c=>[c.id,c]));
+      let sum=0,last=0;
+      for(const item of r.items){
+        const {id,inMs,outMs,score,reason,speechCut}=item;
+        const c=available.get(id);
+        requireReply(c&&!payload.excluded.includes(id)&&c.start>=last&&unit(score)
+          &&typeof reason==='string'&&typeof speechCut==='boolean'&&Number.isInteger(inMs)&&inMs>=0
+          &&Number.isInteger(outMs)&&outMs-inMs>=500&&outMs<=Math.round((c.end-c.start)*1000));
+        pending.delete(id);available.delete(id);
+        last=c.end;sum+=outMs-inMs;
+      }
+      requireReply(pending.size===0&&sum===r.durationMs&&sum<=r.targetMs);
+    });
+  }
+  return {source,lookupMovies,movies,learned,scenes,draft};
+}

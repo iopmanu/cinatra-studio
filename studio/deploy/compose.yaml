@@ -1,0 +1,82 @@
+name: cinatra-studio
+
+services:
+  ranker:
+    build:
+      context: .
+      dockerfile: Ranker.Dockerfile
+      additional_contexts:
+        java_src: ${CINATRA_RANKER_REPO:-../../../ranker}
+    environment:
+      CLIP_RANKER_HOST: 0.0.0.0
+      CINATRA_MOVIELENS: /catalog
+    volumes:
+      - type: bind
+        source: ${CINATRA_MOVIELENS:-./empty}
+        target: /catalog
+        read_only: true
+    networks: [ranking]
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Web.Dockerfile
+    depends_on:
+      ranker:
+        condition: service_healthy
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3000"
+      STUDIO_DIR: /data
+      PUBLICATION_DELAY_MS: ${PUBLICATION_DELAY_MS:-60000}
+      STUDIO_DEMO: /app/studio/demo
+      DEMO_TITLE: ${DEMO_TITLE:-Земля с орбиты}
+      RANK_URL: http://ranker:8791
+      STUDIO_SHOWCASE: /app/studio/showcase
+      CINATRA_MODELS: /app/models
+      CINATRA_SPEECH: /app/speech
+      PYTHON: /usr/local/bin/python
+    ports:
+      - "127.0.0.1:${STUDIO_PORT:-3000}:3000"
+    networks: [default, ranking]
+    volumes:
+      - state:/data
+      - type: bind
+        source: ${CINATRA_SPEECH:-./empty}
+        target: /app/speech
+        read_only: true
+      - type: bind
+        source: ${STUDIO_DEMO:-../demo}
+        target: /app/studio/demo
+        read_only: true
+      - type: bind
+        source: ${STUDIO_SHOWCASE:-../showcase}
+        target: /app/studio/showcase
+        read_only: true
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=768m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 15s
+
+networks:
+  ranking:
+    internal: true
+
+volumes:
+  state:
