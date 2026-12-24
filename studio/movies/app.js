@@ -588,18 +588,40 @@ function still(id) {
 function officialGallery(links) {
   const block = element('section','official-list');
   const heading = element('h3','','Сцены на YouTube · ' + links.length);
-  block.append(heading);
-  for (const {studio,title,videoId} of links) {
-    const a = element('a','official-release');
-    a.href = 'https://www.youtube.com/watch?v=' + videoId;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    const label = element('span','');
-    label.append(element('strong','',title),element('small','',studio + ' · Открыть на YouTube'));
-    if (state.official) a.append(still(videoId));
-    a.append(label);
-    block.append(a);
+  const header = element('div','official-heading');
+  const info = element('p','official-why');
+  const list = element('div','official-entries');
+  const changed = links.length>1 && links.every(s=>Number.isInteger(s.plainRank));
+  let neutral = false;
+  const toggle = button('text', 'Исходный порядок', () => {
+    neutral = !neutral;
+    draw();
+  });
+  header.append(heading);
+  if(changed)header.append(toggle);
+  info.setAttribute('aria-live','polite');
+  info.hidden = !changed;
+  block.append(header, info, list);
+  function draw() {
+    const rows=neutral?[...links].sort((a,b)=>a.plainRank-b.plainRank):links;
+    toggle.textContent=neutral?'По моим оценкам':'Исходный порядок';
+    info.textContent=neutral?'Порядок из справочника.':'Учитываем названия сцен и жанры отмеченных фильмов.';
+    list.replaceChildren(...rows.map(({studio,title,videoId,name,caption,seconds,plainRank},i)=>{
+      const a = element('a','official-release');
+      a.href = 'https://www.youtube.com/watch?v=' + videoId;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.title = title;
+      const label = element('span','');
+      const meta=[seconds&&sceneTime(seconds),!neutral&&plainRank>i+1&&('Было № '+plainRank),
+        studio,'Открыть на YouTube'].filter(Boolean).join(' · ');
+      label.append(element('strong','',name||caption||title),element('small','',meta));
+      if (state.official) a.append(still(videoId));
+      a.append(label);
+      return a;
+    }));
   }
+  draw();
   return block;
 }
 function noScenes(movie) {

@@ -38,12 +38,13 @@ export function createCinema(db,{releases,titles,visibility,discovery,clock=Date
       const choices=eligible.filter(id=>!prior.has('movie:'+id)&&!recent.has(id));
       const previous=eligible.filter(id=>prior.has('movie:'+id)).length;
       const {items,signals,total,catalogSize,retrieval}=await discovery.directory(owner,choices,limit);
+      const ordered=await releases.order(items.map(m=>m.id),signals.filter(s=>s.origin==='manual'));
       const current=ids(owner);
       const blocked=new Set(visibility.hidden(owner).map(f=>f.filmKey));
       const known=new Map(signals.filter(s=>s.origin==='manual').map(s=>[s.id,s.weight]));
       const clips=items.map(({id,title,ruTitle,genres,year,reason,channels})=>{
         if(current.has(id)||blocked.has('movie:'+id))fail(409,'Список фильмов изменился.');
-        const scenes=releases.get(id);
+        const scenes=ordered.get(id);
         if(!scenes.length||!choices.includes(id))fail(503,'Не удалось получить официальный источник.');
         return {id,jobId:'movie',title:titles[id]||ruTitle||title,original:title,year,genres,reason,
           personalized:channels?.includes('history')===true,vote:known.get(id)||0,scenes};

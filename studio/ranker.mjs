@@ -114,7 +114,7 @@ export function candidate(job,c,mode) {
 
 export function createRanker(url,request=fetch){
   const transport=createRankTransport(url,request);
-  let handle,active=false,allowPreview=false,profileOnly=false;
+  let handle,active=false,allowPreview=false,profileOnly=false,profileSearch;
   function mountLibrary(jobs,load){
     handle=publicSnapshot(jobs,load,candidate).handle;
     active=false;
@@ -123,11 +123,12 @@ export function createRanker(url,request=fetch){
     const result=await transport.health();
     allowPreview=result.scenePreview===true;
     profileOnly=result.profileOnly===true;
+    profileSearch=result.profileSearch===true;
     active=!!handle&&result.ready&&result.sceneIndex?.revision===handle.revision&&result.sceneIndex?.size===handle.size;
     return result;
   }
   function state(){
-    return {...transport.state(),...(profileOnly?{profileOnly:true}:{}),...(handle?{indexedScenes:active?handle.size:0}:{})};
+    return {...transport.state(),...(profileOnly?{profileOnly:true}:{}),...(profileSearch?{profileSearch:true}:{}),...(handle?{indexedScenes:active?handle.size:0}:{})};
   }
   function invoke(path,payload,validate){
     const engine={'/v2/search':'cinatra-core/search-v1','/v2/movies':'cinatra-core/movies-v2','/v2/draft':'cinatra-core/draft-v1',
@@ -274,6 +275,25 @@ export function createRanker(url,request=fetch){
     }
     return invoke('/v2/clips',input,validate);
   }
+  // Descriptor IDs are scoped to this call. Do not resolve them against the
+  // local media shard, even when an external and a local identifier collide.
+  async function descriptions({rows,votes,prototypes}){
+    if(profileSearch===undefined)await health();
+    if(!profileSearch)return null;
+    const ids=new Set(rows.map(row=>row.id));
+    requireReply(ids.size===rows.length&&rows.length>0&&rows.length<=128);
+    const input={mode:'profile',limit:rows.length,profile:{rows,votes,prototypes}};
+    const result=await invoke('/v2/search',input,data=>{
+      requireReply(data.more===false&&data.items.length===rows.length);
+      let previous=Infinity;
+      for(const hit of data.items){
+        requireReply(hit&&ids.delete(hit.id)&&Number.isFinite(hit.score)&&Math.abs(hit.score)<=1
+          &&hit.score===hit.evidence&&hit.score<=previous);
+        previous=hit.score;
+      }
+    });
+    return result.items.map(hit=>hit.id);
+  }
   async function search(input){
     const candidates=input.candidates;
     const selection=active&&projectSelection(handle,candidates,originals);
@@ -336,5 +356,5 @@ export function createRanker(url,request=fetch){
     const {signals,ageSeconds,gapSeconds}=(await examples)[profile];
     return {signals:signals.map(({id,weight})=>({id,weight})),ageSeconds,gapSeconds};
   }
-  return {lexicon,exampleProfile,source,lookupMovies,movies,learned,scenes,search,draft,discover,health,state,mountLibrary};
+  return {lexicon,exampleProfile,source,lookupMovies,movies,learned,scenes,search,descriptions,draft,discover,health,state,mountLibrary};
 }

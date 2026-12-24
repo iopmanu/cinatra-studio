@@ -27,3 +27,5 @@ library/*
 !library/official/
 library/official/*
 !library/official/titles-ru.json
+!library/official/descriptions.json
+!library/official/labels-ru.json

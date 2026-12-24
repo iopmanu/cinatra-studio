@@ -78,7 +78,10 @@ def check(browser, width):
             assert re.fullmatch(r'[A-Za-z0-9_-]{11}', entry['videoId'])
             assert a['href'] == 'https://www.youtube.com/watch?v=' + entry['videoId']
             assert a['target'] == '_blank' and {'noopener', 'noreferrer'} <= set(a['rel'])
-            assert a['title'] == entry['title'] and entry['studio'] in a['source'] and 'YouTube' in a['source']
+            assert a['title'] == (entry.get('name') or entry.get('caption') or entry['title'])
+            minutes, seconds = divmod(entry['seconds'], 60)
+            assert f"{minutes:02}:{seconds:02}" in a['source']
+            assert entry['studio'] in a['source'] and 'YouTube' in a['source']
         expect(find('iframe, embed, object, video[autoplay], audio[autoplay]')).to_have_count(0)
         expect(find('.official-list video, .official-list audio')).to_have_count(0)
         assert page.evaluate('window.playEvents') == 0

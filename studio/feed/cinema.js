@@ -104,16 +104,22 @@ function choose(movie,focus) {
   $('current').scrollIntoView({block:'start'});
   if (focus) $('current').focus({preventScroll:true});
 }
+const duration=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const subtitle=video=>video.name||video.caption||video.title;
 function spotlight(movie) {
   const target=$('current');
-  const selected=movie.scenes[scene];
+  const changed=movie.scenes.every(s=>Number.isInteger(s.plainRank));
+  const order=changed&&movie.originalOrder
+    ?[...movie.scenes].sort((a,b)=>a.plainRank-b.plainRank):movie.scenes;
+  const selected=order[scene];
   target.dataset.movie=movie.id;
   const poster=thumb(movie,selected.videoId,true);
   poster.dataset.display=movie.display;
   watchLink(poster,selected);
   poster.setAttribute('aria-label',movie.title+' · открыть сцену '+(scene+1)+' на YouTube');
   const play=node('span','play'); play.append(icon('play'));
-  poster.append(play,node('span','channel',selected.studio),node('span','credit',selected.title));
+  poster.append(play,node('span','channel',selected.studio),node('span','credit',subtitle(selected)));
+  if(selected.seconds)poster.append(node('span','runtime',duration(selected.seconds)));
   const copy=node('div','copy');
   const kicker=node('p','kicker',movie.vote===1?'Вам понравилось':movie.personalized?'По вашему вкусу':'Выбор зрителей');
   const name=node('h2');
@@ -122,24 +128,53 @@ function spotlight(movie) {
   details.title='Карточка фильма в каталоге';
   name.append(details);
   copy.append(kicker,name,node('p','metadata',metadata(movie)),node('p','reason',movie.reason));
-  if (movie.scenes.length>1) {
+  if (order.length>1) {
+    const block=node('div','scene-set');
+    const header=node('div','row');
+    header.append(node('b','',sceneCount(order.length)));
+    if(changed) {
+      const toggle=button('toggle-order',movie.originalOrder?'По моим оценкам':'Исходный порядок',event=>{
+        movie.originalOrder=!movie.originalOrder;
+        scene=0;
+        spotlight(movie);
+        if(event.detail===0)target.querySelector('.toggle-order').focus({preventScroll:true});
+        observe();
+      });
+      header.append(toggle);
+    }
+    block.append(header);
+    if(changed)block.append(node('p','sequence-reason',movie.originalOrder?'Порядок из справочника.':
+      'Учитываем названия сцен и жанры отмеченных фильмов.'));
     const picker=node('div','scene-tabs');
     picker.setAttribute('role','group');
     picker.setAttribute('aria-label','Сцены фильма');
-    movie.scenes.forEach((video,i)=>{
-      const tab=button('', 'Сцена '+(i+1),event=>{
+    order.forEach((video,i)=>{
+      const tab=button('', '',event=>{
         scene=i;
+        const scroll=picker.scrollTop;
         spotlight(movie);
-        const chosen=target.querySelector('.scene-tabs [aria-pressed=true]');
+        const list=target.querySelector('.scene-tabs');
+        const chosen=list.querySelector('[aria-pressed=true]');
+        list.scrollTop=scroll;
         if (event.detail===0) chosen.focus({preventScroll:true});
-        chosen.scrollIntoView({block:'nearest',inline:'nearest'});
+        if (chosen.offsetTop<list.scrollTop)list.scrollTop=chosen.offsetTop;
+        if (chosen.offsetTop+chosen.offsetHeight>list.scrollTop+list.clientHeight)
+          list.scrollTop=chosen.offsetTop+chosen.offsetHeight-list.clientHeight;
         observe();
       });
+      const rank=node('span','ordinal',String(i+1).padStart(2,'0'));
+      rank.setAttribute('aria-hidden','true');
+      const label=node('span','scene-name',subtitle(video));
+      if(changed&&!movie.originalOrder&&video.plainRank>i+1)
+        label.append(node('small','shift','Было № '+video.plainRank));
+      tab.append(rank,label,node('span','length',video.seconds?duration(video.seconds):''));
       tab.setAttribute('aria-pressed', String(i===scene));
+      tab.setAttribute('aria-label','Сцена '+(i+1)+' · '+subtitle(video)+(video.seconds?' · '+duration(video.seconds):''));
       tab.title=video.title;
       picker.append(tab);
     });
-    copy.append(picker);
+    block.append(picker);
+    copy.append(block);
   }
   const controls=node('div','controls');
   const external=node('a','primary','Открыть на YouTube');

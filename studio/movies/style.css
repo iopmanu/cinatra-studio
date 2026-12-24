@@ -554,7 +554,11 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
 #officialTotal { font-size: 12px; padding: 2px 5px; border-radius: 5px; background: #8883 }
 .online-count { color: #fff }
 .official-list { margin: 16px 0 10px; border-top: 1px solid var(--edge); min-width: 0 }
-.official-list h3 { margin: 14px 0 6px; font-size: 16px }
+.official-heading { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; justify-content:space-between; margin:14px 0 6px }
+.official-list h3 { margin:0; font-size:16px }
+.official-why { font-size:13px; color:var(--sub); margin:0 0 8px; line-height:1.45 }
+.official-heading button { font-size:13px }
+.official-release span { min-width:0; overflow-wrap:anywhere }
 .official-release { display: flex; align-items: center; color: var(--text); gap: 12px; padding-block: 12px; border-bottom: 1px solid var(--edge); line-height: 1.35; font-size: 14px; text-decoration: none; overflow-wrap: anywhere }
 .official-release:hover strong { color: var(--lime) }
 .official-release strong { font-weight: 550 }

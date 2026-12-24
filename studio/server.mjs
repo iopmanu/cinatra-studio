@@ -84,7 +84,9 @@ const publicTitles=JSON.parse(readFileSync(join(base,'library/official/titles-ru
 const visibility=createVisibility(db,examples,{delayMs:Number(env.PUBLICATION_DELAY_MS||60000),publicTitles});
 const {getJob,listJobs,viewerJob}=visibility;
 const views=createEngagement(db,{viewerJob,load});
-const releases=indexReleases(JSON.parse(readFileSync(join(base,'library/official-scenes.json'),'utf8')));
+const releases=indexReleases(JSON.parse(readFileSync(join(base,'library/official-scenes.json'),'utf8')),
+  JSON.parse(readFileSync(join(base,'library/official/descriptions.json'),'utf8')),client.descriptions,
+  JSON.parse(readFileSync(join(base,'library/official/labels-ru.json'),'utf8')));
 const discovery=createDiscovery({client,visibility,history,manual,load,engagement:views.history,shown:views.shown});
 const queryDir=env.CINATRA_QUERY_MODEL;
 const hasEncoder=queryDir&&['tokenizer.json','onnx/model_quint8_avx2.onnx','2_Dense/model.safetensors']
@@ -311,7 +313,8 @@ const server=createServer(async(req,res)=>{
       const movieId=titleClips[1];
       const mode=url.searchParams.get('mode')??'personal';
       ensure(['personal','popular'].includes(mode),400,'Проверьте режим.');
-      return reply({...await discovery.gallery(owner,movieId,mode==='personal'),official:releases.get(movieId)});
+      const links=await releases.order([movieId],mode==='personal'?manual(owner):[]);
+      return reply({...await discovery.gallery(owner,movieId,mode==='personal'),official:links.get(movieId)});
     }
     if(route==='/api/movies/saved' && read){
       const ids=(url.searchParams.get('ids')||'').split(',');
