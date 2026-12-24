@@ -20,7 +20,7 @@ import {indexReleases} from './official.mjs';
 import {readManifest} from './manifest.mjs';
 import {createCinema} from './cinema.mjs';
 import {createFeedPages} from './pages.mjs';
-import {eventTypes,activeSelections,MAX_MOVIE_SIGNALS,movieChannel} from './catalog.mjs';
+import {eventTypes,activeSelections,MAX_MOVIE_SIGNALS,movieChannel,movieYears} from './catalog.mjs';
 
 const env=process.env, base=import.meta.dirname;
 const storage=resolve(env.STUDIO_DIR || join(base,'.data'));
@@ -230,7 +230,7 @@ async function discover(owner,params){
   ensure(['personal','popular'].includes(mode)&&Number.isInteger(limit)&&limit>=1&&limit<=60
     &&Number.isInteger(offset)&&offset>=0&&offset<=100000,400,'Проверьте режим и размер страницы.');
   const official=params.get('official')==='1';
-  const page=await discovery.catalog(owner,{query:search,genre,mode,limit,offset,channel:movieChannel(params),
+  const page=await discovery.catalog(owner,{query:search,genre,mode,limit,offset,channel:movieChannel(params),...movieYears(params),
     directory:official?releases.eligible(visibility.hidden(owner)):undefined,
     onlyClips:!official&&params.get('onlyClips')==='1'});
   return releases.annotate(page);

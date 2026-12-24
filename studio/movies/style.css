@@ -581,3 +581,35 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
 @media (min-width: 620px) {
   .card .badges:has(.online-count) { flex-direction: row; align-items: center }
 }
+
+.formats { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-right:auto }
+.formats button { font-variant-numeric: tabular-nums; gap:7px; white-space:nowrap }
+.formats #onlyClips[aria-pressed=false] { background:#202226; color:var(--text); border-color:var(--edge) }
+.formats #onlyClips:hover, #allFilms:hover { border-color: var(--lime) }
+#allFilms[aria-pressed=true] { background:var(--lime); border-color:transparent; color:#19200e }
+#allTotal { font-size:12px; padding:2px 5px; border-radius:5px; background:#8883 }
+.facets { display:flex; gap:12px; align-items:center; min-width:0 }
+.facets #genres { min-width:0 }
+#period { flex:none; gap:7px; border-radius:9px }
+#filmScope { margin:0 0 16px; color:var(--sub); font-size:14px; line-height:1.6 }
+#filmScope button { margin-left:15px; color:var(--lime); white-space:nowrap }
+#allSources { margin-block:6px }
+@media(max-width:1120px) {
+  .formats { width:100%; order:2 }
+  #mode { margin-left:auto }
+}
+@media(max-width:740px) {
+  .formats { grid-column:1/-1; gap:6px; flex-wrap:nowrap; margin:0 }
+  .formats #official,.formats #onlyClips,.formats #allFilms { flex:1; font-size:13px; margin:0; padding:8px 6px; gap:4px }
+  .formats button svg { display:none }
+  .facets { gap:7px }
+  #period { padding-inline:10px; font-size:12px }
+}
+@media(max-width:500px) {
+  .heading h1 { grid-column:1/-1 }
+  .formats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .formats #official,.formats #onlyClips,.formats #allFilms { font-size:12px; flex-direction:column; padding:6px 2px; gap:2px }
+  #allTotal,#clipsTotal,#officialTotal { padding:1px 3px; font-size:12px; background:none; font-weight:500 }
+  #filmScope { font-size:12px }
+  #filmScope button { margin-left:8px }
+}

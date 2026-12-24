@@ -38,9 +38,12 @@ const nameOf = movie => movie.ruTitle || original(movie);
 const meta = movie => [movie.year, ...movie.genres.map(g => categories[g] || g)].filter(Boolean).join(' · ');
 const rating = movie => movie.rating?.toLocaleString('ru-RU', {minimumFractionDigits: 1, maximumFractionDigits: 2});
 const initial = new URLSearchParams(location.search);
+const releaseYear = key => /^[1-9]\d{3}$/.test(initial.get(key)) ? initial.get(key) : '';
+const since = releaseYear('since'), until = releaseYear('until');
 let linkedMovie = initial.get('movie');
 const state = {
   q: (initial.get('q') || '').slice(0, 90), genre: initial.get('genre') || '',
+  period: (since || until) && !(since && until && since > until) ? since + ':' + until : '',
   official: initial.get('official') === '1',
   onlyClips: initial.get('onlyClips') === '1' && initial.get('official') !== '1',
   mode: initial.get('mode') === 'popular' ? 'popular' : 'personal',
@@ -60,6 +63,7 @@ async function api(path, options) {
 }
 async function catalog({ q = state.q, genre = state.genre, mode = state.mode, limit = 24, offset = 0, channel, signal } = {}) {
   const params = new URLSearchParams({q, genre, mode, limit, offset});
+  includePeriod(params);
   if (channel) {
     params.delete('q');
     params.set('channel', channel);
@@ -234,7 +238,7 @@ function shelf(entries) {
 }
 function renderShowcase() {
   // The clip filter narrows MovieLens results, but standalone videos stay in the collection.
-  const jobs = state.official ? [] : shelf(state.q
+  const jobs = state.official || state.period ? [] : shelf(state.q
     ? state.showcase.filter(job => state.items.some(m => m.id === job.sourceId)) : state.showcase);
   $('feature').hidden = !jobs.length;
   if (!jobs.length) {
@@ -967,6 +971,31 @@ function taste() {
   row.scrollLeft = 0;
 }
 
+function includePeriod(params) {
+  if (!state.period) return;
+  const [first, last] = state.period.split(':');
+  if (first) params.set('since', first);
+  if (last) params.set('until', last);
+}
+function showPeriod() {
+  const years = $('years');
+  if (![...years.options].some(item => item.value === state.period)) {
+    const [first, last] = state.period.split(':');
+    const label = !last ? 'С ' + first : !first ? 'По ' + last : first === last ? first : first + '–' + last;
+    years.add(new Option(label, state.period));
+  }
+  years.value = state.period;
+  $('period').querySelector('span').textContent = years.selectedOptions[0].label;
+  $('period').classList.toggle('active', Boolean(state.period));
+}
+$('years').onchange = () => {
+  state.period = $('years').value;
+  showPeriod();
+  hideHints();
+  refresh();
+};
+showPeriod();
+
 function renderGenres(available) {
   const genres = ['', ...Object.keys(categories).filter(g => available.includes(g)),
     ...available.filter(g => !categories[g])];
@@ -1172,6 +1201,20 @@ function renderSummary(data) {
   const searching = Boolean(state.q);
   const personal = state.mode === 'personal';
   $('title').textContent = searching ? 'Результаты поиска' : state.official ? 'Сцены из фильмов' : 'Что посмотреть';
+  pressed($('allFilms'), !state.onlyClips && !state.official);
+  $('allTotal').textContent = count(data.catalogSize);
+  $('allSources').hidden = !state.official && !state.onlyClips;
+  $('filmScope').hidden = !(state.period || state.genre);
+  if (!$('filmScope').hidden) {
+    const filters = [state.period && $('years').selectedOptions[0].label,
+      state.genre && (categories[state.genre] || state.genre)].filter(Boolean);
+    const reset = button('text', 'Сбросить фильтры', () => {
+      state.genre = state.period = '';
+      showPeriod();
+      refresh();
+    });
+    $('filmScope').replaceChildren(filters.join(' · ') + ' · ' + plural(data.total,'фильм','фильма','фильмов'), reset);
+  }
   pressed($('official'), state.official);
   $('officialTotal').textContent = count(data.officialTotal || 0);
   $('official').hidden = !data.officialTotal;
@@ -1179,19 +1222,22 @@ function renderSummary(data) {
   const withClips = data.clipsTotal ?? new Set(state.showcase.map(j => j.sourceId).filter(Boolean)).size;
   $('clipsTotal').textContent = count(withClips);
   $('onlyClips').setAttribute('aria-label', 'С клипами · ' + plural(withClips,'фильм','фильма','фильмов') + ' MovieLens');
-  $('emptyHint').textContent = state.onlyClips
-    ? 'По этим условиям нет фильмов с клипами. Снимите фильтр «С клипами» или измените запрос.'
-    : 'Попробуйте другое название или снимите фильтр жанра.';
+  $('emptyHint').textContent = state.official
+    ? 'В этой выборке пока нет ссылок на сцены с официальных каналов. Поищите те же фильмы во всём каталоге.'
+    : state.onlyClips ? 'По этим условиям нет фильмов с локальными клипами. Можно сохранить фильтры и поискать во всём каталоге.'
+    : 'Измените запрос или сбросьте фильтры.';
   $('mode').hidden = searching;
   pressed($('personal'), personal);
   pressed($('plain'), !personal);
   $('compare').hidden = searching || !state.profile.length || !data.total;
   $('orderPreview').href = './order.html?profile=' + (state.profile.length ? 'mine' : 'animation');
-  $('orderPreview').hidden = !orderEnabled || searching || state.onlyClips || state.official || !personal;
+  $('orderPreview').hidden = !orderEnabled || searching || state.period || state.onlyClips || state.official || !personal;
   const text = $('explain');
   if (searching) {
     text.textContent = '«' + state.q + '» · Найдено ' + count(data.total) + '. ';
     text.append(button('text', 'К рекомендациям', resetSearch));
+  } else if (!data.total) {
+    text.textContent = 'Нет фильмов по выбранным условиям.';
   } else if (state.official) {
     text.textContent = plural(data.total,'фильм','фильма','фильмов') + ' в подборке. Выберите фильм, чтобы открыть сцену на официальном канале YouTube.';
   } else if (state.onlyClips) {
@@ -1200,8 +1246,6 @@ function renderSummary(data) {
     text.textContent = 'По оценкам зрителей MovieLens. Уже оценённые фильмы скрыты в обоих списках.';
   } else if (!state.profile.length) {
     text.textContent = 'Пока показываем популярное. Оцените знакомый фильм и нажмите «Сравнить списки», чтобы увидеть изменения.';
-  } else if (!data.total) {
-    text.textContent = 'Для этого жанра пока нет рекомендаций.';
   } else {
     const genre = data.retrieval?.focusGenre;
     const focused = !state.genre && Object.hasOwn(categories, genre) && data.retrieval.channels?.some(c => c.id === 'focus' && c.count > 0);
@@ -1223,6 +1267,7 @@ function renderSummary(data) {
 }
 function updateAddress() {
   const params = new URLSearchParams();
+  includePeriod(params);
   if (state.q) params.set('q', state.q);
   if (state.genre) params.set('genre', state.genre);
   if (state.official) params.set('official','1');
@@ -1633,6 +1678,13 @@ $('clearQuery').onclick = () => {
   resetSearch();
   query.focus();
 };
+$('allSources').onclick = $('allFilms').onclick = () => {
+  if (!state.official && !state.onlyClips) return;
+  state.official = state.onlyClips = false;
+  hideHints();
+  refresh();
+  $('allFilms').focus({preventScroll: true});
+};
 $('official').onclick = () => {
   state.official = !state.official;
   state.onlyClips = false;
@@ -1646,6 +1698,8 @@ $('onlyClips').onclick = () => {
   refresh();
 };
 $('resetSearch').onclick = () => {
+  state.period = '';
+  showPeriod();
   state.official = false;
   state.onlyClips = false;
   resetSearch();
@@ -1661,6 +1715,6 @@ refresh().then(async () => {
   try {
     const health = await api('/api/health');
     orderEnabled = health.orderPreview === true;
-    $('orderPreview').hidden = !orderEnabled || Boolean(state.q) || state.onlyClips || state.official || state.mode !== 'personal';
+    $('orderPreview').hidden = !orderEnabled || Boolean(state.q || state.period) || state.onlyClips || state.official || state.mode !== 'personal';
   } catch { /* The optional comparison must never block browsing. */ }
 });

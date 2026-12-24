@@ -65,12 +65,15 @@
     <section id="catalog" aria-labelledby="title">
       <div class="heading">
         <h1 id="title">Что посмотреть</h1>
-        <button class="action" id="onlyClips" aria-pressed="false" aria-controls="results" title="Только фильмы с доступными клипами">
-          <svg aria-hidden="true"><use href="#i-play"/></svg>С клипами<span id="clipsTotal"></span>
-        </button>
-        <button hidden class="action" id="official" aria-pressed="false" aria-controls="results" title="Фильмы с официальными сценами на YouTube">
-          <svg aria-hidden="true"><use href="#i-play"/></svg>На YouTube<span id="officialTotal"></span>
-        </button>
+        <div class="formats" role="group" aria-label="Где доступны сцены">
+          <button class="action" id="allFilms" aria-pressed="true" aria-controls="results" title="Весь каталог MovieLens">Все фильмы<span id="allTotal"></span></button>
+          <button class="action" id="onlyClips" aria-pressed="false" aria-controls="results" title="Только фильмы с доступными клипами">
+            <svg aria-hidden="true"><use href="#i-play"/></svg>С клипами<span id="clipsTotal"></span>
+          </button>
+          <button hidden class="action" id="official" aria-pressed="false" aria-controls="results" title="Фильмы с официальными сценами на YouTube">
+            <svg aria-hidden="true"><use href="#i-play"/></svg>На YouTube<span id="officialTotal"></span>
+          </button>
+        </div>
         <div id="mode" role="group" aria-label="Учитывать ли оценки">
           <button id="personal" aria-pressed="true"><svg aria-hidden="true"><use href="#i-spark"/></svg>Для меня</button>
           <button id="plain" aria-pressed="false">Без истории</button>
@@ -93,7 +96,27 @@
           <p id="videoStats"></p>
         </div>
       </details>
-      <div id="genres" aria-label="Жанры" role="group"></div>
+      <div class="facets">
+        <label id="period" class="options">
+          <span>Все годы</span><svg aria-hidden="true"><use href="#i-down"/></svg>
+          <select id="years" aria-label="Год выхода" aria-controls="results">
+            <option value="">Все годы</option>
+            <option value="2020:">С 2020 года</option>
+            <option value="2023:2023">2023</option>
+            <option value="2022:2022">2022</option>
+            <option value="2021:2021">2021</option>
+            <option value="2020:2020">2020</option>
+            <option value="2010:2019">2010–2019</option>
+            <option value="2000:2009">2000–2009</option>
+            <option value="1990:1999">1990–1999</option>
+            <option value="1980:1989">1980–1989</option>
+            <option value="1970:1979">1970–1979</option>
+            <option value=":1969">До 1970</option>
+          </select>
+        </label>
+        <div id="genres" aria-label="Жанры" role="group"></div>
+      </div>
+      <p id="filmScope" hidden></p>
       <div id="error" class="empty" role="alert" hidden>
         <h2>Не удалось загрузить каталог</h2>
         <p id="errorText"></p>
@@ -105,6 +128,7 @@
       <div id="empty" class="empty" hidden>
         <h2>Ничего не найдено</h2>
         <p id="emptyHint">Попробуйте другое название или снимите фильтр жанра.</p>
+        <button class="action" id="allSources" hidden>Искать во всём каталоге</button>
         <button class="action" id="resetSearch">Показать все фильмы</button>
       </div>
       <button id="more" hidden class="action">Показать ещё <svg aria-hidden="true"><use href="#i-down"/></svg></button>

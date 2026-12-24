@@ -191,10 +191,10 @@ export function createRanker(url,request=fetch){
     });
     return {policy,pool,items};
   }
-  async function movies({query='',limit=24,offset=0,genre='',signals=[],lookup=[],mode='personal',similarTo=null,eligibleIds,channel,blockedIds}={}){
+  async function movies({query='',limit=24,offset=0,genre='',since,until,signals=[],lookup=[],mode='personal',similarTo=null,eligibleIds,channel,blockedIds}={}){
     const constrained=Array.isArray(eligibleIds);
     const params=similarTo?{similarTo,limit}
-      : {query,limit,offset,genre,eligibleIds,channel,blockedIds,signals:signals.map(({id,weight})=>({id,weight})),lookup,mode};
+      : {query,limit,offset,genre,since,until,eligibleIds,channel,blockedIds,signals:signals.map(({id,weight})=>({id,weight})),lookup,mode};
     const data=await invoke('/v2/movies',params,r=>{
       requireReply(typeof r.available==='boolean'&&Array.isArray(r.genres)&&Number.isInteger(r.total)
         &&r.items.length<=Math.max(params.limit,params.lookup?.length??0));
@@ -203,6 +203,8 @@ export function createRanker(url,request=fetch){
       for(const m of r.items){
         requireReply(validId(m.id)&&!blockedIds?.includes(m.id)&&(!constrained||eligibleIds.includes(m.id))&&m.id!==similarTo&&!seen.has(m.id)&&typeof m.title==='string'
           &&Array.isArray(m.genres)&&unit(m.sourceScore));
+        if(since!=null||until!=null)requireReply(Number.isInteger(m.year)
+          &&(since==null||m.year>=since)&&(until==null||m.year<=until));
         if(channel)requireReply(Array.isArray(m.channels)&&m.channels.includes(channel));
         seen.add(m.id);
       }

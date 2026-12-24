@@ -49,11 +49,11 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     const series=new Map();
     for(const job of jobs)if(job.demo&&!series.has(filmKey(job)))series.set(filmKey(job),job.id);
     const mode=personal?'personal':'popular';
-    function fetchPage({query='',genre='',offset=0,limit=60,onlyClips=false,channel,directory,picker=false}={}){
+    function fetchPage({query='',genre='',since,until,offset=0,limit=60,onlyClips=false,channel,directory,picker=false}={}){
       // Explicit catalogue search can find a previously rated film. The
       // preference picker must remove these IDs before computing the page.
       const omit=picker?{blockedIds:[...new Set([...blockedIds,...votes.map(v=>v.id)])]}:query?{}:blocks;
-      return client.movies({query,genre,offset,limit,mode,signals,channel,...omit,
+      return client.movies({query,genre,since,until,offset,limit,mode,signals,channel,...omit,
         eligibleIds:directory??(onlyClips?eligible:undefined)});
     }
     const {head:global,playable,movieOrder,items:signals}=await client.discover({
@@ -66,7 +66,7 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
       playableCount:()=>new Set(jobs.filter(j=>j.sourceId&&visibleScenes(j,load(j.id)).length).map(j=>j.sourceId)).size};
     const metadata=client.lookupMovies([...eligible,...signals.map(s=>s.id)]);
     async function page(filters){
-      if(!filters.directory&&!filters.query&&!filters.genre&&!filters.channel&&filters.offset===0){
+      if(!filters.directory&&!filters.query&&!filters.genre&&!filters.since&&!filters.until&&!filters.channel&&filters.offset===0){
         const data=filters.onlyClips?playable:global;
         if(data.items.length<Math.min(data.total,filters.limit))return fetchPage(filters);
         return {...data,items:data.items.slice(0,filters.limit)};

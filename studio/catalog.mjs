@@ -16,6 +16,19 @@ export function movieChannel(params){
   return channels[0];
 }
 
+export function movieYears(params){
+  const read=key=>{
+    const values=params.getAll(key);
+    if(!values.length)return undefined;
+    if(values.length!==1||!/^[1-9]\d{3}$/.test(values[0]))
+      throw Object.assign(new Error('Укажите год четырьмя цифрами.'),{status:400});
+    return Number(values[0]);
+  };
+  const since=read('since'),until=read('until');
+  if(since>until)throw Object.assign(new Error('Начальный год должен быть не позже конечного.'),{status:400});
+  return {since,until};
+}
+
 // Project only authorized scene IDs. The core interprets the events.
 export function observations(events,sources){
   return events.flatMap(({jobId,clipId,type})=>{

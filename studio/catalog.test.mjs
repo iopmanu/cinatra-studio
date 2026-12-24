@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {observations,activeSelections} from './catalog.mjs';
+import {observations,activeSelections,movieYears} from './catalog.mjs';
 import {candidate,encodeVector,createRanker} from './ranker.mjs';
 
 const jobId='film',sources=new Map([['film',{sourceId:'1',status:'ready'}]]);
@@ -108,4 +108,29 @@ test('Watchlist metadata is ordered by requested ID even if the ranker reorders 
   }));
   assert.deepEqual((await client.lookupMovies(['2','1','3'])).map(f=>f.id),['2','1']);
   assert.deepEqual((await client.lookupMovies(['1','2'])).map(f=>f.id),['1','2']);
+});
+
+test('years are inclusive four-digit bounds, present at most once',()=>{
+  const read=q=>movieYears(new URLSearchParams(q));
+  assert.deepEqual(read('since=2020'),{since:2020,until:undefined});
+  assert.deepEqual(read('until=2010'),{since:undefined,until:2010});
+  assert.deepEqual(read('since=2020&until=2020'),{since:2020,until:2020});
+  for(const q of ['since=2021&until=2020','since=','since=2021&since=2021','until=0099',
+    'until=20x3','since=2020.0','until=-1000','since=+2020','until=2002&until=2001'])
+    assert.throws(()=>read(q),{status:400});
+});
+
+test('an older or malformed ranker cannot silently ignore a release interval',async()=>{
+  for(const year of [null,undefined,1999,2024,2020,'2020']){
+    const client=createRanker('http://test',async (url,options)=>{
+      const request=JSON.parse(options.body);
+      assert.equal(request.since,2020);
+      assert.equal(request.until,2023);
+      return Response.json({engine:'cinatra-core/movies-v2',available:true,genres:[],total:1,
+        items:[{id:'1',title:'Test',year,genres:[],sourceScore:.1}]});
+    });
+    const request=client.movies({since:2020,until:2023});
+    if(year===2020)assert.equal((await request).items[0].year,2020);
+    else await assert.rejects(request,{status:503});
+  }
 });
