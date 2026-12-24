@@ -37,7 +37,7 @@ export function createCinema(db,{releases,titles,visibility,discovery,clock=Date
       const eligible=releases.eligible(visibility.hidden(owner));
       const choices=eligible.filter(id=>!prior.has('movie:'+id)&&!recent.has(id));
       const previous=eligible.filter(id=>prior.has('movie:'+id)).length;
-      const {items,signals,total}=await discovery.directory(owner,choices,limit);
+      const {items,signals,total,catalogSize,retrieval}=await discovery.directory(owner,choices,limit);
       const current=ids(owner);
       const blocked=new Set(visibility.hidden(owner).map(f=>f.filmKey));
       const known=new Map(signals.filter(s=>s.origin==='manual').map(s=>[s.id,s.weight]));
@@ -48,7 +48,11 @@ export function createCinema(db,{releases,titles,visibility,discovery,clock=Date
         return {id,jobId:'movie',title:titles[id]||ruTitle||title,original:title,year,genres,reason,
           personalized:channels?.includes('history')===true,vote:known.get(id)||0,scenes};
       });
-      return {clips,profileSize:signals.length,librarySize:eligible.length,hiddenFilms:visibility.hidden(owner),
+      // Exclude earlier impressions outside this cursor chain only. Cards already
+      // in this traversal count towards its total, even after their acknowledgement.
+      const scope={catalog:catalogSize??retrieval?.catalogSize??null,films:releases.filmCount,scenes:releases.sceneCount,
+        hidden:releases.filmCount-eligible.length,seen:eligible.length-previous-choices.length};
+      return {clips,scope,profileSize:signals.length,librarySize:eligible.length,hiddenFilms:visibility.hidden(owner),
         page:{total:total+previous,hasMore:total>clips.length}};
     },'cinema');
     const items=result.clips.map(({jobId,...item})=>item);
@@ -60,7 +64,7 @@ export function createCinema(db,{releases,titles,visibility,discovery,clock=Date
         db.exec('COMMIT');
       } catch(error) { db.exec('ROLLBACK');throw error; }
     }
-    return {items,page:result.page,profileSize:result.profileSize,librarySize:result.librarySize,
+    return {items,page:result.page,scope:result.scope,profileSize:result.profileSize,librarySize:result.librarySize,
       hiddenFilms:result.hiddenFilms};
   }
   function expire(){

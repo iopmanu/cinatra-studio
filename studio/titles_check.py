@@ -96,7 +96,7 @@ def run(base):
     cold = films()
     start = viewer.call("/api/feed")
     check("Cold recommendations have no title signal",
-          cold["catalogSize"] == cold["total"] in (9742,62711) and cold["ratingCount"] == 100836
+          cold["catalogSize"] == cold["total"] in (9742,62711,87989) and cold["ratingCount"] == 100836
           and not cold["profile"] and not channel(cold["retrieval"])
           and not channel(start["funnel"]) and bool(scenes(start)))
     check("Cold and popular order agree", ids(cold) == ids(films(mode="popular")))
@@ -187,7 +187,7 @@ def run(base):
               verify_sources(films(genre="Animation"), genre="Animation")["eligible"] < active["eligible"])
         popular_stats = verify_sources(films(mode="popular"), mode="popular")
         quotas = {"popular": 120}
-        if cold["catalogSize"] == 62711:
+        if cold["catalogSize"] in (62711,87989):
             quotas["extended"] = 20
         check("Popular browsing preserves the original quota and the extra film quota",
               popular_stats["pool"] == sum(quotas.values())

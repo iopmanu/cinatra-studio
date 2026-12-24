@@ -114,3 +114,17 @@ dialog::backdrop {background:#0009;backdrop-filter:blur(6px)}
   .tile small {font-size:12px}
   #count {font-size:12px}
 }
+
+#coverage {display:flex;align-items:center;gap:12px 22px;flex-wrap:wrap;margin:-5px 0 22px;font-size:14px}
+#coverage a {display:inline-flex;align-items:center;gap:7px;color:var(--fg);min-height:33px}
+#coverage a svg {color:var(--lime);width:14px;height:14px}
+#coverage a:hover {color:var(--lime)}
+#exclusions {margin-left:auto;color:var(--lime)}
+#exclusions[open] {flex-basis:100%}
+#exclusions summary {cursor:pointer;min-height:33px;line-height:33px;font-weight:550}
+#exclusions summary:focus-visible {outline:2px solid var(--lime);outline-offset:3px}
+#why-count {max-width:770px;color:var(--muted);padding:4px 0 7px}
+@media(max-width:720px) {
+  #coverage {font-size:13px;column-gap:15px;row-gap:0;margin:-5px 0 12px}
+  #exclusions {margin-left:0}
+}

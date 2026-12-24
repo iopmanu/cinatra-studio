@@ -13,6 +13,8 @@ export function indexReleases(rows) {
   }
   if (movies.size > 4096) throw new Error('Too many titles in directory');
   return {
+    filmCount: movies.size,
+    sceneCount: videos.size,
     get: id => movies.get(id) ?? [],
     eligible: hidden => {
       const blocked = new Set(hidden.map(h => h.filmKey));

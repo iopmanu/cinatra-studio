@@ -443,6 +443,7 @@ dialog .notice { color: var(--light) }
 /* Fast movie preferences. The hidden selection survives a change of query. */
 #taste-dialog { width: min(94vw, 608px); max-height: 91dvh; overscroll-behavior: contain }
 #taste-picker p { margin: 12px 0 14px }
+#pick-size { display:block; font-size:13px; font-weight:600; color:var(--muted); margin:0 0 5px }
 #pick-search {
   display: block; width: 100%; border: 1px solid var(--rim); background: var(--bg);
   color: var(--light); font: inherit; font-size: 16px; border-radius: 10px; padding: 10px 12px;

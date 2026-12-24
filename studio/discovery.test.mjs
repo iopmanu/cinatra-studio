@@ -224,3 +224,27 @@ test('official catalogue returns an accurate local filter count without ranking 
     await assert.rejects(service.catalog('viewer',filters),{status:409});
   }
 });
+
+test('preference search removes manual votes and active hides before slicing, including supplemental titles',async()=>{
+  const manual=[{id:'254726',weight:1},{id:'7',weight:-1}];
+  const {service,client}=setup([],{hidden:['movie:7','movie:8'],manual});
+  client.discover=async()=>({items:manual.map(s=>({...s,origin:'manual'}))});
+  const row={id:'2021',title:'Dune',ruTitle:'Дюна',year:1984,genres:['Adventure']};
+  client.movies=async payload=>{
+    assert.equal(payload.query,'Дюна');
+    assert.equal(payload.offset,0);
+    assert.equal(payload.limit,6);
+    assert.deepEqual(payload.blockedIds,['7','8','254726']);
+    assert.equal(payload.eligibleIds,undefined);
+    return {items:[{...row,privateField:1}],total:1,catalogSize:3,available:true};
+  };
+  assert.deepEqual(await service.choices('viewer','Дюна',0,6),
+    {items:[row],available:true,total:1,catalogSize:3});
+  const rank=client.movies;
+  client.movies=async payload=>{
+    const result=await rank(payload);
+    manual.push({id:'2021',weight:-1});
+    return result;
+  };
+  await assert.rejects(service.choices('viewer','Дюна',0,6),{status:409});
+});

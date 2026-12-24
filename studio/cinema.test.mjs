@@ -129,3 +129,26 @@ test('unused tokens remain bounded without evicting acknowledged cards',async t=
   assert.throws(()=>service.show(viewer,first.items[1].display),invalid(410));
   assert.deepEqual(ids(await read()),['2','3','4']);
 });
+
+test('coverage separates catalogue, linked titles, hides, recent impressions and cursor depth', async t=>{
+  const {read,service,visibility,discovery,tick}=fixture(t);
+  const rank=discovery.directory;
+  discovery.directory=async(...args)=>({...await rank(...args),retrieval:{catalogSize:87989}});
+  const first=await read();
+  assert.deepEqual(first.scope,{catalog:87989,films:7,scenes:7,hidden:0,seen:0});
+  service.show(viewer,first.items[0].display);
+  service.show(viewer,first.items[1].display);
+  const second=await read(viewer,first.page.nextCursor);
+  assert.equal(second.scope.seen,0);
+  assert.equal(second.page.total,7);
+  visibility.hideTitle(viewer,first.items[1].id,'e'.repeat(32));
+  const refreshed=await read();
+  assert.deepEqual(refreshed.scope,{catalog:87989,films:7,scenes:7,hidden:1,seen:1});
+  assert.equal(refreshed.page.total,5);
+  tick(day);
+  const later=await read();
+  assert.equal(later.scope.seen,0);
+  assert.equal(later.page.total,6);
+  tick(6*day);
+  assert.equal((await read()).scope.hidden,0);
+});

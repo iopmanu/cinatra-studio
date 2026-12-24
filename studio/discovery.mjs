@@ -49,8 +49,13 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     const series=new Map();
     for(const job of jobs)if(job.demo&&!series.has(filmKey(job)))series.set(filmKey(job),job.id);
     const mode=personal?'personal':'popular';
-    const fetchPage=({query='',genre='',offset=0,limit=60,onlyClips=false,channel,directory}={})=>client.movies({
-      query,genre,offset,limit,mode,signals,channel,...(query?{}:blocks),eligibleIds:directory??(onlyClips?eligible:undefined)});
+    function fetchPage({query='',genre='',offset=0,limit=60,onlyClips=false,channel,directory,picker=false}={}){
+      // Explicit catalogue search can find a previously rated film. The
+      // preference picker must remove these IDs before computing the page.
+      const omit=picker?{blockedIds:[...new Set([...blockedIds,...votes.map(v=>v.id)])]}:query?{}:blocks;
+      return client.movies({query,genre,offset,limit,mode,signals,channel,...omit,
+        eligibleIds:directory??(onlyClips?eligible:undefined)});
+    }
     const {head:global,playable,movieOrder,items:signals}=await client.discover({
       mode:profileOnly&&client.state?.().profileOnly?'profile':mode,
       votes:votes.map(({id,weight})=>({id,weight})),events:actions,eligible:profileOnly?[]:eligible,
@@ -258,6 +263,20 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     ensure(visibility.current(job,owner),409);
     return {model,engine,clips,historyCount:0,opinionCount:0,hiddenFilms:[],filmKey:filmKey(job)};
   }
+  async function choices(owner,query,offset,limit){
+    // Onboarding uses the whole movie catalogue, including titles without video.
+    // Search can explicitly find hidden films in the main catalogue. Here we
+    // exclude them, even with a query. Never let a stale click re-like them.
+    const view=await snapshot(owner,{mixed:true,profileOnly:true});
+    const {items,total,available,catalogSize}=await view.page({query,offset,limit,picker:true});
+    view.checkGrants();
+    view.checkHidden();
+    const current=new Set(manual(owner).map(v=>v.id));
+    ensure(items.every(m=>!current.has(m.id)),409);
+    return {available,catalogSize,total,items:items.map(({id,title,ruTitle,year,genres})=>
+      ({id,title,ruTitle,year,genres}))};
+  }
+
   async function directory(owner,ids,limit){
     const view=await snapshot(owner,{mixed:true,profileOnly:true});
     const result=await view.page({directory:ids,limit,offset:0});
@@ -265,5 +284,5 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     view.checkHidden();
     return {...result,signals:view.signals};
   }
-  return {catalog,feed,gallery,editor,directory};
+  return {catalog,feed,gallery,editor,directory,choices};
 }

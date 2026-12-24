@@ -27,7 +27,8 @@ function button(className,text,click,glyph) {
   return el;
 }
 
-let profile, cursor, active, librarySize, timer, stale=false, loading=false, saving=false;
+let profile, cursor, active, selectionSize, scope, timer, stale=false, loading=false, saving=false;
+const number = n => new Intl.NumberFormat('ru-RU',{useGrouping:'always'}).format(n);
 let scene=0, films=[], hidden=[], signals=0;
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('cinatra:feed:change') : null;
 async function api(path,options={},expected=profile) {
@@ -180,7 +181,19 @@ function render() {
   else $('current').replaceChildren();
   const rest=films.filter(m=>m!==active);
   $('grid').replaceChildren(...rest.map(rowFor));
-  $('count').textContent=films.length+' из '+librarySize;
+  $('count').textContent=number(films.length)+' из '+number(selectionSize);
+  $('coverage').hidden=!scope;
+  if (scope) {
+    $('all-films').firstElementChild.textContent=scope.catalog?'Все фильмы · '+number(scope.catalog):'Все фильмы';
+    $('with-scenes').firstElementChild.textContent='Сцены на YouTube · '+number(scope.films);
+    $('available').textContent='В подборке · '+number(selectionSize);
+    const hidden=scope.hidden, seen=scope.seen;
+    const unavailable=Math.max(0,scope.films-hidden-seen-selectionSize);
+    $('why-count').textContent=sceneCount(scope.scenes)+' на официальных каналах YouTube. '+
+      'Пропускаем уже показанные фильмы на 24 часа ('+number(seen)+') и скрытые на 7 дней ('+number(hidden)+').'+
+      (unavailable?' Нет в текущем каталоге — '+number(unavailable)+'.':'')+
+      ' Фильмы без таких ссылок можно найти и оценить во всём каталоге.';
+  }
   $('more').hidden=!cursor;
   $('suggestions').hidden=!rest.length&&!cursor;
   $('status').textContent=active?'':'Свежие фильмы закончились. Через 24 часа просмотренные карточки вернутся в подборку.';
@@ -204,7 +217,8 @@ async function load(append=false) {
     films=[...prior,...result.items.filter(m=>!known.has(m.id))];
     if (!append||!films.includes(active)) {active=films[0];scene=0}
     signals=result.profileSize;
-    librarySize=result.page.total;
+    selectionSize=result.page.total;
+    scope=result.scope;
     cursor=result.page.nextCursor;
     render();
     if (!append) window.scrollTo(0,0);
@@ -240,7 +254,8 @@ function hide(movie) {
     films=films.filter(m=>m!==movie);
     hidden.unshift({filmKey:'movie:'+movie.id,title:movie.title});
     active=films[0];scene=0;
-    librarySize--;
+    selectionSize--;
+    if(scope)scope.hidden++;
     render();
     toast('Все сцены фильма скрыты на 7 дней',()=>restore('movie:'+movie.id,movie));
   });
@@ -257,7 +272,8 @@ async function restore(key,movie) {
     drawHidden();
     if (movie) {
       films.unshift(movie);
-      active=movie;scene=0;librarySize++;
+      active=movie;scene=0;selectionSize++;
+      if(scope)scope.hidden--;
       render();
     } else $('shelf').close();
   });

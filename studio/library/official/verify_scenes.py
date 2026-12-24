@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 from functools import lru_cache
+import hashlib
 import csv
 import json
 from pathlib import Path
@@ -37,12 +38,13 @@ def get_metadata(url, referer=None):
 
 def online(item, evidence, origin):
     vid = item["videoId"]
-    doc = get_metadata(evidence["tmdbSource"])
-    cards = [chunk for chunk in doc.split('class="video card ')[1:]
-             if f'data-site="YouTube" data-id="{vid}"' in chunk]
-    require(len(cards) == 1 and '<h3 class="sub">Clip ' in cards[0]
-            and '/video/channel/' + evidence["channelId"] in cards[0]
-            and 'class="glyphicons verify-check"' in cards[0], f"TMDB Clip mismatch for {vid}")
+    if "tmdbSource" in evidence:
+        doc = get_metadata(evidence["tmdbSource"])
+        cards = [chunk for chunk in doc.split('class="video card ')[1:]
+                 if f'data-site="YouTube" data-id="{vid}"' in chunk]
+        require(len(cards) == 1 and '<h3 class="sub">Clip ' in cards[0]
+                and '/video/channel/' + evidence["channelId"] in cards[0]
+                and 'class="glyphicons verify-check"' in cards[0], f"TMDB Clip mismatch for {vid}")
     info = json.loads(get_metadata(f"{YT}/oembed?url=https://www.youtube.com/watch?v={vid}&format=json"))
     require(info["title"] == item["title"] and info["author_name"] == item["studio"]
             and info["author_url"] == evidence["channelUrl"] and "/embed/" + vid in info["html"],
@@ -60,12 +62,41 @@ def online(item, evidence, origin):
             and preview["title"]["runs"][0]["text"] == item["title"], f"Player mismatch for {vid}")
 
 
+def oxford_map(path):
+    # Condensed Movies, clips.csv. Only the two public identifiers are used.
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    require(digest == "02958a978af5075871a557b28f7aa9f3fca56f4cdba64178f25d5a4539f0f140",
+            "Unknown Condensed Movies release")
+    with path.open(encoding="utf-8-sig", newline="") as fp:
+        return {(r["videoid"], r["imdbid"]) for r in csv.DictReader(fp)}
+
+
+def check_source(x, y, record, pairs):
+    mid, vid = x["movieId"], x["videoId"]
+    require((vid, mid) == (y["videoId"], y["movieId"]), f"Incorrect evidence row for {vid}")
+    if y.get("source") == "CondensedMovies":
+        imdb = "tt" + record["imdbId"]
+        require(re.fullmatch("tt[0-9]{5,10}", imdb) and imdb == y["imdbId"]
+                and (pairs is None or (vid, imdb) in pairs)
+                and x["studio"] == "Movieclips" and y["channelId"] == "UC3gNmTGu-TTbFPpfSs5kNkg"
+                and y["channelUrl"].lower() == "https://www.youtube.com/@movieclips"
+                and re.search(r"\b(?:scene|clip)\b", x["title"], re.I),
+                f"Condensed Movies reference mismatch for {vid}")
+    else:
+        tmdb = record["tmdbId"]
+        require("source" not in y and tmdb.isdigit() and tmdb == y["tmdbId"]
+                and y["tmdbSource"] == f"https://www.themoviedb.org/movie/{tmdb}/videos?active_nav_item=Clips&language=en-US"
+                and y["tmdbType"] == "Clip", f"Movie reference mismatch for {vid}")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("links", type=Path, help="MovieLens links.csv for the combined catalog")
     p.add_argument("--origin", help="HTTPS origin of your UI for optional online metadata checks")
     p.add_argument("--movie", action="append", default=[], help="Restrict checks to this MovieLens ID")
+    p.add_argument("--oxford", type=Path, help="Local Condensed Movies CSV to verify every IMDb/video join")
     args = p.parse_args()
+    pairs = oxford_map(args.oxford) if args.oxford else None
     if args.origin:
         parsed = urlsplit(args.origin)
         if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
@@ -74,11 +105,11 @@ def main():
     items = json.loads((ROOT.parent / "official-scenes.json").read_text())
     evidence = json.loads((ROOT / "evidence.json").read_text())
     names = json.loads((ROOT / "titles-ru.json").read_text())
-    require(set(names) == {x["movieId"] for x in items}, "Russian title index does not cover movie IDs")
-    require(all(isinstance(t, str) and t == t.strip() and re.search("[А-Яа-яЁё]", t)
-                for t in names.values()), "Missing Russian title")
+    require(set(names) == {x["movieId"] for x in items}, "Title index does not cover movie IDs")
+    require(all(isinstance(t, str) and t == t.strip() and t and len(t) <= 240
+                and not re.search(r"[<>\x00-\x1f]", t) for t in names.values()), "Invalid display title")
     with args.links.open(encoding="utf-8-sig", newline="") as fp:
-        ids = {r["movieId"]: r["tmdbId"] for r in csv.DictReader(fp)}
+        ids = {r["movieId"]: r for r in csv.DictReader(fp)}
     seen = set()
     counts = Counter()
     for x, y in zip(items, evidence, strict=True):
@@ -90,10 +121,7 @@ def main():
         require(set(x) == {"movieId", "videoId", "studio", "title"}
                 and x["studio"].strip() and x["title"].strip()
                 and not NON_SCENE.search(x["title"]), f"Invalid title or record for {vid}")
-        tmdb = ids[mid]
-        require(tmdb.isdigit() and (vid, mid, tmdb) == (y["videoId"], y["movieId"], y["tmdbId"])
-                and y["tmdbSource"] == f"https://www.themoviedb.org/movie/{tmdb}/videos?active_nav_item=Clips&language=en-US"
-                and y["tmdbType"] == "Clip", f"Movie reference mismatch for {vid}")
+        check_source(x, y, ids[mid], pairs)
         require(re.fullmatch(r"UC[\w-]{22}", y["channelId"], re.ASCII)
                 and y["channelUrl"].startswith("https://www.youtube.com/")
                 and y["youtubePreview"] == "OK" and y["playableInEmbed"] is True

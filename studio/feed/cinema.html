@@ -39,6 +39,14 @@
         <button id="reload" aria-label="Обновить подборку" title="Обновить подборку"><svg><use href="#refresh"/></svg><span>Обновить</span></button>
       </div>
     </div>
+    <section id="coverage" aria-label="Размер каталога и подборки" hidden>
+      <a href="/movies/" id="all-films"><span>Все фильмы</span><svg aria-hidden="true"><use href="#external"/></svg></a>
+      <a href="/movies/?official=1" id="with-scenes"><span>Сцены на YouTube</span><svg aria-hidden="true"><use href="#external"/></svg></a>
+      <details id="exclusions">
+        <summary id="available"></summary>
+        <p id="why-count"></p>
+      </details>
+    </section>
     <section id="current" hidden aria-label="Выбранный фильм" tabindex="-1"></section>
     <section id="suggestions" hidden>
       <div class="row"><h2>Дальше в подборке</h2><span id="count"></span></div>

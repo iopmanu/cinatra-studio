@@ -193,7 +193,7 @@ function writeOpinions(owner,votes) {
 }
 async function addFavorites(owner,ids) {
   ensure(Array.isArray(ids)&&ids.length>=1&&ids.length<=3&&new Set(ids).size===ids.length
-    &&ids.every(id=>typeof id==='string'&&releases.get(id).length),400,'Выберите от одного до трёх разных фильмов.');
+    &&ids.every(id=>typeof id==='string'&&/^[1-9]\d{0,9}$/.test(id)),400,'Выберите от одного до трёх разных фильмов.');
   ensure((await client.lookupMovies(ids)).length===ids.length,404,'Фильм недоступен.');
   // Recheck after the asynchronous lookup. A stale picker or a retry must
   // never override a later negative vote, a hide, or the age of an existing like.
@@ -349,6 +349,11 @@ const server=createServer(async(req,res)=>{
       return reply({ok:true});
     }
     if(route==='/api/jobs' && read)return reply({jobs:listJobs(owner)});
+    if(route==='/api/feed/favorites'&&read){
+      const offset=Number(url.searchParams.get('offset')??0);
+      ensure(Number.isSafeInteger(offset)&&offset>=0&&offset<=100000,400,'Неверная страница выбора.');
+      return reply(await discovery.choices(owner,cleanText(url.searchParams.get('q'),100),offset,6));
+    }
     if(route==='/api/feed/favorites'&&method==='POST'){
       return reply(await addFavorites(owner,(await json(req,512))?.ids));
     }

@@ -71,29 +71,18 @@ export function tastePicker(api, saved) {
     loading = true;
     films = [];
     draw();
-    // Fetch in small batches. Skip already rated results while keeping an
-    // exact next offset, even if only some rows from a batch were used.
-    let next = start;
-    const items = [];
     try {
-      let total = Infinity;
-      for (let round = 0; round < 14 && next < total && items.length < 6; round++) {
-        const params = new URLSearchParams({official:1,limit:24,q:input.value.trim(),offset:next});
-        const res = await api('/api/movies?' + params, {signal:AbortSignal.any([request.signal,AbortSignal.timeout(12000)])});
-        const page = await res.json();
-        if (request.signal.aborted) return;
-        if (!page.available || !Array.isArray(page.items) || !Number.isInteger(page.total)) throw Error('unavailable');
-        const rated = new Set(page.profile.filter(s => s.origin === 'manual').map(s => s.id));
-        total = page.total;
-        if (!page.items.length) break;
-        for (const movie of page.items) {
-          next++;
-          if (!rated.has(movie.id)) items.push(movie);
-          if (items.length === 6) break;
-        }
+      const params = new URLSearchParams({q:input.value.trim(),offset:start});
+      const res = await api('/api/feed/favorites?' + params, {signal:AbortSignal.any([request.signal,AbortSignal.timeout(12000)])});
+      const page = await res.json();
+      if (request.signal.aborted) return;
+      if (!page.available || !Array.isArray(page.items) || !Number.isInteger(page.total)) throw Error('unavailable');
+      if (Number.isSafeInteger(page.catalogSize)) {
+        $('pick-size').textContent = 'Весь каталог · ' + new Intl.NumberFormat('ru-RU').format(page.catalogSize);
       }
-      offset = next;
-      end = next >= total;
+      const items = page.items;
+      offset = start + items.length;
+      end = offset >= page.total;
       films = items;
       status = items.length ? '' : 'Нет новых фильмов. Попробуйте другое название.';
       if (!start && end) offset = 0;

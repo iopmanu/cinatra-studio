@@ -25,7 +25,7 @@ def run(base):
     def reset():
         a.call('/api/movies/signals','DELETE')
     start=films()
-    check('ML latest-small and v2',start['engine']=='cinatra-core/movies-v2' and start['catalogSize'] in (9742,62711) and start['ratingCount']==100836)
+    check('ML latest-small and v2',start['engine']=='cinatra-core/movies-v2' and start['catalogSize'] in (9742,62711,87989) and start['ratingCount']==100836)
     check('Cold-start equals neutral order',not start['profile'] and ids(start)==ids(films(mode='popular')))
     check('Pagination, distinct IDs',len(set(ids(start)+ids(films(params='&offset=10'))))==20)
     check('Russian, original title and ID',all(ids(films(params='&q='+quote(q)))[0]=='2571' for q in ('Матрица','Матр','Matrix','2571')))
