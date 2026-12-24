@@ -2,6 +2,7 @@
 // a local playback, a completed view, an opinion or a publication grant.
 import {randomBytes} from 'node:crypto';
 import {createFeedPages} from './pages.mjs';
+import {createCinemaActivity} from './cinema-activity.mjs';
 
 const day=86_400_000, receiptTTL=3_600_000;
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
@@ -19,9 +20,11 @@ export function createCinema(db,{releases,titles,visibility,discovery,clock=Date
   const trim=q(`DELETE FROM cinema_receipts WHERE rowid IN (
     SELECT rowid FROM cinema_receipts WHERE owner=? AND shown IS NULL ORDER BY issued DESC,rowid DESC LIMIT -1 OFFSET 512)`);
   const ids=owner=>new Set(seen.all(owner,clock()-day).map(r=>r.movie));
-  function issueCard(owner,id){
+  const activity=createCinemaActivity(db,{clock,day,receiptTTL,show});
+  function issueCard(owner,id,surface='cinema',scenes=releases.get(id)){
     const display=randomBytes(24).toString('base64url');
     insert.run(display,owner,id,clock());
+    activity.attach(display,surface,scenes);
     return display;
   }
   function show(owner,token){
@@ -30,6 +33,9 @@ export function createCinema(db,{releases,titles,visibility,discovery,clock=Date
     if(!confirm.run(now,token,owner,now-receiptTTL).changes)fail(410,'Карточка фильма устарела.');
   }
   async function page(owner,params,issue=true){
+    const surface=params.get('surface')??'cinema';
+    if(params.getAll('surface').length>1||!['feed','cinema'].includes(surface))
+      fail(400,'Неизвестный раздел.');
     if(!params.has('limit'))fail(400,'Укажите размер страницы.');
     const result=await paginate(owner,null,params,async({limit,excludedIds})=>{
       const prior=new Set(excludedIds);
@@ -55,12 +61,12 @@ export function createCinema(db,{releases,titles,visibility,discovery,clock=Date
         hidden:releases.filmCount-eligible.length,seen:eligible.length-previous-choices.length};
       return {clips,scope,profileSize:signals.length,librarySize:eligible.length,hiddenFilms:visibility.hidden(owner),
         page:{total:total+previous,hasMore:total>clips.length}};
-    },'cinema');
+    },'cinema:'+surface);
     const items=result.clips.map(({jobId,...item})=>item);
     if(issue&&items.length){
       db.exec('BEGIN IMMEDIATE');
       try {
-        for(const card of items)card.display=issueCard(owner,card.id);
+        for(const card of items)card.display=issueCard(owner,card.id,surface,card.scenes);
         trim.run(owner);
         db.exec('COMMIT');
       } catch(error) { db.exec('ROLLBACK');throw error; }
@@ -72,18 +78,19 @@ export function createCinema(db,{releases,titles,visibility,discovery,clock=Date
     const now=clock();
     q('DELETE FROM cinema_receipts WHERE (shown IS NULL AND issued<=?) OR shown<=?').run(now-receiptTTL,now-day);
   }
-  function restore(owner,key,reissue=false){
+  function restore(owner,key,reissue=false,previousDisplay){
     if(!key.startsWith('movie:'))return;
     const id=key.slice(6);
+    const scenes=reissue?activity.previous(owner,id,previousDisplay,releases.get(id)):[];
     // Invalidate outstanding confirmations, even from another tab. An immediate
     // undo can put the card back on screen, so it needs its own fresh receipt.
     q('DELETE FROM cinema_receipts WHERE owner=? AND movie=?').run(owner,id);
-    if(reissue&&releases.get(id).length){
-      const display=issueCard(owner,id);
+    if(scenes.length){
+      const display=issueCard(owner,id,'cinema',scenes);
       trim.run(owner);
       return display;
     }
   }
   function reset(owner){q('DELETE FROM cinema_receipts WHERE owner=?').run(owner)}
-  return {show,page,expire,restore,reset};
+  return {show,page,expire,restore,reset,record:activity.record,summary:activity.summary};
 }

@@ -367,6 +367,11 @@ const server=createServer(async(req,res)=>{
       try{return reply(await loadPage())}
       catch(error){if(error.status!==409)throw error;return reply(await loadPage())}
     }
+    if(route==='/api/feed/cinema/activity'&&read)return reply(cinema.summary(owner));
+    if(route==='/api/feed/cinema/activity'&&method==='POST'){
+      cinema.record(owner,await json(req,512));
+      return reply({ok:true});
+    }
     if(route==='/api/feed/cinema/shown'&&method==='POST'){
       const {display}=await json(req,512);
       cinema.show(owner,display);
@@ -393,13 +398,13 @@ const server=createServer(async(req,res)=>{
       return reply({ok:true});
     }
     if(route==='/api/feed/restore'&&method==='POST'){
-      const {filmKey:key,showCard,displays}=await json(req);
+      const {filmKey:key,showCard,displays,previousDisplay}=await json(req);
       let display,replacements=[];
       db.exec('BEGIN IMMEDIATE');
       try{
         if(visibility.restore(owner,key)){
           replacements=views.restore(owner,key,displays);
-          display=cinema.restore(owner,key,showCard===true);
+          display=cinema.restore(owner,key,showCard===true,previousDisplay);
         }
         db.exec('COMMIT');
       }catch(e){db.exec('ROLLBACK');throw e}

@@ -145,3 +145,21 @@ dialog::backdrop {background:#0009;backdrop-filter:blur(6px)}
   #coverage {font-size:13px;column-gap:15px;row-gap:0;margin:-5px 0 12px}
   #exclusions {margin-left:0}
 }
+
+#activity-open {min-height:34px;gap:6px;padding:4px 0;color:var(--fg);border:0;background:none;font:inherit;font-weight:570}
+#activity-open svg {width:17px;height:17px;color:var(--lime)}
+#activity-open:hover {color:var(--lime)}
+#activity .row button {width:42px;font-size:22px;padding:5px}
+#activity h2 {font-size:clamp(20px,4vw,25px)}
+#activity .period,#activity details p {color:var(--muted);font-size:13px}
+#activity-state,#activity details p,#from-feed {margin-top:12px}
+#activity dl {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#activity dl div {display:flex;flex-direction:column-reverse;justify-content:end;background:#ffffff08;border-radius:12px;padding:13px}
+#activity dt {font-size:13px;color:var(--muted);line-height:1.3;overflow-wrap:anywhere}
+#activity dd {margin:0 0 4px;font-size:26px;line-height:1.2;font-weight:630;font-variant-numeric:tabular-nums}
+#activity .rate {display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--lime);font-weight:570}
+#activity .rate strong {font-size:21px;white-space:nowrap}
+#activity h3 {font-size:17px;margin:22px 0 7px}
+#ordered-insight,#from-feed {font-size:14px;color:#d6dbe0}
+#activity details {margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+#activity summary {cursor:pointer;font-size:14px}

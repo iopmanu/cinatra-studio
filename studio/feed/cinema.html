@@ -19,6 +19,7 @@
     <symbol id="heart" viewBox="0 0 24 24"><path d="M12 20.5 4.2 13a5.6 5.6 0 0 1 7.8-8 5.6 5.6 0 0 1 7.8 8Z"/></symbol>
     <symbol id="minus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
     <symbol id="refresh" viewBox="0 0 24 24"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 16.5 0M20 15a8.5 8.5 0 0 1-16.5 0"/></symbol>
+    <symbol id="stats" viewBox="0 0 24 24"><path d="M4 4v16h17M9 16v-5m5 5V4m5 12V8"/></symbol>
     <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6"/></symbol>
   </svg>
   <header>
@@ -42,6 +43,7 @@
     <section id="coverage" aria-label="Размер каталога и подборки" hidden>
       <a href="/movies/" id="all-films"><span>Все фильмы</span><svg aria-hidden="true"><use href="#external"/></svg></a>
       <a href="/movies/?official=1" id="with-scenes"><span>Сцены на YouTube</span><svg aria-hidden="true"><use href="#external"/></svg></a>
+      <button id="activity-open" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#stats"/></svg>Мои действия</button>
       <details id="exclusions">
         <summary id="available"></summary>
         <p id="why-count"></p>
@@ -58,6 +60,27 @@
     <footer>Просмотр открывается на канале правообладателя. Доступность зависит от региона. <a href="/feed/">Смотреть клипы в Студии</a></footer>
     <noscript>Для персональной подборки включите JavaScript.</noscript>
   </main>
+  <dialog id="activity" aria-labelledby="activity-title">
+    <div class="row"><h2 id="activity-title">Мои действия в «Кино»</h2><form method="dialog"><button aria-label="Закрыть">×</button></form></div>
+    <p class="period">Последние 24 часа · только ваш профиль</p>
+    <p id="activity-state" role="status"></p>
+    <div id="activity-body" hidden>
+      <dl>
+        <div><dt>Показано карточек</dt><dd id="cards-seen"></dd></div>
+        <div><dt>С выбором сцен</dt><dd id="has-choice"></dd></div>
+        <div><dt>Выбрана сцена</dt><dd id="cards-selected"></dd></div>
+        <div><dt>Нажата ссылка на YouTube</dt><dd id="cards-opened"></dd></div>
+      </dl>
+      <div class="rate"><span>Доля карточек с переходом</span><strong id="click-rate"></strong></div>
+      <h3>Когда порядок изменился</h3>
+      <p id="ordered-insight"></p>
+      <p id="from-feed" hidden></p>
+    </div>
+    <details><summary>Как считаем</summary>
+      <p>Показ засчитывается после секунды на экране или явного выбора сцены либо ссылки. Каждое действие учитывается один раз на карточку. При сравнении порядка учитывается только первый переход с карточки. Открытие YouTube не подтверждает просмотр.</p>
+      <p>В статистике раздела нет действий со страниц каталога. При восстановлении фильма его прежние показы удаляются. Сброс истории в ленте очищает и эту статистику.</p>
+    </details>
+  </dialog>
   <dialog id="shelf" aria-labelledby="hidden-title">
     <div class="row"><h2 id="hidden-title">Скрыто на 7 дней</h2><form method="dialog"><button aria-label="Закрыть">×</button></form></div>
     <div id="list"></div>

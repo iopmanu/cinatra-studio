@@ -152,3 +152,108 @@ test('coverage separates catalogue, linked titles, hides, recent impressions and
   tick(6*day);
   assert.equal((await read()).scope.hidden,0);
 });
+
+function activityFixture(t) {
+  const {db,visibility,discovery,tick}=fixture(t);
+  const releases=indexReleases(['1','2','3','4'].flatMap(movieId=>['a','b','c'].map(x=>
+    ({movieId,videoId:movieId.padStart(10,'0')+x,studio:'Example',title:'Scene '+x}))));
+  releases.order=async ids=>new Map(ids.map(id=>[id,releases.get(id)
+    .map((row,i)=>({...row,plainRank:i+1})).reverse()]));
+  let time=1700000000000;
+  const open=()=>createCinema(db,{releases,titles:{},visibility,discovery,clock:()=>time});
+  const service=open();
+  const page=(owner=viewer,query='')=>service.page(owner,new URLSearchParams('limit=2'+query));
+  return {db,service,open,page,advance(ms){time+=ms;tick(ms)}};
+}
+
+test('cinema actions require the exact issued video, card and profile, with no partial confirmations',async t=>{
+  const {service,page,db}=activityFixture(t);
+  const {items}=await page();
+  const {display}=items[0];
+  const event={display,type:'select',videoId:items[0].scenes[1].videoId};
+  assert.equal(service.summary(viewer).cinema.cards,0);
+  for(const patch of [{display:null},{type:'play'},{videoId:items[1].scenes[0].videoId},
+    {videoId:null},{type:'details'},{original:1}]){
+    assert.throws(()=>service.record(viewer,{...event,...patch}),invalid(400));
+  }
+  assert.throws(()=>service.record(other,event),invalid(410));
+  assert.equal(service.summary(viewer).cinema.cards,0);
+  service.record(viewer,event);
+  service.record(viewer,event);
+  assert.equal(service.summary(viewer).cinema.selected,1);
+  assert.equal(service.summary(viewer).cinema.cards,1);
+  assert.equal(service.summary(viewer).cinema.opened,0);
+  assert.equal(service.summary(other).cinema.cards,0);
+  assert.equal(db.prepare('SELECT count(*) n FROM events').get().n,0);
+  assert.deepEqual(ids(await page()),['2','3']);
+});
+
+test('one first outbound click per card and order, preserved through restarts, expired from first display',async t=>{
+  const {service,page,advance,open,db}=activityFixture(t);
+  const {items:[one,two]}=await page();
+  function click(card,position,original=false,backend=service){
+    backend.record(viewer,{display:card.display,type:'open',videoId:card.scenes[position].videoId,original});
+  }
+  service.show(viewer,one.display);
+  advance(1000);
+  click(one,0);
+  click(one,1,true,open());
+  click(two,2,true);
+  click(two,0);
+  assert.deepEqual(open().summary(viewer).cinema,{cards:2,multiple:2,selected:0,details:0,opened:2,
+    reordered:2,personalOpens:1,personalFirst:1,originalOpens:1});
+  advance(3600000);
+  assert.throws(()=>click(two,1),invalid(410));
+  advance(day-3601000);
+  assert.equal(service.summary(viewer).cinema.cards,1);
+  advance(1000);
+  assert.equal(service.summary(viewer).cinema.cards,0);
+  service.expire();
+  assert.equal(db.prepare('SELECT count(*) n FROM cinema_activity').get().n,0);
+});
+
+test('restoring a changed order reissues the matching projection without keeping old actions',async t=>{
+  const {page,service}=activityFixture(t);
+  const {items:[card]}=await page();
+  const event={display:card.display,type:'open',videoId:card.scenes[0].videoId};
+  service.record(viewer,event);
+  const reissued=service.restore(viewer,'movie:'+card.id,true,card.display);
+  assert.throws(()=>service.record(viewer,event),invalid(410));
+  assert.equal(service.summary(viewer).cinema.cards,0);
+  service.record(viewer,{...event,display:reissued});
+  assert.equal(service.summary(viewer).cinema.personalFirst,1);
+  service.reset(viewer);
+  assert.equal(service.summary(viewer).cinema.cards,0);
+  assert.throws(()=>service.record(viewer,{...event,display:reissued}),invalid(410));
+});
+
+test('inline suggestions have separate metrics and cursors but suppress the same movie',async t=>{
+  const {service,page}=activityFixture(t);
+  const {items:[card],page:meta}=await page(viewer,'&surface=feed');
+  await assert.rejects(page(viewer,'&surface=something'),invalid(400));
+  await assert.rejects(page(viewer,'&surface=feed&surface=feed'),invalid(400));
+  await assert.rejects(page(viewer,'&cursor='+meta.nextCursor),invalid(410));
+  const event={display:card.display,type:'details'};
+  assert.throws(()=>service.record(viewer,{...event,type:'open',videoId:card.scenes[0].videoId}),invalid(400));
+  service.record(viewer,event);
+  service.record(viewer,event);
+  const {feed,cinema}=service.summary(viewer);
+  assert.equal(cinema.cards,0);
+  assert.equal(feed.cards,1);
+  assert.equal(feed.details,1);
+  assert.equal(feed.opened,0);
+  assert.deepEqual(ids(await page()),['2','3']);
+});
+
+test('older receipts remain usable for impressions without invented choices after a migration',async t=>{
+  const {db,service,read,open}=fixture(t);
+  const first=(await read()).items[0];
+  db.exec('DROP TRIGGER cinema_cleanup; DROP TABLE cinema_activity;');
+  const restored=open();
+  restored.show(viewer,first.display);
+  assert.equal(restored.summary(viewer).cinema.cards,0);
+  assert.throws(()=>restored.record(viewer,{display:first.display,type:'details'}),invalid(410));
+  assert.deepEqual(ids(await read()),['2','3','4']);
+  service.reset(viewer);
+  assert.equal(db.prepare('SELECT count(*) n FROM cinema_activity').get().n,0);
+});

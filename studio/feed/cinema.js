@@ -1,6 +1,7 @@
 import {categories as tags} from '../genres.js';
 import {decorate} from '/movies/covers.js';
 import {createDelivery} from './delivery.js';
+import {movieActivity,movieExposure} from './movie-activity.js';
 
 const $ = id => document.getElementById(id);
 const plural = new Intl.PluralRules('ru');
@@ -52,31 +53,42 @@ function toast(text,undo) {
   timer=setTimeout(()=>{ $('toast').hidden=true; },undo?8500:4100);
 }
 
-// Only a card that actually stays in the viewport counts. Preloaded images and
-// external clicks do not count as plays, likes or watch time.
-const shown=new Set(), timers=new Map();
-const observer=new IntersectionObserver(rows=>{
-  for (const {target,intersectionRatio} of rows) {
-    clearTimeout(timers.get(target));
-    timers.delete(target);
-    if (document.hidden || intersectionRatio<.58 || shown.has(target.dataset.display) || $('shelf').open) continue;
-    timers.set(target,setTimeout(()=>{
-      timers.delete(target);
-      if (!target.isConnected || document.hidden || $('shelf').open) return;
-      const key=target.dataset.display;
-      if (!shown.has(key)) {
-        shown.add(key);
-        delivery.showMovie(key);
-      }
-    },1000));
+const blocked=()=>$('shelf').open||$('activity').open;
+const exposure=movieExposure(delivery,blocked);
+const observe=()=>exposure.sync(document.querySelectorAll('[data-display]'));
+const activity=movieActivity(api);
+let visit=0;
+async function showActivity(){
+  const request=++visit;
+  $('activity').showModal();
+  observe();
+  $('activity-body').hidden=true;
+  $('activity-state').textContent='Считаем ваши действия…';
+  try {
+    await delivery.flush().catch(()=>{});
+    const {cinema:c,feed,missed}=await activity.read();
+    if(request!==visit||!$('activity').open)return;
+    const value=(id,n)=>$(id).textContent=number(n);
+    const ratio=(a,b)=>b?new Intl.NumberFormat('ru-RU',{style:'percent',maximumFractionDigits:1}).format(a/b):'—';
+    value('cards-seen',c.cards);
+    value('has-choice',c.multiple);
+    value('cards-selected',c.selected);
+    value('cards-opened',c.opened);
+    $('click-rate').textContent=ratio(c.opened,c.cards);
+    const insight=c.personalOpens
+      ? 'Вы открыли предложенную первой сцену в '+number(c.personalFirst)+' из '+number(c.personalOpens)+' случаев.'
+      : c.reordered?'Вы пока не открывали ссылки из персонального списка.':
+        'Когда оценки поменяют порядок сцен, здесь появится статистика первого выбора.';
+    $('ordered-insight').textContent=insight+(c.originalOpens?
+      ' Переходов после возврата к исходному порядку — '+number(c.originalOpens)+'.':'');
+    $('from-feed').hidden=!feed.cards;
+    $('from-feed').textContent='Карточки кино в ленте · показано '+number(feed.cards)+', открыто '+number(feed.details)+'.';
+    $('activity-state').textContent=missed?'Часть действий не удалось учесть.':
+      c.cards?'':'Пока нет показов в «Кино». Оставьте карточку на экране на секунду.';
+    $('activity-body').hidden=false;
+  } catch {
+    if(request===visit)$('activity-state').textContent='Не удалось получить статистику. Откройте её ещё раз.';
   }
-},{threshold:[0,.58]});
-function observe() {
-  observer.disconnect();
-  for (const timeout of timers.values()) clearTimeout(timeout);
-  timers.clear();
-  if (document.hidden || $('shelf').open) return;
-  for(const el of document.querySelectorAll('[data-display]')) observer.observe(el);
 }
 const metadata=movie=>[movie.year,...movie.genres.map(g=>tags[g]).filter(Boolean).slice(0,2)].filter(Boolean).join(' · ');
 function thumb(movie,videoId,featured) {
@@ -99,6 +111,7 @@ function watchLink(link,video) {
   link.title=video.title+' · '+video.studio;
 }
 function choose(movie,focus) {
+  activity.record(movie,'details');
   active=movie;scene=0;
   render();
   $('current').scrollIntoView({block:'start'});
@@ -116,6 +129,7 @@ function spotlight(movie) {
   const poster=thumb(movie,selected.videoId,true);
   poster.dataset.display=movie.display;
   watchLink(poster,selected);
+  activity.follow(poster,movie,selected);
   poster.setAttribute('aria-label',movie.title+' · открыть сцену '+(scene+1)+' на YouTube');
   const play=node('span','play'); play.append(icon('play'));
   poster.append(play,node('span','channel',selected.studio),node('span','credit',subtitle(selected)));
@@ -126,6 +140,7 @@ function spotlight(movie) {
   const details=node('a','',movie.title);
   details.href='/movies/?official=1&movie='+movie.id;
   details.title='Карточка фильма в каталоге';
+  activity.follow(details,movie);
   name.append(details);
   copy.append(kicker,name,node('p','metadata',metadata(movie)),node('p','reason',movie.reason));
   if (order.length>1) {
@@ -150,6 +165,7 @@ function spotlight(movie) {
     picker.setAttribute('aria-label','Сцены фильма');
     order.forEach((video,i)=>{
       const tab=button('', '',event=>{
+        activity.record(movie,'select',video);
         scene=i;
         const scroll=picker.scrollTop;
         spotlight(movie);
@@ -179,6 +195,7 @@ function spotlight(movie) {
   const controls=node('div','controls');
   const external=node('a','primary','Открыть на YouTube');
   external.append(icon('external'));watchLink(external,selected);
+  activity.follow(external,movie,selected);
   const liked=movie.vote===1;
   const like=button('like','Нравится',()=>vote(movie,liked?0:1),'heart');
   like.setAttribute('aria-pressed', String(liked));
@@ -250,6 +267,7 @@ async function load(append=false) {
     const prior=append?films.filter(m=>!blocked.has('movie:'+m.id)):[];
     const known=new Set(prior.map(m=>m.id));
     films=[...prior,...result.items.filter(m=>!known.has(m.id))];
+    if (!append)exposure.reset();
     if (!append||!films.includes(active)) {active=films[0];scene=0}
     signals=result.profileSize;
     selectionSize=result.page.total;
@@ -299,7 +317,7 @@ async function restore(key,movie) {
   if (saving||loading) return;
   let saved=false;
   await change(async()=>{
-    const {display}=await (await post('/api/feed/restore',{filmKey:key,showCard:!!movie})).json();
+    const {display}=await (await post('/api/feed/restore',{filmKey:key,showCard:!!movie,previousDisplay:movie?.display})).json();
     if (movie&&!display) movie=null; // Another tab restored it. Refresh instead of using an expired receipt.
     if (movie) movie.display=display;
     hidden=hidden.filter(h=>h.filmKey!==key);
@@ -315,8 +333,10 @@ async function restore(key,movie) {
   if (saved&&!movie) {await load();toast('Фильм снова доступен в подборке.')}
 }
 function sync() {
-  if (stale&&!document.hidden&&!loading&&!saving&&!$('shelf').open) { stale=false;load(); }
+  if (stale&&!document.hidden&&!loading&&!saving&&!blocked()) { stale=false;load(); }
 }
+$('activity-open').onclick=showActivity;
+$('activity').onclose=()=>{visit++;observe();sync()};
 $('hidden').onclick=()=>{ $('shelf').showModal();observe() };
 $('shelf').onclose=()=>{ observe();sync() };
 $('more').onclick=()=>load(true);
