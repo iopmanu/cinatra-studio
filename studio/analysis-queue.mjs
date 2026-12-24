@@ -22,7 +22,8 @@ function stageResult(stage, dir) {
   }
   // Media cannot be served before the subsequent SQLite transition to ready.
   for (const name of [...files, file]) renameSync(join(stage, name), join(dir, name));
-  return {count: data.clips.length, duration: data.duration};
+  return {count: data.clips.length, duration: data.duration,
+    ...(data.sampling?.mode === 'highlights' ? {sampling: data.sampling} : {})};
 }
 
 // One web process owns the state volume. The jobs table persists the queue,
@@ -37,14 +38,27 @@ export function createAnalysisQueue(db, storage, python) {
     const args = [join(import.meta.dirname, 'analyze.py'), input, stage, '--title=' + meta.title,
       '--description=' + [meta.description, meta.source?.title, ...(meta.source?.genres || [])].filter(Boolean).join(' ')];
     return new Promise((resolve, reject) => {
-      const child = spawn(python, args, {stdio: 'ignore', detached: true});
+      const child = spawn(python, args, {stdio: 'ignore', detached: true,
+        env: {...process.env, CINATRA_ANALYSIS_PROGRESS: '1'}});
       cancel = () => {
         if (child.pid) {
           try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
         }
       };
-      const timer = setTimeout(cancel, 300000);
+      const timer = setTimeout(cancel, 900000);
       const progress = setInterval(() => {
+        const report = join(stage, '.progress.json');
+        if (existsSync(report)) {
+          let value;
+          try { value = JSON.parse(readFileSync(report, 'utf8')); } catch { return; }
+          if (Number.isInteger(value?.progress) && value.progress > meta.progress && value.progress < 100 &&
+              ['scan', 'select', 'export'].includes(value.phase)) {
+            meta.phase = value.phase;
+            meta.progress = value.progress;
+            save(meta);
+          }
+          return;
+        }
         const count = Array.from({length: 12}, (_, i) => join(stage, 'c' + String(i + 1).padStart(2, '0') + '.jpg'))
           .filter(existsSync).length;
         if (count && meta.progress !== 10 + 7 * count) {
@@ -66,6 +80,7 @@ export function createAnalysisQueue(db, storage, python) {
     while (pending.length && !stopping) {
       const meta = pending.shift(), dir = join(storage, meta.id), input = join(dir, 'original');
       const start = Date.now();
+      delete meta.phase;
       meta.status = 'processing';
       meta.progress = 10;
       meta.attempt = (meta.attempt || 0) + 1;
@@ -80,12 +95,13 @@ export function createAnalysisQueue(db, storage, python) {
         if (stopping) return;
         console.warn('Analysis failed');
         Object.assign(meta, {progress: 0, status: 'error',
-          error: 'Не удалось обработать файл. Проверьте формат и длительность (6–180 секунд) или выберите другое видео.'});
+          error: 'Не удалось обработать файл. Проверьте формат и длительность (от 6 секунд до 2 часов) или выберите другое видео.'});
       } finally {
         cancel = undefined;
         if (stage) rmSync(stage, {recursive: true, force: true});
       }
       delete meta.attempt;
+      delete meta.phase;
       save(meta);
       // If the process dies in this interval, startup finishes the cleanup.
       rmSync(input, {force: true});
@@ -138,12 +154,22 @@ export function createAnalysisQueue(db, storage, python) {
   wake();
 
   async function submit(owner, meta, bytes, checkCapacity) {
+    const incoming = join(storage, '.incoming-' + meta.id);
+    try {
+      await writeFile(incoming, bytes, {mode: 0o600, flag: 'wx', flush: true});
+      checkCapacity(owner);
+      accept(owner, meta);
+    } catch (error) {
+      rmSync(incoming, {force: true});
+      throw error;
+    }
+  }
+
+  // No await between the final capacity check and making the incoming file a job.
+  function accept(owner, meta) {
     const dir = join(storage, meta.id), incoming = join(storage, '.incoming-' + meta.id);
     let created = false, registered = false;
     try {
-      await writeFile(incoming, bytes, {mode: 0o600, flush: true});
-      // Another upload can consume the final slot while we await the write.
-      checkCapacity(owner);
       mkdirSync(dir, {mode: 0o700});
       created = true;
       db.prepare('INSERT INTO jobs VALUES(?,?,?,?)').run(meta.id, owner, Date.now(), JSON.stringify(meta));
@@ -152,7 +178,6 @@ export function createAnalysisQueue(db, storage, python) {
     } catch (error) {
       if (registered) db.prepare('DELETE FROM jobs WHERE id=?').run(meta.id);
       if (created) rmSync(dir, {recursive: true, force: true});
-      rmSync(incoming, {force: true});
       throw error;
     }
     pending.push(meta);
@@ -161,7 +186,7 @@ export function createAnalysisQueue(db, storage, python) {
 
   return {
     get pending() { return pending.length; },
-    submit,
+    submit, accept,
     stop() { stopping = true; cancel?.(); }
   };
 }

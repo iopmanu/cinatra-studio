@@ -3,6 +3,7 @@ import argparse
 import hashlib
 from importlib.metadata import version
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -184,6 +185,10 @@ def topic(video, center, base, scenes, contrast):
 
 FPS = 2
 AUDIO_RATE = 8000
+MAX_DURATION = 7200
+MAX_FILE_BYTES = 1024 ** 3
+DENSE_SECONDS = 180
+MAX_HIGHLIGHTS = 24
 FF_INPUT = ["-v", "error", "-protocol_whitelist", "file", "-format_whitelist",
             "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm"]
 FF = ["ffmpeg", "-nostdin", "-y", "-filter_threads", "1", "-threads", "2", *FF_INPUT]
@@ -211,8 +216,8 @@ def run(*args):
 
 
 def probe(path):
-    if not path.is_file() or path.stat().st_size > 250 * 1024 ** 2:
-        raise ValueError("Ожидается локальное видео до 250 МиБ")
+    if not path.is_file() or path.stat().st_size > MAX_FILE_BYTES:
+        raise ValueError("Ожидается локальное видео до 1 ГиБ")
     data = json.loads(run("ffprobe", *FF_INPUT, "-show_entries",
                           "stream=codec_type,width,height,duration:stream_disposition=attached_pic:"
                           "stream_side_data=rotation:format=duration",
@@ -225,8 +230,8 @@ def probe(path):
     if seconds is None or seconds == "N/A":
         seconds = data.get("format", {}).get("duration", 0)
     duration = float(seconds)
-    if not 6 <= duration <= 180:
-        raise ValueError("Длительность видео должна быть от 6 до 180 секунд")
+    if not 6 <= duration <= MAX_DURATION:
+        raise ValueError("Длительность видео должна быть от 6 секунд до 2 часов")
     width, height = video["width"], video["height"]
     if min(width, height) < 16 or max(width, height) > 4096 or width * height > 4096 * 2160:
         raise ValueError("Поддерживается разрешение до 4K")
@@ -237,10 +242,13 @@ def probe(path):
     return duration, any(s["codec_type"] == "audio" for s in streams), size
 
 
-def decode(path, duration, has_audio, size):
+def decode(path, duration, has_audio, size, offset=0):
+    if duration > DENSE_SECONDS or duration <= 0:
+        raise ValueError("Недопустимая длина интервала")
+    seek = ["-ss", f"{offset:.3f}"] if offset else []
     # Do not pad with black bars: these bias exposure, motion and cut scores.
     width, height = size
-    data = run(*FF, "-i", str(path), "-map", "0:v:0", "-t", str(duration),
+    data = run(*FF, *seek, "-i", str(path), "-map", "0:v:0", "-t", str(duration),
                "-vf", f"fps={FPS},scale={width}:{height}",
                "-frames:v", str(int(duration * FPS) + 1), "-pix_fmt", "rgb24", "-f", "rawvideo", "-")
     frames = np.frombuffer(data, dtype=np.uint8).reshape(-1, height, width, 3)
@@ -248,7 +256,7 @@ def decode(path, duration, has_audio, size):
         raise ValueError("Видео повреждено или неполно")
     audio = None
     if has_audio:
-        pcm = run(*FF, "-i", str(path), "-map", "0:a:0", "-t", str(duration),
+        pcm = run(*FF, *seek, "-i", str(path), "-map", "0:a:0", "-t", str(duration),
                   "-ac", "1", "-ar", str(AUDIO_RATE), "-f", "s16le", "-")
         audio = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768
     return frames, audio
@@ -423,21 +431,171 @@ def export(path, target, start, end):
         raise ValueError("Не удалось извлечь кадр")
 
 
-def analyze(path, out, title="", description=""):
+def scout(path, duration):
+    """A bounded monochrome preview. Large sources use only independently decodable frames."""
+    # Nearest-frame sampling preserves the original clock even when GOP sizes differ.
+    trim = ["-skip_frame", "nokey"] if duration > 600 else []
+    width, height = 80, 46
+    cmd = [*FF, *trim, "-i", str(path), "-map", "0:v:0", "-t", str(duration),
+           "-vf", f"fps=1:start_time=0,scale={width}:{height}:flags=area,format=gray",
+           "-frames:v", str(math.ceil(duration)), "-f", "rawvideo", "-"]
+    raw = subprocess.run(cmd, timeout=240, check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+    frames = np.frombuffer(raw, dtype=np.uint8).reshape(-1, height, width)
+    if not len(frames):
+        raise ValueError("Не удалось прочитать видео")
+    scores = np.zeros(math.ceil(duration), dtype=np.float32)
+    # Keep all temporary float arrays bounded for a two-hour input.
+    for i in range(0, len(frames), 128):
+        batch = frames[max(0, i - 1):i + 128].astype(np.float32) / 255
+        change = np.abs(np.diff(batch, axis=0)).mean(axis=(1, 2))
+        if i:
+            batch = batch[1:]
+        else:
+            change = np.r_[0, change]
+        light = 1 - np.abs(2 * batch.mean(axis=(1, 2)) - 1)
+        contrast = batch.std(axis=(1, 2))
+        detail = np.abs(np.diff(batch, axis=2)).mean(axis=(1, 2))
+        signal = (.30 * light + .36 * np.clip(contrast / .21, 0, 1)
+                  + .16 * np.clip(detail / .055, 0, 1) + .18 * np.clip(change / .17, 0, 1))
+        scores[i:i + len(batch)] = signal * np.clip(contrast / .045, 0, 1)
+    return scores
+
+
+def highlight_windows(duration, energy):
+    """Allocate a candidate to each part of the film. Prefer sustained, non-blank runs."""
+    count = min(MAX_HIGHLIGHTS, max(12, math.ceil(duration / 30)))
+    edges = np.floor(np.linspace(0, duration, count + 1)).astype(int)
+    for index, (left, right) in enumerate(zip(edges, edges[1:])):
+        left, right = int(left), int(right)
+        length = min(18, right - left)
+        # Minimize end cards without systematically removing the first or final chapter.
+        centers = np.arange(left + length // 2, right - length + length // 2 + 1)
+        centrality = 1 - np.abs(2 * centers - left - right) / (right - left)
+        interior = np.minimum(centers, duration - centers)
+        runs = np.lib.stride_tricks.sliding_window_view(energy, 8)[centers - 4]
+        score = .8 * runs.mean(axis=1) + .2 * runs.min(axis=1) + .035 * centrality
+        score -= .15 * (interior < min(30, duration * .035))
+        start = int(centers[score.argmax()]) - length // 2
+        yield start, length
+
+
+def highlight(frames, duration, audio):
+    """Choose the strongest contiguous interval with natural in and out points."""
+    changes = visual_cuts(frames)
+    cuts = {time: .65 * value for time, value in changes.items()}
+    for time in pause_centers(audio):
+        cuts[time] = min(1.0, cuts.get(time, 0) + .8)
+    grid = sorted(set(cuts) | set(np.arange(0, duration + .1, .5)))
+    samples = frames[:, ::5, ::5].astype(np.float32).mean(axis=3) / 255
+    exposure = 1 - np.abs(2 * samples.mean(axis=(1, 2)) - 1)
+    contrast = samples.std(axis=(1, 2))
+    motion = np.r_[0, np.abs(np.diff(samples, axis=0)).mean(axis=(1, 2))]
+    scores = (.28 * exposure + .42 * np.minimum(1, contrast / .19)
+              + .30 * np.minimum(1, motion / .085)) * np.minimum(1, contrast / .045)
+    prefix = np.r_[0, scores.cumsum()]
+    best, pick = -np.inf, None
+    for a in grid:
+        for b in grid:
+            if b - a < 5 or b - a > 12 or a < 0 or b > duration:
+                continue
+            left, right = round(float(a) * FPS), min(len(frames), round(float(b) * FPS))
+            if right <= left:
+                continue
+            quality = (prefix[right] - prefix[left]) / (right - left)
+            transition = cuts.get(a, 0) + cuts.get(b, 0)
+            score = (quality + .13 * transition - .012 * (b - a - 8) ** 2
+                     - .0014 * (a + b - duration) ** 2)
+            if score > best:
+                best, pick = score, (round(float(a), 3), round(float(b), 3))
+    if pick is None:
+        raise ValueError("Не удалось выбрать интервал")
+    return pick
+
+
+TITLE_CUES = [
+    "the closing credits of a film, a scrolling list of cast and crew",
+    "a page of end credits filled with tiny text and names",
+    "the production logo at the end of a movie",
+    "a movie title card, words over a picture",
+    "a movie scene in a story",
+    "characters in an animated film",
+    "a close up photo of a face",
+    "a dramatic landscape shot",
+    "an action sequence",
+    "a still from a live action film",
+]
+
+
+def select_highlights(clips, duration, prompts):
+    """Avoid high-motion credit rolls, blank footage and repeated stills on the long path."""
+    videos = np.asarray([c["videoEmbedding"] for c in clips], np.float32)
+    center = np.asarray([c["imageEmbedding"] for c in clips], np.float32)
+    scores = videos @ prompts.T
+    titles = scores[:, :4].max(axis=1)
+    content = scores[:, 4:].max(axis=1)
+    retained, removed = [], {}
+    for i, clip in enumerate(clips):
+        location = (clip["start"] + clip["end"]) / (2 * duration)
+        near_edge = location < .075 or location > .82
+        looks_like_text = titles[i] >= .28 and titles[i] - content[i] >= (.018 if near_edge else .055)
+        features = clip["features"]
+        if features["textureCoverage"] < .35 or clip["quality"] < .09:
+            reason = "blank"
+        elif looks_like_text or (near_edge and features["label"] == TITLE_ONLY):
+            reason = "credits"
+        elif any(videos[i] @ videos[j] > .965 and center[i] @ center[j] > .97 for j in retained):
+            reason = "duplicate"
+        else:
+            retained.append(i)
+            continue
+        removed[i] = reason
+    # Keep the editor usable on static lectures. Expose the warning instead of
+    # pretending a weak alternative passed the selection criteria.
+    fallback = []
+    for index in sorted(removed, key=lambda j: (-clips[j]["quality"], j)):
+        if len(retained) >= 3:
+            break
+        fallback.append(index)
+        retained.append(index)
+        clips[index]["reason"] += " Мало разных сцен, проверьте этот вариант."
+        del removed[index]
+    stats = {reason: list(removed.values()).count(reason) for reason in ("credits", "duplicate", "blank")}
+    return sorted(retained), {**stats, "review": len(fallback)}
+
+
+def regions_for(path, duration, has_audio, size, windows):
+    # Only a short source or a single 18-second search window is resident.
+    if windows is None:
+        frames, audio = decode(path, duration, has_audio, size)
+        for a, b in segments(frames, duration, audio):
+            yield a, b, frames[round(a * FPS):round(b * FPS)], audio, a, b
+        return
+    for offset, length in windows:
+        frames, audio = decode(path, length, has_audio, size, offset)
+        a, b = highlight(frames, length, audio)
+        yield round(offset + a, 3), round(offset + b, 3), frames[round(a * FPS):round(b * FPS)], audio, a, b
+
+
+def analyze(path, out, title="", description="", progress=None):
     started = time.monotonic()
     duration, has_audio, size = probe(path)
     models()
     out.mkdir(parents=True, exist_ok=True)
-    frames, audio = decode(path, duration, has_audio, size)
-    regions = segments(frames, duration, audio)
+    windows = None
+    if duration > DENSE_SECONDS:
+        if progress:
+            progress(12, "scan")
+        windows = list(highlight_windows(duration, scout(path, duration)))
+        if progress:
+            progress(24, "select")
     image, text = clip_model()
     taxonomy, scenes = cached_topics() or topic_vectors(text)
     meta = (title[:160] + " " + description[:512]).strip()
     cues = []
     clips = []
-    for i, (a, b) in enumerate(regions, 1):
-        selected = frames[round(a * FPS):round(b * FPS)]
-        quality, features = frame_features(selected, audio, a, b)
+    regions = regions_for(path, duration, has_audio, size, windows)
+    for i, (a, b, selected, audio, local_a, local_b) in enumerate(regions, 1):
+        quality, features = frame_features(selected, audio, local_a, local_b)
         indices = np.rint(np.linspace(0, len(selected)-1, 3)).astype(int)
         vectors = image(selected[indices])
         pooled = unit(vectors.mean(axis=0))
@@ -455,17 +613,34 @@ def analyze(path, out, title="", description=""):
         else:
             reason += f". Тема по оценке CLIP — «{label}»."
         cid = f"c{i:02d}"
-        export(path, out / cid, a, b)
+        if windows is None:
+            export(path, out / cid, a, b)
         clips.append(dict(id=cid, start=a, end=b, title=f"{i:02d} · {label}", reason=reason,
                           quality=round(float(quality), 5),
                           imageEmbedding=vector(vectors[1]), videoEmbedding=vector(pooled),
                           features=features))
+        if progress and windows is not None:
+            progress(24 + 36 * i // len(windows), "select")
+    if windows is not None:
+        indices, screening = select_highlights(clips, duration, text(TITLE_CUES))
+        clips = [clips[i] for i in indices]
+        cues = [cues[i] for i in indices]
+        for i, clip in enumerate(clips, 1):
+            clip["id"] = f"c{i:02d}"
+            clip["title"] = f'{i:02d} · {clip["features"]["label"]}'
+            export(path, out / clip["id"], clip["start"], clip["end"])
+            if progress:
+                progress(60 + 34 * i // len(clips), "export")
     # Encode only selected cues with metadata. This limits memory for long descriptions.
     context = text([p + ". " + meta for p in cues] if meta else cues)
     for clip, embedding in zip(clips, context):
         clip["textEmbedding"] = vector(embedding)
-    return dict(duration=duration, engine="CLIP ViT-B/32 · ONNX int8 · CPU", modelRevision=REV, topicRevision=TOPIC_REVISION,
-                elapsedSec=round(time.monotonic() - started, 3), clips=clips)
+    result = dict(duration=duration, engine="CLIP ViT-B/32 · ONNX int8 · CPU", modelRevision=REV,
+                  topicRevision=TOPIC_REVISION, elapsedSec=round(time.monotonic() - started, 3), clips=clips)
+    if windows is not None:
+        result["sampling"] = dict(mode="highlights", windows=len(windows), screening=screening,
+                                  detailedSeconds=sum(length for _, length in windows))
+    return result
 
 
 def main():
@@ -487,7 +662,13 @@ def main():
         return
     if args.input is None or args.out is None:
         p.error("INPUT_FILE OUTPUT_DIR required")
-    data = analyze(args.input.resolve(), args.out.resolve(), args.title, args.description)
+    def notify(percent, phase):
+        pending = args.out / ".progress.tmp"
+        pending.write_text(json.dumps(dict(progress=percent, phase=phase)), encoding="utf-8")
+        pending.replace(args.out / ".progress.json")
+
+    data = analyze(args.input.resolve(), args.out.resolve(), args.title, args.description,
+                   notify if os.environ.get("CINATRA_ANALYSIS_PROGRESS") == "1" else None)
     tmp = args.out / "analysis.json.tmp"
     tmp.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False), encoding="utf-8")
     tmp.replace(args.out / "analysis.json")

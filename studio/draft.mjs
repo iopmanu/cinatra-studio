@@ -37,7 +37,7 @@ export function checkedCues(cues,end){
   const clean=cues.map(c=>{
     const {startMs,endMs,text}=c??{};
     expect(Number.isInteger(startMs)&&Number.isInteger(endMs)&&startMs>=0&&endMs>startMs&&endMs<=end&&
-      typeof text==='string'&&text.trim()&&text.length<=300,'Проверьте текст и границы реплик.');
+      typeof text==='string'&&text.trim()&&[...text].length<=300,'Проверьте текст и границы реплик.');
     size+=Buffer.byteLength(text);
     return {startMs,endMs,text:text.replace(/\s+/g,' ').trim()};
   });
@@ -73,7 +73,9 @@ export function prepareDraft(job,clips,body,{terms,similarity}){
     const relevance=Math.max(byLabel,...local.filter(l=>l.startMs<end&&l.endMs>start).map(l=>l.weight));
     metadata.set(full(c.id),{c,label,start,local,byLabel});
     return {...candidate(job,c,'feed'),label,relevance,motion:Math.min(1,Math.max(0,c.features?.motion||0)),
-      cues:local.map(l=>({inMs:l.left-start,outMs:l.right-start,focus:l.weight>0&&l.weight>=relevance}))};
+      // Bound very long cross-window cues without creating a spurious safe cut at the window edge.
+      cues:local.map(l=>({inMs:Math.max(-180000,l.left-start),outMs:Math.min(180000,l.right-start),
+        focus:l.weight>0&&l.weight>=relevance}))};
   });
   const payload={targetMs,style,locked:locked.map(full),excluded:excluded.map(full),candidates};
   function describe(result){

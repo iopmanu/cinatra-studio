@@ -154,8 +154,25 @@ export function createEngagement(db,{viewerJob,load,clock=Date.now}){
       db.prepare('DELETE FROM feed_shown WHERE owner=?').run(owner);
       db.prepare('DELETE FROM feed_deliveries WHERE owner=?').run(owner);
     },
-    restore(owner,key){
+    restore(owner,key,displays=[]){
+      if(!Array.isArray(displays)||displays.length>256)reject();
+      const replacements=[];
+      // Undo returns to the same position. The old receipt remains consumed:
+      // retrying it must not re-hide a just-restored scene. Issue fresh tokens
+      // only for still-authorized cards originally delivered to this profile.
+      for(const previous of new Set(displays)){
+        const entry=lookup(owner,previous);
+        if(!entry)continue;
+        try{
+          if(authorized(owner,entry).key!==key)continue;
+        }catch(e){if(e.status===404)continue;throw e}
+        const clip={jobId:entry.jobId,id:entry.clipId};
+        if(entry.exploration!=null)clip.exploration=!!entry.exploration;
+        issue(owner,[clip],!!entry.personal);
+        replacements.push({previous,current:clip.display||clip.delivery});
+      }
       db.prepare('DELETE FROM feed_shown WHERE owner=? AND filmKey=?').run(owner,key);
+      return replacements;
     },
     drop(jobId){
       db.prepare('DELETE FROM feed_views WHERE jobId=?').run(jobId);

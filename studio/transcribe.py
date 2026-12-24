@@ -106,7 +106,7 @@ def prepare_model(archive=None):
 
 
 def milliseconds(value):
-    if type(value) not in (float, int) or not math.isfinite(value) or not 0 <= value <= 180:
+    if type(value) not in (float, int) or not math.isfinite(value) or not 0 <= value <= 7200:
         raise ValueError("Некорректная длительность видео.")
     return round(value * 1000)
 
@@ -131,9 +131,11 @@ def timeline(folder):
         if file.is_symlink() or not file.is_file():
             raise ValueError("Нет файла сцены.")
         start, end = milliseconds(clip["start"]), milliseconds(clip["end"])
-        if not start < end <= duration:
+        if not start < end <= duration or end - start > 180_000:
             raise ValueError("Неверные границы сцены.")
         spans.append((start, end, file))
+    if sum(end-start for start, end, _ in spans) > 300_000:
+        raise ValueError("Для распознавания выберите не более пяти минут сцен.")
     spans.sort()
     if any(a[1] > b[0] for a, b in zip(spans, spans[1:])):
         raise ValueError("Сцены перекрываются.")
@@ -171,13 +173,18 @@ def join_audio(duration, spans):
     return bytes(pcm) if any_track else None
 
 
-def recognize(pcm, path):
-    from vosk import KaldiRecognizer, Model, SetLogLevel
+def load_model(path):
+    from vosk import Model, SetLogLevel
 
     SetLogLevel(-1)
     # Vosk's automatic language lookup can download models. Always give the checked local path.
-    model = Model(model_path=str(path))
-    recognizer = KaldiRecognizer(model, RATE)
+    return Model(model_path=str(path))
+
+
+def recognize(pcm, path, model=None):
+    from vosk import KaldiRecognizer
+
+    recognizer = KaldiRecognizer(model if model is not None else load_model(path), RATE)
     recognizer.SetWords(True)
     step = 250 * BYTES_PER_MS
     for pos in range(0, len(pcm), step):
@@ -207,6 +214,28 @@ def captions(words, duration):
     return cues
 
 
+def sparse_captions(spans, path):
+    # Analyze only retained media. A new recognizer per window prevents speech
+    # from being joined over a gap. Reuse one model for the whole film.
+    model, cues, any_track = None, [], False
+    for start, end, file in spans:
+        pcm = decode(file, end-start)
+        if pcm is None:
+            continue
+        any_track = True
+        if pcm.count(0) == len(pcm):
+            continue
+        if model is None:
+            model = load_model(path)
+        for cue in captions(recognize(pcm, path, model), end-start):
+            cues.append(dict(cue, startMs=start+cue["startMs"], endMs=start+cue["endMs"]))
+            if len(cues) == 500:
+                return cues, ""
+    if not any_track:
+        return [], "В сценах нет звуковой дорожки."
+    return cues, "В сценах тишина." if model is None else ""
+
+
 def warning(reason):
     return {"cues": [], "warning": reason + " Можно загрузить SRT вручную."}
 
@@ -216,12 +245,17 @@ def transcribe(folder):
         if not os.environ.get("CINATRA_SPEECH") or not check_model(model_path()):
             return warning("Русская модель распознавания не подключена.")
         duration, spans = timeline(folder)
-        pcm = join_audio(duration, spans)
-        if pcm is None:
-            return warning("В сценах нет звуковой дорожки.")
-        if pcm.count(0) == len(pcm):
-            return warning("В сценах тишина.")
-        cues = captions(recognize(pcm, model_path()), duration)
+        if duration > 180_000:
+            cues, reason = sparse_captions(spans, model_path())
+            if reason:
+                return warning(reason)
+        else:
+            pcm = join_audio(duration, spans)
+            if pcm is None:
+                return warning("В сценах нет звуковой дорожки.")
+            if pcm.count(0) == len(pcm):
+                return warning("В сценах тишина.")
+            cues = captions(recognize(pcm, model_path()), duration)
         # The music-only demo can elicit a lone conjunction ("и") even at high confidence.
         if not cues or (len(cues) == 1 and len(cues[0]["text"]) == 1):
             return warning("Не удалось распознать русскую речь.")

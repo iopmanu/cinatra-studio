@@ -128,6 +128,28 @@ def test_reload(browser):
     context.close()
 
 
+def test_undo_again(browser):
+    # Undo reuses the exact slot. It needs a new receipt if the original
+    # impression was consumed before the film was hidden.
+    for scoped in (False, True):
+        page = browser.new_page(viewport={'width':390,'height':844})
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        job = read(page.request)['clips'][0]['jobId']
+        url = base + '/feed/' + ('?job='+job if scoped else '')
+        seen = visit(page, lambda: page.goto(url))
+        assert seen not in keys(read(page.request))
+        visible(page).locator('.dislike').click()
+        expect(page.locator('#undo')).to_be_visible()
+        with page.expect_response(endpoint + '/restore') as restored:
+            again = visit(page, lambda: page.click('#undo'))
+        assert restored.value.json()['replacements'] and again == seen
+        assert seen not in keys(read(page.request))
+        page.reload()
+        assert seen not in keys(read(page.request))
+        page.close()
+    print('Undo, new impression, scoped or personal reload without duplicates OK', flush=True)
+
+
 def test_scope(browser):
     page = browser.new_page(viewport={'width': 390, 'height': 844})
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -179,6 +201,7 @@ with sync_playwright() as playwright:
     try:
         test_receipts(browser)
         test_reload(browser)
+        test_undo_again(browser)
         test_scope(browser)
         test_embed(browser)
         assert not errors, errors

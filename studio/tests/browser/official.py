@@ -87,9 +87,10 @@ def check(browser, width):
     try:
         page.goto(base + '/feed/')
         cinema = page.get_by_role('link', name=re.compile('^Кино'))
-        expect(cinema).to_have_attribute('href', '/movies/?official=1')
+        expect(cinema).to_have_attribute('href', '/feed/cinema.html')
         expect(cinema).to_be_in_viewport()
         cinema.click()
+        page.get_by_role('link', name='Найти фильм с официальными сценами').click()
         ready()
         snapshot('catalog')
         find('#query').fill('Матрица')

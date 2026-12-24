@@ -807,10 +807,23 @@ async function restoreFilm(id, anchor) {
   toast('Возвращаем фильм…');
   try {
     await Promise.all([pending, delivery.flush()]);
-    await api('/api/feed/restore', {
+    const displays = allClips.filter(clip => filmKey(clip) === id).map(clip => clip.display || clip.delivery);
+    const response = await api('/api/feed/restore', {
       method: 'POST', keepalive: true,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filmKey: id }),
+      body: JSON.stringify({ filmKey: id, displays: displays.length <= 256 ? displays : [] }),
+    });
+    const {replacements} = await response.json();
+    const fresh = new Map(replacements?.map(({previous,current}) => [previous,current]));
+    // A stale or revoked card must be resolved by the server. Never resurrect
+    // an old grant or silently count the same impression twice.
+    allClips = allClips.filter(clip => {
+      if (filmKey(clip) !== id) return true;
+      const field = clip.display ? 'display' : 'delivery';
+      const next = fresh.get(clip[field]);
+      if (!next) return false;
+      clip[field] = next;
+      return true;
     });
   } catch {
     setChanging(false);

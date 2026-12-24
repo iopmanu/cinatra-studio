@@ -2,6 +2,7 @@ import {createServer} from 'node:http';
 import {finished} from 'node:stream/promises';
 import {DatabaseSync} from 'node:sqlite';
 import {createReadStream, existsSync, readFileSync, mkdirSync, rmSync, statSync} from 'node:fs';
+import {createUploads} from './uploads.mjs';
 import {createAnalysisQueue} from './analysis-queue.mjs';
 import {randomUUID} from 'node:crypto';
 import {session} from './session.mjs';
@@ -129,6 +130,20 @@ function checkCapacity(owner){
   ensure(query('SELECT COUNT(*) AS n FROM jobs WHERE owner=?').get(owner).n<12,429,'Сначала удалите старые загрузки.');
   ensure(query('SELECT COUNT(*) AS n FROM jobs').get().n<60,429,'Хранилище заполнено.');
 }
+async function metadata({name,title,description,sourceId}){
+  ensure(typeof name==='string'&&name.length<=512&&/\.(mp4|webm|mov)$/i.test(name),400,'Нужен файл MP4, WebM или MOV.');
+  ensure([title,description,sourceId].every(s=>s==null||typeof s==='string'),400,'Проверьте данные видео.');
+  sourceId=cleanText(sourceId,32);
+  ensure(!sourceId||/^\d{1,10}$/.test(sourceId),400,'Нужен числовой MovieLens ID.');
+  const source=sourceId?await client.source(sourceId):null;
+  ensure(!sourceId||source,400,'Фильм не найден в каталоге. Проверьте привязку.');
+  return {id:randomUUID(),title:cleanText(title,100)||cleanText(name,100),
+    description:cleanText(description,600),demo:false,sourceId,source,status:'pending',progress:0};
+}
+const uploads=createUploads({storage,metadata,accept:jobs.accept,readBody,checkCapacity,
+  hasJob:(owner,id)=>!!query('SELECT 1 FROM jobs WHERE owner=? AND id=?').get(owner,id)});
+setInterval(uploads.expire,60000).unref();
+
 async function upload(req,owner){
   ensure(receiving<2,429,'Сервис занят. Повторите позже.');
   checkCapacity(owner);
@@ -143,16 +158,10 @@ async function upload(req,owner){
     const f=form.get('video');
     ensure(f?.size && /\.(mp4|webm|mov)$/i.test(f.name),400,'Нужен файл MP4, WebM или MOV.');
     ensure(f.size<=maxBytes,413,'Размер видео превышает 80 МБ.');
-    const sourceId=cleanText(form.get('sourceId'),32);
-    ensure(!sourceId||/^\d{1,10}$/.test(sourceId),400,'Нужен числовой MovieLens ID.');
-    const source=sourceId?await client.source(sourceId):null;
-    ensure(!sourceId||source,400,'Фильм не найден в каталоге. Проверьте привязку.');
-    const id=randomUUID();
-    const meta={id,title:cleanText(form.get('title'),100)||cleanText(f.name,100),
-      description:cleanText(form.get('description'),600),demo:false,sourceId,source,
-      status:'pending',progress:0};
+    const meta=await metadata({name:f.name,title:form.get('title'),description:form.get('description'),
+      sourceId:form.get('sourceId')});
     await jobs.submit(owner,meta,new Uint8Array(await f.arrayBuffer()),checkCapacity);
-    return {id};
+    return {id:meta.id};
   }finally{receiving--}
 }
 function history(owner){
@@ -336,17 +345,17 @@ const server=createServer(async(req,res)=>{
       return reply({ok:true});
     }
     if(route==='/api/feed/restore'&&method==='POST'){
-      const {filmKey:key,showCard}=await json(req);
-      let display;
+      const {filmKey:key,showCard,displays}=await json(req);
+      let display,replacements=[];
       db.exec('BEGIN IMMEDIATE');
       try{
         if(visibility.restore(owner,key)){
-          views.restore(owner,key);
+          replacements=views.restore(owner,key,displays);
           display=cinema.restore(owner,key,showCard===true);
         }
         db.exec('COMMIT');
       }catch(e){db.exec('ROLLBACK');throw e}
-      return reply({ok:true,display});
+      return reply({ok:true,display,replacements});
     }
     const publication=/^\/api\/jobs\/([a-z0-9-]+)\/publication$/.exec(route);
     if(publication&&['POST','DELETE'].includes(method)){
@@ -355,7 +364,17 @@ const server=createServer(async(req,res)=>{
       if(method==='DELETE')views.drop(publication[1]);
       return reply(result);
     }
-    if(route==='/api/jobs' && method==='POST')return reply(await upload(req,owner),202);
+    if(route==='/api/uploads'&&method==='POST')return reply(await uploads.begin(owner,await json(req)),201);
+    const transfer=/^\/api\/uploads\/([a-f0-9-]{36})$/.exec(route);
+    if(transfer&&method==='PUT')return reply(await uploads.put(owner,transfer[1],req));
+    if(transfer&&method==='DELETE')return reply(uploads.cancel(owner,transfer[1]));
+    if(route==='/api/jobs' && method==='POST'){
+      if(req.headers['content-type']?.startsWith('application/json')){
+        const {uploadId}=await json(req,512);
+        return reply(uploads.finish(owner,uploadId),202);
+      }
+      return reply(await upload(req,owner),202);
+    }
     const edit=/^\/api\/jobs\/([a-z0-9-]+)\/(draft|transcribe)$/.exec(route);
     if(edit&&method==='POST'){
       const [,id,action]=edit;

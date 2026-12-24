@@ -14,8 +14,9 @@ function createDraftEditor({$, el, thumbnail, icon, pathFor, request, showDialog
   const plural = (n, words) => words[{one:0,few:1,many:2}[new Intl.PluralRules('ru').select(n)] ?? 2];
   const sec = ms => (ms/1000).toLocaleString('ru-RU',{maximumFractionDigits:3})+' с';
   const pad = n => String(n).padStart(2,'0');
-  const time = ms => pad(Math.floor(ms/60000))+':'+pad(Math.floor(ms/1000)%60)+'.'+String(ms%1000).padStart(3,'0');
-  const srtTime = ms => '00:'+time(ms).replace('.',',');
+  const time = (ms, withHours=false) => (ms>=3600000||withHours ? pad(Math.floor(ms/3600000))+':' : '')+
+    pad(Math.floor(ms/60000)%60)+':'+pad(Math.floor(ms/1000)%60)+'.'+String(ms%1000).padStart(3,'0');
+  const srtTime = ms => time(ms,true).replace('.',',');
   const undoKey = id => 'draft-undo/'+id;
   const validCuts = items => Array.isArray(items) && items.length > 0 && items.length <= 12
     && items.every(c => c && clips.has(c.id) && Number.isInteger(c.inMs) && Number.isInteger(c.outMs)
@@ -179,7 +180,11 @@ function createDraftEditor({$, el, thumbnail, icon, pathFor, request, showDialog
 
   function open() {
     const items=[...clips.values()];
-    $('draftFilm').textContent=job.title+' · '+sec(Math.round(job.duration*1000));
+    $('draftFilm').textContent=job.title+' · '+(job.duration>180
+      ? time(Math.round(job.duration*1000)).split('.')[0] : sec(Math.round(job.duration*1000)));
+    $('captionGuide').textContent=job.duration>180
+      ? 'SRT или VTT в UTF-8, до 2 МиБ. Можно выбрать файл на весь фильм. На сервер попадут только реплики из предложенных сцен, до 500. Текст не сохраняется.'
+      : 'Субтитры помогут найти фразу и сохранить реплики целиком. До 256 КиБ, UTF-8. Для подбора текст передаётся на сервер и не сохраняется.';
     $('draftStills').replaceChildren(...items.slice(0,3).map(thumbnail));
     topics();
     updatePage(!!proposal);
@@ -375,11 +380,12 @@ function createDraftEditor({$, el, thumbnail, icon, pathFor, request, showDialog
     const {token}=start('file');
     try {
       if (!/\.(srt|vtt)$/i.test(file.name)) throw new Error('Выберите файл SRT или VTT.');
-      if (file.size>256*1024) throw new Error('Файл превышает 256 КиБ.');
+      if (file.size>(job.duration>180 ? 2*1024**2 : 256*1024))
+        throw new Error('Файл превышает '+(job.duration>180 ? '2 МиБ.' : '256 КиБ.'));
       const text=await file.text();
       if (version!==token) return;
       if (!window.parseCaptions) throw new Error('Чтение субтитров недоступно. Обновите страницу.');
-      setCaptions(window.parseCaptions(text,Math.round(job.duration*1000)),file.name);
+      setCaptions(window.parseCaptions(text,Math.round(job.duration*1000),[...clips.values()]),file.name);
     } catch (e) {
       if (version===token) message('captionStatus',e.message,true);
     } finally { done(token); }

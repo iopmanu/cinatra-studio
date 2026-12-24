@@ -95,3 +95,17 @@ test('File size limit counts actual UTF-8 bytes, including comments', () => {
   assert.equal(parse(exact).length, 1);
   assert.throws(() => parse(exact.slice(0, -1) + 'я'), /256 КиБ/);
 });
+
+test('full-film SRT retains only overlapping dialogue at its original source time', () => {
+  const parseFilm = text => structuredClone(context.window.parseCaptions(text, 7200000,
+    [{start:7195, end:7199}]));
+  const skipped = Array(1500).fill(srt('x'.repeat(160)));
+  const end = srt('Финал', '01:59:54,000', '01:59:57,500');
+  const before = srt('Раньше', '01:59:50,000', '01:59:55,000');
+  const after = srt('Позже', '01:59:59,000', '02:00:00,000');
+  assert.deepEqual(parseFilm([...skipped, before, end, after].join('\n\n')),
+    [{startMs:7194000,endMs:7197500,text:'Финал'}]);
+  assert.throws(() => parseFilm(after), /Нет реплик в предложенных/);
+  assert.throws(() => parseFilm(Array(501).fill(end).join('\n\n')), /500/);
+  assert.throws(() => parseFilm(' '.repeat(2*1024**2+1)), /2 МиБ/);
+});

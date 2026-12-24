@@ -12,7 +12,8 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const stamp = time => {
   const tenths = Math.floor((time + 1e-6) * 10);
   const pad = n => String(n).padStart(2, '0');
-  return pad(Math.floor(tenths / 600)) + ':' + pad(Math.floor(tenths / 10) % 60) + '.' + tenths % 10;
+  const hours = Math.floor(tenths/36000);
+  return (hours ? pad(hours) + ':' : '') + pad(Math.floor(tenths/600)%60) + ':' + pad(Math.floor(tenths/10)%60) + '.' + tenths%10;
 };
 const range = clip => stamp(clip.start) + '–' + stamp(clip.end);
 const points = x => Number.isFinite(x) ? Math.round(x * 100) : '—';
@@ -81,7 +82,7 @@ async function request(url, options = {}) {
   let result;
   try { result = await response.json(); }
   catch { throw new Error('Не удалось получить данные. Попробуйте обновить страницу.'); }
-  if (!response.ok) throw new Error(result.error || 'Не удалось выполнить запрос.');
+  if (!response.ok) throw Object.assign(new Error(result.error || 'Не удалось выполнить запрос.'), {status:response.status});
   return result;
 }
 const post = (path, value) => request(path, {
@@ -335,6 +336,11 @@ function renderJob() {
   else if (personal) notice = data.historyCount || data.opinionCount
     ? 'Учитываем просмотры и оценки. Обновите ленту после просмотра. Порядок меняется внутри этого фильма.'
     : 'Откройте несколько сцен и обновите ленту. Сервис учитывает просмотры и выбор за последние семь дней.';
+  if (job.sampling?.mode === 'highlights' && !personal) {
+    const {windows,screening} = job.sampling;
+    notice = 'Выбрали моменты из ' + windows + ' частей видео. Время указано от начала исходника.';
+    if (screening?.review) notice += ' Похожих кадров много, проверьте подборку.';
+  }
   $('notice').textContent = notice;
   $('notice').hidden = !notice;
   draftEditor.sync(job, data.clips);
@@ -514,7 +520,7 @@ async function start(useDemo = false) {
     if (!chosen) {
       return jobs.length
         ? failure('Статус обработки и удаление файлов доступны в разделе «Мои видео».','Пока нет готовых сцен')
-        : failure('Нажмите «Загрузить видео» и выберите ролик от 6 секунд до 3 минут.','Откройте первое видео');
+        : failure('Нажмите «Загрузить видео» и выберите ролик от 6 секунд до 2 часов.','Откройте первое видео');
     }
     const personal = !training && !useDemo && params.get('mode') === 'feed';
     await loadProject(chosen, personal ? 'feed' : 'editor');
@@ -594,10 +600,10 @@ async function showLibrary() {
 $('library').onclick = showLibrary;
 $('openLibrary').onclick = showLibrary;
 
-$('constraints').textContent = 'MP4, WebM или MOV · 6–180 секунд · до 80 МБ';
+$('constraints').textContent = 'MP4, WebM или MOV · от 6 секунд до 2 часов · до 1 ГиБ';
 $('privacy').textContent = training
   ? 'Учебный режим. Имитируем обработку на примере. Файл останется на устройстве.'
-  : 'Загружайте видео с разрешением на обработку. Сервер CINATRA удаляет исходник после анализа. Сцены доступны только вам в течение 24 часов с загрузки. Выбранные сцены можно отдельно опубликовать в общей ленте.';
+  : 'Загружайте видео с разрешением на обработку. Если видео длиннее трёх минут, выберем до 24 моментов по всему фильму. Исходник удаляется после анализа. Сцены доступны только вам в течение 24 часов с загрузки. Выбранные сцены можно отдельно опубликовать в общей ленте.';
 let searchVersion=0;
 function clearLinks(){
   ++searchVersion;
@@ -668,7 +674,8 @@ $('add').onclick = () => {
   $('formError').hidden = true;
   showDialog('uploader');
 };
-$('uploader').onclose = () => { uploadToken++; };
+let transfer;
+$('uploader').onclose = () => { uploadToken++; transfer?.abort(); };
 $('file').onchange = () => {
   $('fileName').textContent = $('file').files[0]?.name || 'Перетащите видео или выберите файл';
   $('formError').hidden = true;
@@ -718,7 +725,9 @@ async function processUpload(submit) {
         return;
       }
       if (info.status === 'error') throw new Error(info.error || 'Не удалось обработать файл.');
-      $('step').textContent = info.status === 'pending' ? 'В очереди на обработку' : 'Анализируем видео и выбираем сцены…';
+      $('step').textContent = info.status === 'pending' ? 'В очереди на обработку' :
+        ({scan:'Ищем моменты по всей длине видео…',select:'Уточняем границы и проверяем кадры…',
+          export:'Сохраняем фрагменты…'})[info.phase] || 'Анализируем видео и выбираем сцены…';
       if (info.progress > 0) $('percent').value = info.progress;
       await sleep(1500);
     }
@@ -726,20 +735,69 @@ async function processUpload(submit) {
     if (token === uploadToken) uploadError(error.message);
   } finally { clearInterval(clock); }
 }
+// Retry only deterministic writes. A request that lost its acknowledgement
+// must not append bytes twice or create a second analysis job.
+async function uploadVideo(file) {
+  const controller = new AbortController();
+  transfer = controller;
+  const signal = controller.signal;
+  $('waiting').textContent = 'Оставьте окно открытым до конца передачи. Если закрыть его сейчас, загрузка отменится.';
+  $('step').textContent = 'Подключаемся…';
+  $('percent').value = 0;
+  let id, committed = false;
+  async function send(url, options, attempts = 1) {
+    for (let i = 0; i < attempts; i++) {
+      signal.throwIfAborted();
+      try {
+        return await request(url, {...options, signal: AbortSignal.any([signal, AbortSignal.timeout(120000)])});
+      } catch (error) {
+        if (signal.aborted || i === attempts - 1 || (error.status && error.status < 500 && error.status !== 409)) throw error;
+        $('step').textContent = 'Соединение прервалось. Повторяем передачу…';
+        await sleep(300 * (i + 1));
+      }
+    }
+  }
+  const json = value => ({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});
+  try {
+    const info = await send('/api/uploads', json({name:file.name,size:file.size,title:$('name').value.trim(),
+      description:$('description').value.trim(),sourceId:$('source').value.trim()}));
+    id = info.id;
+    if (!/^[a-f0-9-]{36}$/.test(id) || !Number.isSafeInteger(info.partBytes) || info.partBytes <= 0) {
+      id = null;
+      throw new Error('Сервер не смог принять файл.');
+    }
+    const size = n => (n/1024**2).toLocaleString('ru',{maximumFractionDigits:1});
+    for (let start = 0; start < file.size; start += info.partBytes) {
+      const end = Math.min(start + info.partBytes, file.size);
+      $('step').textContent = 'Загружаем видео · ' + size(start) + ' из ' + size(file.size) + ' МиБ';
+      const result = await send('/api/uploads/' + id, {method:'PUT',body:file.slice(start,end),
+        headers:{'Content-Type':'application/octet-stream','Content-Range':'bytes '+start+'-'+(end-1)+'/'+file.size}}, 3);
+      if (result.id !== id || result.offset !== end) throw new Error('Не удалось проверить сохранённую часть.');
+      $('percent').value = 100 * end / file.size;
+    }
+    $('step').textContent = 'Ставим видео в очередь…';
+    const job = await send('/api/jobs', json({uploadId:id}), 3);
+    committed = true;
+    if (!signal.aborted) {
+      $('percent').removeAttribute('value');
+      $('waiting').textContent = 'Теперь окно можно закрыть. Следите за обработкой в разделе «Мои видео».';
+    }
+    return job.id;
+  } finally {
+    if (transfer === controller) transfer = null;
+    if (id && !committed) fetch('/api/uploads/' + id, {method:'DELETE',keepalive:true}).catch(()=>{});
+  }
+}
+
 $('form').onsubmit = event => {
   event.preventDefault();
   const file = $('file').files[0];
   if (!file?.size || !/\.(mp4|webm|mov)$/i.test(file.name))
     return uploadError('Выберите непустой файл MP4, WebM или MOV.');
-  if (file.size > 80*1024*1024) return uploadError('Размер файла превышает 80 МБ.');
+  if (file.size > 1024**3) return uploadError('Видео больше 1 ГиБ. Выберите файл меньшего размера.');
   if(!training && $('searchMovie').value.trim()&&!$('source').value)
     return uploadError('Выберите фильм в списке или очистите поиск, чтобы продолжить без привязки.');
-  const body = new FormData();
-  body.append('video',file);
-  body.append('title',$('name').value.trim());
-  body.append('description',$('description').value.trim());
-  body.append('sourceId',$('source').value.trim());
-  processUpload(async () => training ? 'demo' : (await request('/api/jobs',{method:'POST',body})).id);
+  processUpload(() => training ? 'demo' : uploadVideo(file));
 };
 
 function exportRows(clips = [...selection.values()].sort(byTime)) {

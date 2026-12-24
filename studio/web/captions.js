@@ -2,7 +2,6 @@
 
 // Parse plain text only. Render the result using textContent, never innerHTML.
 (() => {
-  const maxBytes = 256 * 1024;
   const srtTime = /^(\d{2,6}):([0-5]\d):([0-5]\d),(\d{3})$/;
   const vttTime = /^(?:(\d{2,6}):)?([0-5]\d):([0-5]\d)\.(\d{3})$/;
   const entities = {amp:'&', lt:'<', gt:'>', quot:'"', apos:"'", nbsp:' ', lrm:'', rlm:''};
@@ -53,12 +52,15 @@
 
   // Time zero is the beginning of the submitted source. Never infer an offset from the
   // first cue. Convert subtitles for a longer recording to the excerpt timeline first.
-  window.parseCaptions = function parseCaptions(text, durationMs) {
+  window.parseCaptions = function parseCaptions(text, durationMs, clips) {
+    const sparse = durationMs > 180000 && Array.isArray(clips) && clips.length;
+    const maxBytes = sparse ? 2*1024**2 : 256*1024;
+    const windows = sparse && clips.map(c => [Math.round(c.start*1000), Math.round(c.end*1000)]);
     if (!Number.isSafeInteger(durationMs) || durationMs <= 0)
       throw new Error('Укажите длительность исходного видео в миллисекундах.');
     if (typeof text !== 'string') throw new Error('Нужен текст субтитров SRT или WebVTT.');
     if (text.length > maxBytes || new TextEncoder().encode(text).length > maxBytes)
-      throw new Error('Файл субтитров превышает 256 КиБ.');
+      throw new Error('Файл субтитров превышает ' + (sparse ? '2 МиБ.' : '256 КиБ.'));
     if (/[\u0000\ufffd]/.test(text)) throw new Error('Сохраните текст субтитров в кодировке UTF-8.');
 
     const lines = text.replace(/^\ufeff/, '').split(/\r\n?|\n/).map(line => line.trim());
@@ -91,7 +93,8 @@
         throw new Error('Строка ' + line + '. Ожидаются субтитры SRT или WebVTT с интервалами через -->.');
       if (timing.length > 3 && (!vtt || !timing.slice(3).every(s => /^(?:line|position|align|size|vertical|region):\S+$/.test(s))))
         throw new Error('Строка ' + line + '. Проверьте параметры после времени реплики.');
-      if (++count > 500) throw new Error('В файле больше 500 реплик. Выберите отрывок для этого видео.');
+      if (++count > (sparse ? 10000 : 500))
+        throw new Error('В файле больше ' + (sparse ? '10 000' : '500') + ' реплик. Выберите отрывок для этого видео.');
       const startMs = time(timing[0], vtt, line);
       const endMs = time(timing[2], vtt, line);
       if (startMs >= endMs) throw new Error('Строка ' + line + '. Конец реплики должен быть позже начала.');
@@ -103,11 +106,15 @@
       if (first === i) throw new Error('Строка ' + line + '. После времени нужен текст реплики.');
       const content = clean(lines.slice(first, i).join(' '));
       if (!content) continue;
-      if ([...content].length > 300) throw new Error('Строка ' + line + '. Разделите реплику длиннее 300 символов.');
       spoken = true;
+      // Sparse proposals retain the absolute movie clock. Avoid sending any unrelated dialogue.
+      if (sparse && !windows.some(([a, b]) => startMs < b && endMs > a)) continue;
+      if (cues.length >= 500) throw new Error('В сценах больше 500 реплик. Сократите субтитры.');
+      if ([...content].length > 300) throw new Error('Строка ' + line + '. Разделите реплику длиннее 300 символов.');
       if (startMs < durationMs) cues.push({startMs, endMs: Math.min(endMs, durationMs), text: content});
     }
     if (!spoken) throw new Error('Нет реплик с текстом. Выберите субтитры SRT или WebVTT.');
+    if (sparse && !cues.length) throw new Error('Нет реплик в предложенных сценах. Проверьте время относительно начала фильма.');
     if (!cues.length) throw new Error('Все реплики за пределами ролика. Проверьте смещение относительно начала видео.');
     // Stable ordering preserves separate voices with equal starts and overlapping cues.
     return cues.sort((a,b) => a.startMs - b.startMs);

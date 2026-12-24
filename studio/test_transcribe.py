@@ -80,7 +80,9 @@ class SpeechTests(unittest.TestCase):
                                 ([dict(first, id="../c01")], 6),
                                 ([dict(first, start=-1)], 6),
                                 ([dict(first, end=7)], 6),
-                                ([first], 181)):
+                                ([dict(first, end=181)], 181),
+                                ([dict(first, end=160), dict(first, id="c02", start=160, end=320)], 7200),
+                                ([first], 7201)):
             with self.subTest(clips=clips, duration=duration), self.assertRaises(ValueError):
                 self.manifest(clips, duration)
                 speech.timeline(self.root)
@@ -92,6 +94,27 @@ class SpeechTests(unittest.TestCase):
         self.assertEqual(speech.captions(words, 6000),
                          [{"startMs": 4510, "endMs": 5300, "text": "добрый день"},
                           {"startMs": 5800, "endMs": 6000, "text": "привет"}])
+
+    def test_sparse_transcription_bounds_work_and_keeps_absolute_clock(self):
+        clips = [{"id": "c01", "start": 2.75, "end": 4.25},
+                 {"id": "c02", "start": 450, "end": 453},
+                 {"id": "c03", "start": 7198.25, "end": 7200}]
+        for clip in clips:
+            (self.root / (clip["id"]+".mp4")).touch()
+        self.manifest(clips, 7200)
+        with patch.object(speech, "check_model", return_value=True), \
+             patch.object(speech, "join_audio", side_effect=AssertionError("dense timeline")), \
+             patch.object(speech, "decode", side_effect=[b"ab", None, b"cd"]), \
+             patch.object(speech, "load_model", return_value=object()) as model, \
+             patch.object(speech, "recognize", return_value=[{"start": .25, "end": 2, "word": "слово"}]) as recog:
+            result = speech.transcribe(self.root)
+        self.assertEqual(result["cues"], [
+            {"startMs": 3000, "endMs": 4250, "text": "слово"},
+            {"startMs": 7198500, "endMs": 7200000, "text": "слово"}])
+        self.assertEqual(recog.call_count, 2)
+        model.assert_called_once()
+        with patch.object(speech, "decode", return_value=None):
+            self.assertIn("нет звуковой", speech.sparse_captions(speech.timeline(self.root)[1], self.root)[1])
 
     def test_output_limits_and_unknown_words(self):
         words = [{"start": i / 10, "end": (i + 1) / 10, "word": "я" * 70} for i in range(600)]

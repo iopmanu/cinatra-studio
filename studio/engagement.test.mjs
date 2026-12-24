@@ -308,3 +308,29 @@ test('a fast scroller cannot push another viewer out of their delivery window',t
   views.show('other',other.display);
   assert.deepEqual(views.shown('other'),['film:c01']);
 });
+
+test('undo renews authorized receipts so a second view suppresses the restored scene again',t=>{
+  const {views,issue,job,tick}=fixture(t);
+  const first=issue('me','c01',true).display,foreign=issue('other').display;
+  const scoped={jobId:'film',id:'c01'};
+  views.issue('me',[scoped],false);
+  views.show('me',first);
+  assert.equal(views.shown('me').length,1);
+  assert.deepEqual(views.restore('me','file:unrelated',[first]),[]);
+  assert.equal(views.shown('me').length,1);
+  const fresh=views.restore('me','file:film',[first,first,foreign,scoped.delivery,'junk']);
+  assert.deepEqual(fresh.map(f=>f.previous),[first,scoped.delivery]);
+  assert.notEqual(fresh[0].current,first);
+  views.show('me',first);
+  assert.deepEqual(views.shown('me'),[]);
+  views.show('me',fresh[0].current);
+  assert.deepEqual(views.shown('me'),['film:c01']);
+  tick(1500);
+  const report={activeMs:1000,visibleMs:1200,coveredMs:1000,departed:false};
+  views.report('me',{display:fresh[0].current,...report});
+  assert.equal(views.summary('me').segments.exploration.impressions,1);
+  assert.throws(()=>views.report('me',{display:fresh[1].current,...report}),{status:410});
+  job.allowed=[];
+  assert.deepEqual(views.restore('me','file:film',[first]),[]);
+  assert.throws(()=>views.restore('me','file:film',Array(257).fill(first)),{status:400});
+});

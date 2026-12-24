@@ -64,6 +64,7 @@ const routes={
   rank:'/v2/clips',discover:'/v2/discovery',feed:'/api/feed?limit=12',
   movies:'/api/movies?limit=24',official:'/api/movies?official=1&limit=24',
   gallery:'/api/movies/80834/clips',editor:'/api/jobs/sintel/clips',
+  cinema:'/api/feed/cinema?limit=9',
   next:'/api/feed?limit=12',modern:'/api/feed?limit=12&collection=modern'
 };
 const mixed=['feed','movies','next','feed','gallery','modern','next','editor','official','movies'];
@@ -109,6 +110,7 @@ function check(kind,data,s) {
       if(!s.cursor)s.shown.clear();
     }
   }
+  if(kind==='cinema')return keys.length===9 && rows.every(x=>x.scenes?.length>0 && x.display?.length===32);
   if(kind==='movies'||kind==='official')return keys.length===24;
   return true;
 }
