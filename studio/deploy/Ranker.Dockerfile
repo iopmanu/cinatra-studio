@@ -7,7 +7,7 @@ RUN --mount=from=java_src,target=/code \
     && cp -R --parents pom.xml application/pom.xml offline-processing/pom.xml \
         config-compiler/pom.xml config-compiler/*/pom.xml services/common/pom.xml \
         services/movielens/pom.xml proto/pom.xml core/pom.xml services/clips/pom.xml \
-        proto/src core/src services/clips/src /src \
+        proto/src core/src config-compiler/config-compiler-runtime/src adapters/studio/pom.xml adapters/studio/src services/clips/src /src \
     && cd /src \
     && mvn -B -ntp -pl services/clips -am package -DskipTests
 

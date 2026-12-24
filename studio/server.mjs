@@ -3,7 +3,8 @@ import {finished} from 'node:stream/promises';
 import {DatabaseSync} from 'node:sqlite';
 import {createReadStream, existsSync, readFileSync, mkdirSync, rmSync, statSync} from 'node:fs';
 import {createAnalysisQueue} from './analysis-queue.mjs';
-import {randomBytes, randomUUID,createHash} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
+import {session} from './session.mjs';
 import {resolve,join,extname} from 'node:path';
 import {createDiscovery} from './discovery.mjs';
 import {createVisibility,allows} from './visibility.mjs';
@@ -13,6 +14,7 @@ import {renderPromo} from './promo.mjs';
 import {createRanker} from './ranker.mjs';
 import {createOrderPreview} from './learned.mjs';
 import {createEngagement} from './engagement.mjs';
+import {indexReleases} from './official.mjs';
 import {readManifest} from './manifest.mjs';
 import {createFeedPages} from './pages.mjs';
 import {eventTypes,activeSelections,MAX_MOVIE_SIGNALS,movieChannel} from './catalog.mjs';
@@ -47,6 +49,7 @@ for(const [id,meta] of samples){
   if(!a.clips.length||!a.clips.every(c=>/^c\d+$/.test(c.id)&&['.jpg','.mp4'].every(ext=>existsSync(join(dir,c.id+ext)))))
     throw new Error('Missing clips for '+id);
   Object.assign(meta,{duration:a.duration,count:a.clips.length});
+  if(Number.isFinite(a.sourceStartSec))meta.sourceStartSec=a.sourceStartSec;
 }
 function load(id) {
   if (!analyses.has(id)) {
@@ -146,18 +149,33 @@ function manual(owner){
   return query('SELECT movie AS id,weight FROM opinions WHERE owner=? AND at>? ORDER BY at DESC,rowid DESC LIMIT ?')
     .all(owner,Date.now()-7*day,MAX_MOVIE_SIGNALS);
 }
-const discovery=createDiscovery({client,visibility,history,manual,load,engagement:views.history});
+const releases=indexReleases(JSON.parse(readFileSync(join(base,'library/official-scenes.json'),'utf8')));
+const discovery=createDiscovery({client,visibility,history,manual,load,engagement:views.history,shown:views.shown});
 const feedPages=createFeedPages();
 function feed(owner,params,job=null){
-  return feedPages(owner,job?.id??null,params,page=>discovery.feed(owner,job,page));
+  const collection=params.get('collection');
+  ensure(collection===null||(!job&&collection==='modern'&&params.getAll('collection').length===1),400,'Неизвестная подборка.');
+  const wholeFilm=job?.demo===true&&params.get('film')==='1';
+  return feedPages(owner,wholeFilm?null:job?.id??null,params,async page=>{
+    try{return await discovery.feed(owner,job,page,collection,wholeFilm)}
+    catch(error){
+      // A second tab can hide or display a card while the ranker is working.
+      // Retry from a new visibility snapshot without advancing the cursor.
+      if(error.status!==409)throw error;
+      return discovery.feed(owner,job,page,collection,wholeFilm);
+    }
+  },wholeFilm?'film:'+job.id:collection);
 }
 async function discover(owner,params){
   const genre=cleanText(params.get('genre'),40),search=cleanText(params.get('q'),100);
   const mode=params.get('mode')??'personal',limit=Number(params.get('limit')??24),offset=Number(params.get('offset')??0);
   ensure(['personal','popular'].includes(mode)&&Number.isInteger(limit)&&limit>=1&&limit<=60
     &&Number.isInteger(offset)&&offset>=0&&offset<=100000,400,'Проверьте режим и размер страницы.');
-  return discovery.catalog(owner,{query:search,genre,mode,limit,offset,channel:movieChannel(params),
-    onlyClips:params.get('onlyClips')==='1'});
+  const official=params.get('official')==='1';
+  const page=await discovery.catalog(owner,{query:search,genre,mode,limit,offset,channel:movieChannel(params),
+    directory:official?releases.eligible(visibility.hidden(owner)):undefined,
+    onlyClips:!official&&params.get('onlyClips')==='1'});
+  return releases.annotate(page);
 }
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.jpg':'image/jpeg',
   '.srt':'application/x-subrip; charset=utf-8','.vtt':'text/vtt; charset=utf-8','.csv':'text/csv; charset=utf-8','.mp4':'video/mp4','.gif':'image/gif','.zip':'application/zip','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp'};
@@ -218,7 +236,7 @@ const server=createServer(async(req,res)=>{
     res.setHeader('cache-control','private, no-store');
     res.setHeader('x-content-type-options','nosniff');
     res.setHeader('referrer-policy','no-referrer');
-    res.setHeader('content-security-policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'");
+    res.setHeader('content-security-policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:"+(route.startsWith('/movies/')?' https://i.ytimg.com':'')+"; media-src 'self' blob:; object-src 'none'; base-uri 'none'");
     const method=req.method, read=method==='GET'||method==='HEAD';
     if(!read)ensure(req.headers['sec-fetch-site']!=='cross-site',403,'Недопустимый источник.');
     if(read && route==='/api/live')return reply({status:'ok'});
@@ -227,12 +245,7 @@ const server=createServer(async(req,res)=>{
       return reply({status:ready?'ok':'degraded',ranker:ready,speech:speechEnabled,demo:!!demoMeta(),
         orderPreview:!!previewOrder&&orderPreview===true,transport:client.state()},ready?200:503);
     }
-    const token=(req.headers.cookie||'').match(/(?:^|; *)cinatra=([a-f0-9]{48})(?:;|$)/)?.[1] || randomBytes(24).toString('hex');
-    const owner=createHash('sha256').update(token).digest('hex');
-    if(!req.headers.cookie?.includes('cinatra='+token)){
-      const tls=req.headers['x-forwarded-proto']==='https';
-      res.setHeader('set-cookie','cinatra='+token+'; HttpOnly; Path=/; Max-Age=604800; SameSite=Lax'+(tls?'; Secure':''));
-    }
+    const owner=session(req,res);
     if(route==='/api/movies'&&read)return reply(await discover(owner,url.searchParams));
     if(route==='/api/movies/order'&&read&&previewOrder)return reply(await previewOrder(owner,url.searchParams));
     const titleClips=/^\/api\/movies\/([1-9]\d{0,9})\/clips$/.exec(route);
@@ -240,7 +253,7 @@ const server=createServer(async(req,res)=>{
       const movieId=titleClips[1];
       const mode=url.searchParams.get('mode')??'personal';
       ensure(['personal','popular'].includes(mode),400,'Проверьте режим.');
-      return reply(await discovery.gallery(owner,movieId,mode==='personal'));
+      return reply({...await discovery.gallery(owner,movieId,mode==='personal'),official:releases.get(movieId)});
     }
     if(route==='/api/movies/saved' && read){
       const ids=(url.searchParams.get('ids')||'').split(',');
@@ -284,6 +297,11 @@ const server=createServer(async(req,res)=>{
       if(result.page&&method==='GET')views.issue(owner,result.clips);
       return reply(result);
     }
+    if(route==='/api/feed/shown'&&method==='POST'){
+      const {display}=await json(req,512);
+      views.show(owner,display);
+      return reply({ok:true});
+    }
     if(route==='/api/feed/engagement'&&read)return reply(views.summary(owner));
     if(route==='/api/feed/engagement'&&method==='POST'){
       views.report(owner,await json(req,1024));
@@ -291,7 +309,11 @@ const server=createServer(async(req,res)=>{
     }
     if(route==='/api/feed/restore'&&method==='POST'){
       const {filmKey:key}=await json(req);
-      visibility.restore(owner,key);
+      db.exec('BEGIN IMMEDIATE');
+      try{
+        if(visibility.restore(owner,key))views.restore(owner,key);
+        db.exec('COMMIT');
+      }catch(e){db.exec('ROLLBACK');throw e}
       return reply({ok:true});
     }
     const publication=/^\/api\/jobs\/([a-z0-9-]+)\/publication$/.exec(route);
@@ -335,7 +357,9 @@ const server=createServer(async(req,res)=>{
         purge(job.id);return reply({ok:true});
       }
       ensure(read&&job.status==='ready',409,'Подождите завершения анализа.');
-      return reply(await (scoped?feed(owner,url.searchParams,job):discovery.editor(owner,job)));
+      const result=await (scoped?feed(owner,url.searchParams,job):discovery.editor(owner,job));
+      if(result.page&&method==='GET')views.issue(owner,result.clips,false);
+      return reply(result);
     }
     if(route==='/api/events'&&method==='DELETE'){
       db.exec('BEGIN');
@@ -354,8 +378,7 @@ const server=createServer(async(req,res)=>{
       if(route==='/api/events'){
         ensure(!job.shared||allows(job,b.clipId),404,'Нет доступа к клипу.');
         ensure(eventTypes.has(b.type)&&load(job.id).clips.some(c=>c.id===b.clipId),400,'Неизвестное событие или сцена.');
-        visibility.record(owner,job,b.clipId,b.type);
-        views.action(owner,b);
+        if(visibility.record(owner,job,b.clipId,b.type,b.requestId))views.action(owner,b);
       }else{
         ensure(['easy','medium','hard'].includes(b.difficulty),400,'Укажите сложность.');
         const n=activeSelections(history(owner),job.id);

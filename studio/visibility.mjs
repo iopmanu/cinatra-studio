@@ -1,5 +1,5 @@
 const DAY=86400000;
-export const filmKey=job=>job.sourceId?'movie:'+job.sourceId:'file:'+job.id;
+export const filmKey=job=>job.sourceId?'movie:'+job.sourceId:'file:'+(job.groupId||job.id);
 export const allows=(job,clipId)=>job?.status==='ready'&&(!job.allowed||job.allowed.includes(clipId));
 export const visibleScenes=(job,analysis)=>analysis.clips.filter(c=>allows(job,c.id));
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
@@ -13,7 +13,9 @@ export function createVisibility(db,examples,{delayMs=60000,clock=Date.now}={}){
   db.exec(`CREATE TABLE IF NOT EXISTS publications(
     jobId TEXT PRIMARY KEY,title TEXT NOT NULL,clipIds TEXT NOT NULL,approvedAt INTEGER NOT NULL,availableAt INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS hidden_films(
-    owner TEXT,filmKey TEXT,jobId TEXT,clipId TEXT,at INTEGER,PRIMARY KEY(owner,filmKey));`);
+    owner TEXT,filmKey TEXT,jobId TEXT,clipId TEXT,at INTEGER,PRIMARY KEY(owner,filmKey));
+    CREATE TABLE IF NOT EXISTS feed_receipts(
+    owner TEXT,requestId TEXT,at INTEGER,PRIMARY KEY(owner,requestId));`);
   const project=`SELECT j.id,j.owner,j.at,j.meta,p.title,p.clipIds,p.availableAt
     FROM jobs j LEFT JOIN publications p ON p.jobId=j.id WHERE j.at>?`;
   const own=(owner,id)=>q(project+' AND j.owner=? AND j.id=?').get(clock()-DAY,owner,id);
@@ -99,18 +101,27 @@ export function createVisibility(db,examples,{delayMs=60000,clock=Date.now}={}){
     if(typeof key!=='string'||! /^(?:movie:\d{1,10}|file:[a-z0-9-]{1,64})$/.test(key))
       fail(400,'Проверьте идентификатор фильма.');
     const row=q('SELECT jobId,clipId FROM hidden_films WHERE owner=? AND filmKey=?').get(owner,key);
-    if(!row)return;
+    if(!row)return false;
     q("DELETE FROM events WHERE owner=? AND jobId=? AND clipId=? AND type='dislike'").run(owner,row.jobId,row.clipId);
     q('DELETE FROM hidden_films WHERE owner=? AND filmKey=?').run(owner,key);
+    return true;
   }
-  function record(owner,job,clipId,type){
+  function record(owner,job,clipId,type,requestId){
     const key=filmKey(job),at=clock();
     db.exec('BEGIN IMMEDIATE');
     try{
+      // A page may be reloaded while a keepalive request is still in flight.
+      // A late replay must not undo a more recent reset or restore.
+      if(type==='dislike'&&requestId!=null){
+        if(typeof requestId!=='string'||!/^[a-f0-9]{32}$/.test(requestId))fail(400,'Некорректное действие.');
+        const receipt=q('INSERT OR IGNORE INTO feed_receipts VALUES(?,?,?)').run(owner,requestId,at);
+        if(!receipt.changes){db.exec('COMMIT');return false}
+      }
       if(type==='dislike'||type==='undislike')restore(owner,key);
       if(type==='dislike')hide(owner,job.id,clipId,key,at);
       q('INSERT INTO events VALUES(?,?,?,?,?)').run(owner,at,job.id,clipId,type);
       db.exec('COMMIT');
+      return true;
     }catch(e){db.exec('ROLLBACK');throw e}
   }
   function reset(owner){ q('DELETE FROM hidden_films WHERE owner=?').run(owner); }
@@ -118,7 +129,10 @@ export function createVisibility(db,examples,{delayMs=60000,clock=Date.now}={}){
     q('DELETE FROM publications WHERE jobId=?').run(jobId);
     q('DELETE FROM hidden_films WHERE filmKey=?').run('file:'+jobId);
   }
-  function expire(){q('DELETE FROM hidden_films WHERE at<=?').run(clock()-7*DAY)}
+  function expire(){
+    q('DELETE FROM hidden_films WHERE at<=?').run(clock()-7*DAY);
+    q('DELETE FROM feed_receipts WHERE at<=?').run(clock()-DAY);
+  }
   // Honor existing active negative reactions when upgrading from clip-only feedback.
   if(upgrade){
     const decisions=q(`SELECT * FROM (SELECT *,row_number() OVER (

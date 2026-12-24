@@ -54,7 +54,7 @@ def run(base):
           and films(params=only+'&q='+quote('Матрица'))['total']==0)
     comedy=films(params=only+'&genre=Comedy')
     check('Playable genre filter',comedy['items'] and all(m['id'] in linked and 'Comedy' in m['genres'] for m in comedy['items']))
-    check('Film gallery only includes its own material',len(a.call('/api/movies/80834/clips')['clips'])==linked['80834']['count']>=10
+    check('Film gallery only includes its own material',len(a.call('/api/movies/80834/clips')['clips'])==sum(j['count'] for j in start['showcase'] if j['sourceId']=='80834')>=10
           and a.call('/api/movies/2571/clips')['clips']==[])
     check('Raw embeddings never returned',all('Embedding' not in str(c) for c in initial))
     detail='/api/movies/80834/clips'
@@ -78,7 +78,7 @@ def run(base):
         personal=gallery()
         check('Cross-film gallery changes, no foreign candidates',
               list(map(key,personal))!=list(map(key,before)) and set(map(key,personal))==set(map(key,before)))
-        check('Hero and gallery have the same leading clip',('sintel',personal[0]['id']) in shelf(horror))
+        check('Hero and gallery have the same leading clip',key(personal[0])==next(pair for pair in shelf(horror) if pair[0] in {c['jobId'] for c in personal}))
         check('Without history leaves the profile intact',shelf(films(mode='popular'))==shelf(start)
               and gallery(a,'?mode=popular')==before and films(mode='popular')['profile']==horror['profile'])
         check('Viewer isolation for both levels',shelf(films(b))==shelf(start) and gallery(b)==before)
@@ -86,10 +86,10 @@ def run(base):
         mark(before[0],'open')
         mark(before[0],'finish')
         next_gallery=gallery()
-        scoped=a.call('/api/jobs/sintel/clips?mode=feed')
-        check('Seen scene moves behind fresh ones',next_gallery[-1]['id']==before[0]['id'] and next_gallery[-1]['seen']==1)
+        scoped=a.call('/api/jobs/'+next_gallery[0]['jobId']+'/clips?mode=feed')
+        check('Seen scene moves behind fresh ones',key(next_gallery[-1])==key(before[0]) and next_gallery[-1]['seen']==1)
         check('Studio personal mode, shelf and gallery agree on next scene',
-              scoped['clips'][0]['id']==next_gallery[0]['id'] and ('sintel',next_gallery[0]['id']) in shelf(films()))
+              scoped['clips'][0]['id']==next_gallery[0]['id'] and key(next_gallery[0]) in shelf(films()))
         check('Editorial order independent of viewer',
               a.call('/api/jobs/sintel/clips')['clips']==b.call('/api/jobs/sintel/clips')['clips'])
         reset()

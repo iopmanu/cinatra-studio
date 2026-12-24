@@ -340,3 +340,26 @@ test('a replacement publication removes old private scenes from the discovery pr
   assert.deepEqual(project(),[{id:'upload:c02',movieId:'2',type:'select'}]);
   assert.equal(events('viewer').length,2);
 });
+
+test('different windows of a local film share one block and replay never resurrects it',t=>{
+  const {open,tick,events}=fixture(t);
+  const a={...local,id:'a',groupId:'classic'},b={...local,id:'b',groupId:'classic'};
+  assert.equal(filmKey(a),'file:classic');
+  assert.equal(filmKey(a),filmKey(b));
+  assert.equal(filmKey({...a,sourceId:'911'}),'movie:911');
+  const before=open(),request='a'.repeat(32);
+  assert.throws(()=>before.record('user',a,'c01','dislike','bad'),{status:400});
+  assert.equal(before.record('user',a,'c01','dislike',request),true);
+  assert.deepEqual(keys(before,'user'),[filmKey(b)]);
+  tick(1500);
+  const after=open();
+  assert.equal(after.record('user',a,'c01','dislike',request),false);
+  assert.equal(events('user').length,1);
+  assert.equal(after.restore('user',filmKey(b)),true);
+  assert.equal(after.record('user',a,'c01','dislike',request),false);
+  assert.deepEqual(keys(after,'user'),[]);
+  assert.equal(after.record('user',b,'c01','dislike','b'.repeat(32)),true);
+  after.reset('user');
+  assert.equal(after.record('user',b,'c01','dislike','b'.repeat(32)),false);
+  assert.deepEqual(keys(after,'user'),[]);
+});

@@ -18,3 +18,7 @@
 !titles_check.py
 !product_check.py
 !sharing_check.py
+
+!library/
+library/*
+!library/official-scenes.json

@@ -16,6 +16,11 @@ def check(name, ok):
     print("PASS", name, flush=True)
 
 
+def film_key(job):
+    return ("movie:" + str(job["sourceId"]) if job.get("sourceId")
+            else "file:" + (job.get("groupId") or job["id"]))
+
+
 def live_profile(browser, name, liked_ids, watch_index):
     """Start with only movie votes. Then finish one clip of the same film in each profile."""
     context = browser.new_context(viewport={"width": 1440, "height": 980}, reduced_motion="reduce")
@@ -31,18 +36,32 @@ def live_profile(browser, name, liked_ids, watch_index):
         response = pending.value
         assert response.ok, response.status
         data = response.json()
-        sources = data["sourceOrder"]
+        # Each part is a tab. Python's stable sort preserves the response row for tied ranks.
+        sources = sorted(data["sourceOrder"], key=lambda row: row["sourceRank"])
+        assert len({s["jobId"] for s in sources}) == len(sources)
         scenes = data["clips"]
         focus = next(s for s in sources if s["jobId"] == "sintel")
         expect(page.locator("#filmReason")).to_have_text("№" + str(focus["sourceRank"]) + " для вас · " + focus["reason"])
         tabs = page.locator("#filmStrip [data-rank]").evaluate_all("""nodes => nodes.map(n =>
             [n.dataset.id, Number(n.dataset.rank), n.querySelector('img').getAttribute('src')])""")
-        visible = page.locator("#list article").evaluate_all("nodes => nodes.map(n => n.dataset.id)")
+        expect(page.locator("#video")).to_have_attribute("poster", focus["poster"])
+        visible = []
+        pages = 0
+        while True:
+            ids = page.locator("#list article").evaluate_all("nodes => nodes.map(n => n.dataset.id)")
+            assert ids and len(visible) + len(ids) <= len(scenes), (name, stage, ids)
+            visible.extend(ids)
+            if page.is_disabled("#nextPage"):
+                break
+            page.click("#nextPage")
+            pages += 1
+        for _ in range(pages):
+            page.click("#previous")
         check(f"{name} {stage}: server film ranks and artwork are visible",
               tabs == [[s["jobId"], s["sourceRank"], s["poster"]] for s in sources]
               and page.locator("#filmStrip [aria-pressed=true]").get_attribute("data-id") == "sintel")
         check(f"{name} {stage}: clip order, lead poster and player agree",
-              visible == [c["id"] for c in scenes[:10]] and focus["clipId"] == scenes[0]["id"]
+              visible == [c["id"] for c in scenes] and focus["clipId"] == scenes[0]["id"]
               and focus["poster"] == scenes[0]["poster"] == page.get_attribute("#video", "poster")
               and scenes[0]["src"] == page.get_attribute("#video", "src"))
         assert data["funnel"]["personalized"] and data["opinionCount"] == len(liked_ids)
@@ -69,8 +88,11 @@ def live_profile(browser, name, liked_ids, watch_index):
             assert context.request.post(base + "/api/events",
                                         data={"jobId": "sintel", "clipId": seen, "type": kind}).ok
         watched = ranking("#rerank", "watched")
-        check(f"{name}: watched clip moves down after a refresh",
-              watched["scenes"].index(seen) > watch_index)
+        check(f"{name}: all clips survive and the watched clip moves down after a refresh",
+              sorted(watched["scenes"]) == sorted(votes["scenes"])
+              and watched["scenes"].index(seen) > watch_index)
+        check(f"{name}: poster changes exactly when the lead clip changes",
+              (watched["scenes"][0] != votes["scenes"][0]) == (watched["poster"] != votes["poster"]))
         page.set_viewport_size({"width": 390, "height": 844})
         page.wait_for_timeout(200)
         check(f"{name}: active film fits the mobile shelf", page.evaluate("""() => {
@@ -94,9 +116,10 @@ with sync_playwright() as p:
     check("Real movie votes change the shelf order before watching any scenes",
           set(animation["votes"]["films"]) == set(horror["votes"]["films"])
           and animation["votes"]["films"] != horror["votes"]["films"])
-    check("Different completed scenes change the lead clip and artwork for the same film",
-          animation["watched"]["scenes"][0] != horror["watched"]["scenes"][0]
-          and animation["watched"]["poster"] != horror["watched"]["poster"])
+    # Two profiles can agree on the first scene and differ on every later position.
+    check("Completing the top scene changes its artwork and different histories change scene order",
+          animation["watched"]["poster"] != animation["votes"]["poster"]
+          and animation["watched"]["scenes"] != horror["watched"]["scenes"])
 
     # A separate page with a controlled response covers API fallback, hidden films,
     # inaccessible uploads and editorial restoration regardless of the learned ranking.
@@ -106,10 +129,10 @@ with sync_playwright() as p:
     samples = [j for j in page.request.get(base + "/api/jobs").json()["jobs"]
                if j["demo"] and j["status"] == "ready"]
     titles = [j for j in samples if not j.get("studioOnly")]
-    neutral = [j["id"] for j in samples if j.get("studioOnly")]
+    neutral = [j for j in samples if j.get("studioOnly")]
     assert len(titles) > 2, "This scenario needs three or more demo titles"
-    hidden = titles.pop(1)
-    hidden_key = "movie:" + str(hidden["sourceId"]) if hidden.get("sourceId") else "file:" + hidden["id"]
+    hidden_key = next(film_key(j) for j in titles if film_key(j) != film_key(titles[0]))
+    hidden_ids = {j["id"] for j in titles if film_key(j) == hidden_key}
     private_id = "private-fixture"
     chosen = titles[0]["id"]
     variant = "first"
@@ -130,15 +153,19 @@ with sync_playwright() as p:
                 if first:
                     result["clips"].reverse()
                 lead = result["clips"][0]
-                sources = titles[::-1] if first else titles[:]
-                expected = [s["id"] for s in sources]
-                ranking = [{"jobId": j["id"], "sourceRank": i, "reason": "По просмотрам",
+                # Deliberately interleave different films, rank all parts of each film equally,
+                # and reverse tie order relative to the editorial list on refresh.
+                keys = list(dict.fromkeys(map(film_key, titles)))
+                ranks = {key: i for i, key in enumerate(keys[::-1] if first else keys, 1)}
+                ranking = [{"jobId": j["id"], "sourceRank": ranks[film_key(j)], "reason": "По просмотрам",
                             "poster": lead["poster"] if j["id"] == chosen else "/media/" + j["id"] + "/c01.jpg"}
-                           for i, j in enumerate(sources, 1)]
-                ranking.append({"jobId": private_id, "sourceRank": 100, "poster": lead["poster"]})
-                result["sourceOrder"] = ranking[::-1]  # Only the explicit server ranks define this order.
+                           for j in (titles if first else titles[::-1])]
+                result["sourceOrder"] = ranking + [
+                    {"jobId": private_id, "sourceRank": 1, "poster": lead["poster"]}]
                 result["hiddenFilms"] = [{"filmKey": hidden_key}] + ([] if first else
-                                         [{"filmKey": "file:" + job_id} for job_id in neutral])
+                                         [{"filmKey": film_key(j)} for j in neutral])
+                expected = [r["jobId"] for r in sorted(ranking, key=lambda s: s["sourceRank"])
+                            if r["jobId"] not in hidden_ids]
         route.fulfill(response=response, json=result)
 
     def tabs():
@@ -167,7 +194,7 @@ with sync_playwright() as p:
     page.click("#feed")
     page.wait_for_selector("#filmOrder:visible")
     check("Ranked demos omit hidden films and private jobs, unranked Studio titles follow",
-          tabs() == expected + neutral and hidden["id"] not in tabs())
+          tabs() == expected + [j["id"] for j in neutral] and hidden_ids.isdisjoint(tabs()))
     check("Active film stays selected, its lead scene matches the new poster",
           current().get_attribute("data-id") == chosen
           and current().locator("img").get_attribute("src") == lead["poster"]

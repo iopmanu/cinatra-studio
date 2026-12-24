@@ -34,7 +34,7 @@ for(const host of instances){
     const preferences=votes.map(v=>({...v,genres:films.get(v.id).genres}));
     const {movieOrder}=await ranker.discover({mode:'personal',votes,events:[],eligible});
     const {items}=await ranker.scenes('feed',input,[],preferences,{movieOrder});
-    const group=i=>lookup.get(i.id).movieId||lookup.get(i.id).sourceId;
+    const group=i=>lookup.get(i.id).movieId||lookup.get(i.id).groupId||lookup.get(i.id).sourceId;
     const hit=i=>lookup.get(i.id).genres.includes(genre);
     const distinct=n=>new Set(items.slice(0,n).map(group)).size;
     const count=items.slice(0,10).filter(hit).length;
@@ -46,6 +46,6 @@ for(const host of instances){
   }
   const rows=Object.entries(cases).filter(([g,r])=>g!=='cold'&&r.possible).map(([,r])=>r);
   const avg=key=>Number(mean(rows.map(r=>r[key])).toFixed(3));
-  console.log(JSON.stringify({host,scenes:input.length,works:jobs.length,profiles:rows.length,
+  console.log(JSON.stringify({host,scenes:input.length,works:new Set(input.map(c=>c.movieId||c.groupId||c.sourceId)).size,profiles:rows.length,
     hits10:avg('hits10'),genres10:avg('genres10'),sources30:avg('sources30'),sources60:avg('sources60'),cases}));
 }

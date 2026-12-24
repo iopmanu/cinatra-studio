@@ -37,9 +37,11 @@ with sync_playwright() as p:
     linked = {j['sourceId'] for j in jobs if j['sourceId']}
     count = sum(j['count'] for j in jobs if j['sourceId'] == '80834')
     assert count >= 2, 'Install the bundled Sintel demo before running this check'
-    unlinked = next(j for j in jobs if not j['sourceId'])
-    expect(locate('#chooseVideo option')).to_have_count(len(jobs))
-    expect(locate('#chooseVideo')).to_have_value(jobs[0]['jobId'])
+    titles = {j.get('shelfId',j['jobId']) for j in jobs}
+    unlinked = next(j for j in jobs if not j['sourceId'] and j['jobId'] == j.get('shelfId',j['jobId']) and
+                    sum(s.get('shelfId',s['jobId']) == j['jobId'] for s in jobs) == 1)
+    expect(locate('#chooseVideo option')).to_have_count(len(titles))
+    expect(locate('#chooseVideo')).to_have_value(jobs[0].get('shelfId',jobs[0]['jobId']))
     page.select_option('#chooseVideo', value=unlinked['jobId'])
     expect(locate('#showcase h2')).to_have_text(unlinked['title'])
     expect(locate('#showcase .primary')).to_have_attribute('href', '/feed/?job=' + unlinked['jobId'])
@@ -51,7 +53,7 @@ with sync_playwright() as p:
     assert parse_qs(urlsplit(filtered.value.url).query)['onlyClips'] == ['1']
     expect(locate('#onlyClips')).to_have_attribute('aria-pressed', 'true')
     expect(locate('#clipsTotal')).to_have_text(str(len(linked)))
-    expect(locate('#chooseVideo option')).to_have_count(len(jobs))
+    expect(locate('#chooseVideo option')).to_have_count(len(titles))
     expect(locate('#chooseVideo')).to_have_value(unlinked['jobId'])
     first_page = filtered.value.json()
     loaded = len(first_page['items'])
@@ -175,7 +177,7 @@ with sync_playwright() as p:
     page.unroute(scenes)
     checks.append('aggregate two sources, open the selected publication and change source (fixtures)')
 
-    empty_id = next(m['id'] for m in initial_data['items'] if m['id'] not in linked)
+    empty_id = next(m['id'] for m in initial_data['items'] if m['id'] not in linked and not m.get('officialCount'))
     page.goto(base + '/movies/?q=' + empty_id)
     page.click('.card[data-id="' + empty_id + '"] .card-main')
     expect(locate('.missing-clips')).to_contain_text('MovieLens')

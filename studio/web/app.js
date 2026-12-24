@@ -443,6 +443,10 @@ $('filmPrev').onclick = () => scrollFilms(-1);
 $('filmNext').onclick = () => scrollFilms(1);
 strip.onscroll = filmArrows;
 new ResizeObserver(alignFilms).observe($('filmShelf'));
+function exampleTitle(item) {
+  return item.sourceStartSec == null ? item.title :
+    item.title+' · '+stamp(item.sourceStartSec).split('.')[0];
+}
 function drawFilms(sourceOrder) {
   // Switching films in the editor should keep the shelf, focus and poster requests intact.
   if (!sourceOrder && editorialShelf === examples) return;
@@ -455,12 +459,12 @@ function drawFilms(sourceOrder) {
     const hidden = new Set(data.hiddenFilms?.map(film=>film.filmKey));
     sourceOrder.forEach((source,index)=>{
       const rank = Number.isInteger(source.sourceRank) && source.sourceRank > 0 ? source.sourceRank : index+1;
-      ranks.set(source.jobId,{...source,rank});
+      ranks.set(source.jobId,{...source,rank,index});
     });
     films = examples.filter(item => {
-      const key = item.sourceId ? 'movie:'+item.sourceId : 'file:'+item.id;
+      const key = item.sourceId ? 'movie:'+item.sourceId : 'file:'+(item.groupId||item.id);
       return !hidden.has(key) && (ranks.has(item.id) || item.studioOnly);
-    }).sort((a,b)=>(ranks.get(a.id)?.rank ?? Infinity) - (ranks.get(b.id)?.rank ?? Infinity));
+    }).sort((a,b)=>(ranks.get(a.id)?.rank ?? Infinity) - (ranks.get(b.id)?.rank ?? Infinity) || (ranks.get(a.id)?.index ?? Infinity) - (ranks.get(b.id)?.index ?? Infinity));
   }
   const selected = ranks.get(job.id);
   $('filmReason').hidden = !selected?.reason || !job.demo;
@@ -476,7 +480,7 @@ function drawFilms(sourceOrder) {
     button.type='button';
     button.dataset.id=item.id;
     const reason = source?.reason || (sourceOrder && !source ? 'Пример без места в рекомендациях' : '');
-    button.title=[item.title,reason].filter(Boolean).join(' · ');
+    button.title=[exampleTitle(item),reason].filter(Boolean).join(' · ');
     if (source) {
       button.dataset.rank=source.rank;
       button.append(el('span','film-rank','№'+source.rank));
@@ -486,7 +490,9 @@ function drawFilms(sourceOrder) {
     img.src=source?.poster || '/media/'+item.id+'/c'+String(Math.floor(item.count/2)+1).padStart(2,'0')+'.jpg';
     img.alt='';
     const text=el('span');
-    text.append(el('b','',item.title),el('small','',stamp(item.duration).split('.')[0]+' · '+item.count+' '+({one:'сцена',few:'сцены'}[new Intl.PluralRules('ru').select(item.count)]||'сцен')));
+    const at = item.sourceStartSec == null ? stamp(item.duration) : 'с ' + stamp(item.sourceStartSec);
+    const unit = {one:'сцена',few:'сцены'}[new Intl.PluralRules('ru').select(item.count)] || 'сцен';
+    text.append(el('b','',item.title),el('small','',at.split('.')[0]+' · '+item.count+' '+unit));
     button.append(img,text);
     button.onclick=()=>{ if(item.id!==job?.id)loadProject(item,mode); };
     strip.append(button);
@@ -546,7 +552,7 @@ async function showLibrary() {
         ready: (item.demo ? 'Пример · ' : publisher.label(item)) + stamp(item.duration).split('.')[0],
         pending:'В очереди', processing:'Идёт анализ', error:item.error
       };
-      open.append(el('b','',item.title), el('small','',status[item.status]));
+      open.append(el('b','',exampleTitle(item)), el('small','',status[item.status]));
       open.disabled = item.status === 'error';
       open.onclick = () => {
         $('videos').close();

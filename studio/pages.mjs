@@ -29,13 +29,14 @@ export function createFeedPages({clock=Date.now,ttlMs=15*60*1000,capacity=512,pe
     stored+=seen.size;
     return key;
   }
-  return async function paginate(owner,scope,params,read){
+  return async function paginate(owner,scope,params,read,collection=null){
+    const partition=JSON.stringify([scope,collection]);
     if(!params.has('limit')&&!params.has('cursor'))return read();
     const cursor=params.get('cursor');
     let seen=new Set();
     if(cursor!==null){
       const prior=cursors.get(cursor);
-      if(params.getAll('cursor').length!==1||!prior||prior.owner!==owner||prior.scope!==scope)throw expired();
+      if(params.getAll('cursor').length!==1||!prior||prior.owner!==owner||prior.scope!==partition)throw expired();
       if(prior.expires<=clock()){drop(cursor);throw expired()}
       seen=new Set(prior.seen);
     }
@@ -51,7 +52,7 @@ export function createFeedPages({clock=Date.now,ttlMs=15*60*1000,capacity=512,pe
       if(seen.has(id)||(scope!==null&&clip.jobId!==scope))throw failed();
       seen.add(id);
     }
-    const nextCursor=page.hasMore?save(owner,scope,seen):null;
+    const nextCursor=page.hasMore?save(owner,partition,seen):null;
     return {...result,page:{nextCursor,total:page.total}};
   };
 }

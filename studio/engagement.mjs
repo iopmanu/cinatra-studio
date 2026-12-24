@@ -1,5 +1,5 @@
 import {randomBytes} from 'node:crypto';
-import {allows} from './visibility.mjs';
+import {allows,filmKey} from './visibility.mjs';
 
 const WEEK=7*86400000, HOUR=3600000;
 const reject=(status=400)=>{throw Object.assign(new Error('Не удалось учесть показ сцены.'),{status})};
@@ -18,7 +18,12 @@ export function createEngagement(db,{viewerJob,load,clock=Date.now}){
     exploration INTEGER CHECK(exploration IN (0,1)),
     PRIMARY KEY(owner,display));
     CREATE INDEX IF NOT EXISTS own_views ON feed_views(owner,at DESC);
-    CREATE INDEX IF NOT EXISTS views_by_job ON feed_views(jobId);`);
+    CREATE INDEX IF NOT EXISTS views_by_job ON feed_views(jobId);
+    CREATE TABLE IF NOT EXISTS feed_shown(
+      owner TEXT NOT NULL, jobId TEXT NOT NULL, clipId TEXT NOT NULL, filmKey TEXT NOT NULL,
+      at INTEGER NOT NULL, PRIMARY KEY(owner,jobId,clipId));
+    CREATE INDEX IF NOT EXISTS shown_by_owner ON feed_shown(owner,at);
+    CREATE INDEX IF NOT EXISTS shown_by_job ON feed_shown(jobId);`);
   // Unknown provenance stays NULL, so old views remain in totals only.
   if(!db.prepare('PRAGMA table_info(feed_views)').all().some(c=>c.name==='exploration')){
     db.exec('ALTER TABLE feed_views ADD COLUMN exploration INTEGER CHECK(exploration IN (0,1))');
@@ -50,35 +55,55 @@ export function createEngagement(db,{viewerJob,load,clock=Date.now}){
     return {...totals.get(owner,since),segments};
   }
   const issued=new Map();
-  function issue(owner,clips){
+  function issue(owner,clips,personal=true){
     const at=clock();
     for(const clip of clips){
       const display=randomBytes(18).toString('base64url');
       if(issued.size>=32768)issued.delete(issued.keys().next().value);
       const exploration=typeof clip.exploration==='boolean'?Number(clip.exploration):null;
-      issued.set(display,{owner,at,jobId:clip.jobId,clipId:clip.id,interacted:0,exploration});
-      clip.display=display;
+      issued.set(display,{owner,at,personal,jobId:clip.jobId,clipId:clip.id,interacted:0,exploration});
+      clip[personal?'display':'delivery']=display;
     }
   }
   function lookup(owner,display){
     const entry=issued.get(display);
     return entry?.owner===owner&&entry.at>clock()-HOUR?entry:null;
   }
-  function report(owner,body){
-    const {display,visibleMs,activeMs,coveredMs,departed}=body;
-    const entry=lookup(owner,display);
-    if(!entry)reject(410);
-    const {jobId,clipId}=entry,now=clock(),elapsed=now-entry.at;
+  function authorized(owner,entry){
+    const {jobId,clipId}=entry;
     const job=viewerJob(owner,jobId);
-    if(!allows(job,clipId)||job.publication&&
+    if(!allows(job,clipId)||entry.personal&&job.publication&&
       (job.publication.state!=='live'||!job.publication.clipIds.includes(clipId)))reject(404);
     const clip=load(jobId).clips.find(c=>c.id===clipId);
     if(!clip)reject(404);
+    return {clip,key:filmKey(job)};
+  }
+  // Brief appearances suppress repeats, independently of the one-second
+  // analytics threshold. Asset downloads, grants and cursor reads do not.
+  const insertShown=db.prepare(`INSERT INTO feed_shown VALUES(?,?,?,?,?)
+    ON CONFLICT(owner,jobId,clipId) DO UPDATE SET at=excluded.at,filmKey=excluded.filmKey`);
+  const selectShown=db.prepare(`SELECT jobId||':'||clipId AS id FROM feed_shown
+    WHERE owner=? AND at>? ORDER BY at DESC`);
+  function show(owner,display){
+    const entry=lookup(owner,display);
+    if(!entry)reject(410);
+    if(entry.shown)return;
+    const {key}=authorized(owner,entry);
+    insertShown.run(owner,entry.jobId,entry.clipId,key,clock());
+    entry.shown=true;
+  }
+  function report(owner,body){
+    const {display,visibleMs,activeMs,coveredMs,departed}=body;
+    const entry=lookup(owner,display);
+    if(!entry?.personal)reject(410);
+    const {jobId,clipId}=entry,now=clock(),elapsed=now-entry.at;
+    const {clip}=authorized(owner,entry);
     const durationMs=Math.round(1000*(clip.end-clip.start));
     if(![visibleMs,activeMs,coveredMs,durationMs].every(Number.isSafeInteger)||durationMs<1||
       visibleMs<1000||visibleMs>elapsed+100||activeMs<0||activeMs>visibleMs||
       coveredMs<0||coveredMs>durationMs||coveredMs>activeMs*16||
       typeof departed!=='boolean'||(departed&&activeMs===0))reject();
+    if(!entry.shown)show(owner,display);
     record.run(owner,display,jobId,clipId,now,durationMs,activeMs,coveredMs,+departed,entry.interacted,entry.exploration);
   }
   // Reactions are counted only after the corresponding action is saved.
@@ -94,20 +119,27 @@ export function createEngagement(db,{viewerJob,load,clock=Date.now}){
     for(const [id,entry] of issued)if(condition(entry))issued.delete(id);
   }
   return {
-    issue,report,action,summary,
+    issue,show,report,action,summary,
+    shown:owner=>selectShown.all(owner,clock()-24*HOUR).map(row=>row.id),
     history:owner=>recent.all(owner,clock()-WEEK).map(row=>({...row,qualified:!!row.qualified,
       skipped:!!row.skipped,completed:!!row.completed,interacted:!!row.interacted})),
     reset(owner){
       db.prepare('DELETE FROM feed_views WHERE owner=?').run(owner);
+      db.prepare('DELETE FROM feed_shown WHERE owner=?').run(owner);
       remove(entry=>entry.owner===owner);
+    },
+    restore(owner,key){
+      db.prepare('DELETE FROM feed_shown WHERE owner=? AND filmKey=?').run(owner,key);
     },
     drop(jobId){
       db.prepare('DELETE FROM feed_views WHERE jobId=?').run(jobId);
+      db.prepare('DELETE FROM feed_shown WHERE jobId=?').run(jobId);
       remove(entry=>entry.jobId===jobId);
     },
     expire(){
       const now=clock();
       db.prepare('DELETE FROM feed_views WHERE at<=?').run(now-WEEK);
+      db.prepare('DELETE FROM feed_shown WHERE at<=?').run(now-24*HOUR);
       remove(entry=>entry.at<=now-HOUR);
     }
   };

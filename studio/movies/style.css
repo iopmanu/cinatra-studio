@@ -546,3 +546,34 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
   #rankComparison .rank-heading { position:static }
   .rank-row { scroll-margin-top:0 }
 }
+
+/* Local video and links released by the studios are separate filters. */
+#onlyClips { margin-right: 0 }
+#official { margin-right: auto; white-space: nowrap; gap: 7px; flex: none }
+#official[aria-pressed=true] { background: var(--lime); color: #19200e; border-color: transparent }
+#officialTotal { font-size: 12px; padding: 2px 5px; border-radius: 5px; background: #8883 }
+.online-count { color: #fff }
+.official-list { margin: 16px 0 10px; border-top: 1px solid var(--edge); min-width: 0 }
+.official-list h3 { margin: 14px 0 6px; font-size: 16px }
+.official-release { display: flex; align-items: center; color: var(--text); gap: 12px; padding-block: 12px; border-bottom: 1px solid var(--edge); line-height: 1.35; font-size: 14px; text-decoration: none; overflow-wrap: anywhere }
+.official-release:hover strong { color: var(--lime) }
+.official-release strong { font-weight: 550 }
+.official-release small { display: block; color: var(--sub); margin-top: 4px }
+.official-release img { width: 31%; flex: none; aspect-ratio: 16/9; border-radius: 6px; object-fit: cover }
+.poster>.official-still { object-fit: cover }
+@media(max-width: 740px) {
+  .heading h1 { flex-basis: 100% }
+  #onlyClips { margin-left: 0 }
+  #official { padding-inline: 8px; font-size: 13px; min-height: 36px }
+}
+@media(max-width: 420px) {
+  .heading { column-gap: 6px }
+  #official,#onlyClips { font-size: 12px; padding-inline: 7px; gap: 3px }
+  #official svg { display: none }
+}
+.episode-picker { font: inherit; font-size: 13px; border: 1px solid var(--edge); color: inherit; background: #191b1e; border-radius: 8px; padding: 8px }
+.online-count { white-space: nowrap }
+.card .badges:has(.online-count) { flex-direction: column; align-items: flex-start; right: auto }
+@media (min-width: 620px) {
+  .card .badges:has(.online-count) { flex-direction: row; align-items: center }
+}

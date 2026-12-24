@@ -1,4 +1,5 @@
 import {trackFeed} from './engagement.js';
+import {createDelivery} from './delivery.js';
 
 const $ = selector => document.querySelector(selector);
 const feed = $('#feed');
@@ -6,6 +7,9 @@ const template = $('#card-template');
 const empty = $('#empty');
 const query = new URLSearchParams(location.search);
 const filterJob = query.get('job');
+const wholeFilm = filterJob && query.get('film') === '1';
+const modern = !filterJob && query.get('collection') === 'modern';
+let hasModern = false;
 const pagination = $('#pagination');
 const loadButton = $('#loadMore');
 const key = clip => JSON.stringify([clip.jobId, clip.id]);
@@ -25,6 +29,7 @@ let filterFilm;
 let changing = false;
 let cursor = null;
 let pageTotal = null;
+let suppressed = 0;
 let pageRequest = null;
 let pageError = '';
 let manualOnly = false;
@@ -32,9 +37,24 @@ let queuedSteps = 0;
 let targetClip = null;
 const usedCursors = new Set();
 const engagementPath = '/api/feed/engagement';
+let profile;
+const delivery = createDelivery(api, () => profile);
 const engagement = trackFeed(feed, () => !busy && !changing && !targetClip, body =>
   api(engagementPath, {method: 'POST', keepalive: true, signal: AbortSignal.timeout(3000),
-    headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}));
+    headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}), delivery.show);
+const changes = typeof BroadcastChannel === 'function' ? new BroadcastChannel('cinatra:feed:change') : null;
+let stale = false;
+function syncTabs() {
+  if (stale && !busy && !changing && !document.hidden && !$('dialog[open]')) {
+    stale = false;
+    reload();
+  }
+}
+changes?.addEventListener('message', event => {
+  if (profile && event.data === profile) { stale = true; syncTabs(); }
+});
+document.addEventListener('visibilitychange', syncTabs);
+document.addEventListener('close', syncTabs, true);
 const filmKey = clip => clip.filmKey || (clip.movieId ? 'movie:' + clip.movieId : 'file:' + clip.jobId);
 const plural = new Intl.PluralRules('ru');
 const total = (n, forms) => n + ' ' + forms[plural.select(n)];
@@ -93,21 +113,28 @@ function attribution(node, clip) {
   } catch { /* The author credit can stand alone. */ }
 }
 
-async function api(path, options = {}) {
-  const response = await fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(15000), ...options });
+async function api(path, options = {}, expected = profile) {
+  const headers = {...options.headers, 'X-Feed-Profile': expected || 'current'};
+  if (window.self !== window.top) headers['X-Feed-Embed'] = '1';
+  const send = () => fetch(path, {cache: 'no-store', signal: AbortSignal.timeout(15000), ...options, headers});
+  let response = await send();
+  // A proxy may have omitted the frame navigation headers. Retry a bootstrap
+  // read once after the server sets the partitioned cookie.
+  if (response.status === 428 && !expected && !options.method) response = await send();
   if (!response.ok) throw new Error(String(response.status));
+  profile ||= response.headers.get('x-feed-profile');
   return response;
 }
 
 async function readPage(after, signal) {
   if (filterJob !== null && !/^[a-zA-Z0-9_-]+$/.test(filterJob)) throw new Error('404');
-  const path = filterJob ? '/api/jobs/' + encodeURIComponent(filterJob) + '/clips?mode=feed&limit=12' : '/api/feed?limit=12';
+  const path = filterJob ? '/api/jobs/' + encodeURIComponent(filterJob) + '/clips?mode=feed&limit=12' + (wholeFilm ? '&film=1' : '') : '/api/feed?limit=12' + (modern ? '&collection=modern' : '');
   const response = await api(path + (after ? '&cursor=' + encodeURIComponent(after) : ''), signal ?
     { signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) } : {});
   const data = await response.json();
   const { clips, hiddenFilms: hidden = [], page } = data;
   if (!Array.isArray(clips) || !clips.every(c => c && typeof c.jobId === 'string' && c.jobId &&
-      typeof c.id === 'string' && c.id && (!filterJob || c.jobId === filterJob)) ||
+      typeof c.id === 'string' && c.id && (!filterJob || (wholeFilm ? c.filmKey && c.filmKey === data.filmKey : c.jobId === filterJob))) ||
       !Array.isArray(hidden) || !hidden.every(item => item && typeof item.filmKey === 'string') ||
       (page != null && (!countIsValid(page.total) ||
         !(page.nextCursor === null || typeof page.nextCursor === 'string' && page.nextCursor)))) {
@@ -146,12 +173,12 @@ function record({ jobId, id: clipId, display }, type) {
     await api('/api/events', {
       method: 'POST', keepalive: true,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jobId, clipId, type, display: ['select', 'deselect', 'dislike'].includes(type) ? display : undefined }),
+      body: JSON.stringify({ jobId, clipId, type, display: ['select', 'deselect'].includes(type) ? display : undefined }),
     });
     $('#refresh').classList.add('changed');
     return true;
   }).catch(() => {
-    if (type !== 'dislike') toast('Действие не сохранилось. Проверьте подключение.');
+    toast('Действие не сохранилось. Проверьте подключение.');
     return false;
   });
   return pending;
@@ -315,7 +342,16 @@ function renderCard(clip, index, count, compare) {
     change.textContent = (prior > index + 1 ? '↑' : '↓') + ' с ' + prior + '-го';
     change.setAttribute('aria-label', 'Прежнее место ' + prior);
   } else if (compare && positions.size && !prior) change.textContent = 'Новое';
-  find('.time').textContent = stamp(clip.start) + ' – ' + stamp(clip.end);
+  const origin = clip.sourceStartSec || 0;
+  find('.time').textContent = stamp(origin + clip.start) + ' – ' + stamp(origin + clip.end);
+  if (modern || (hasModern && !filterJob)) {
+    const toggle = document.createElement('a');
+    toggle.href = modern ? '/feed/' : '/feed/?collection=modern';
+    toggle.className = 'collection-toggle';
+    toggle.textContent = modern ? 'XXI век ×' : 'Кино XXI века';
+    toggle.title = modern ? 'Вернуться в общую ленту' : 'Смотреть современные фильмы в Studio';
+    find('.source').append(toggle);
+  }
   find('.caption').textContent = clip.reason || clip.title || '';
   const score = Number.isFinite(clip.score) ? 'Оценка ленты ' + Math.round(100 * clip.score) + ' из 100. ' : '';
   const source = clip.movieId ? ' · MovieLens № ' + clip.movieId : '';
@@ -343,7 +379,7 @@ function renderCard(clip, index, count, compare) {
   if (clip.shared) find('.studio').hidden = true;
   else find('.studio').href = studioURL(clip.jobId);
   find('.scope span').textContent = filterJob ? 'Все видео' : 'Только этот фильм';
-  if (!filterJob) find('.scope').href = '/feed/?job=' + encodeURIComponent(clip.jobId) + '&clip=' + encodeURIComponent(clip.id);
+  if (!filterJob) find('.scope').href = '/feed/?job=' + encodeURIComponent(clip.jobId) + (clip.multipart ? '&film=1' : '');
   attribution(find('.credit'), clip);
   reactions(card, clip);
   player(card, clip);
@@ -475,8 +511,8 @@ function state(title, message = '', loading = false) {
   empty.querySelector('p').textContent = message;
   empty.querySelector('.spin').hidden = !loading;
   empty.querySelector('div').hidden = loading;
-  $('#fallback').href = filterJob ? '/feed/' : '/movies/';
-  $('#fallback').textContent = filterJob ? 'Все видео' : 'В каталог';
+  $('#fallback').href = filterJob || modern ? '/feed/' : '/movies/';
+  $('#fallback').textContent = filterJob || modern ? 'Все видео' : 'В каталог';
 }
 
 function clearFeed() {
@@ -519,7 +555,9 @@ function showEmpty() {
     return;
   }
   if (!single && (filterJob || !hiddenFilms.size)) {
-    state('Сцен пока нет', 'Выберите другое видео или вернитесь после обработки фильма.');
+    if (suppressed) state('Все доступные сцены уже показаны',
+      'Сцены возвращаются в ленту через сутки после показа. Чтобы увидеть их раньше, сбросьте историю.');
+    else state('Сцен пока нет', 'Выберите другое видео или вернитесь после обработки фильма.');
     return;
   }
   state(single ? 'Фильм скрыт' : 'В ленте не осталось клипов', single ?
@@ -647,6 +685,7 @@ function setChanging(value) {
   for (const button of document.querySelectorAll('#refresh,#history,#stats,#restore-empty,#undo,.reactions button')) {
     button.disabled = value;
   }
+  if (!value) queueMicrotask(syncTabs);
 }
 
 async function hideFilm(clip, keyboard) {
@@ -655,6 +694,9 @@ async function hideFilm(clip, keyboard) {
   setChanging(true);
   const id = filmKey(clip);
   const original = key(clip);
+  // Persist the intent and start sending it while handling this click.
+  // Do not queue it behind a slow play/open or finish notification.
+  const saving = delivery.hide(clip).catch(() => false);
   const clips = shownClips();
   const i = clips.indexOf(clip);
   // If both neighbours are equally close, continue forwards.
@@ -669,7 +711,7 @@ async function hideFilm(clip, keyboard) {
   mount(shownClips(), next && key(next));
   if (visibleCard) focusCurrent();
   toast('Скрываем фильм…');
-  const saved = await record(clip, 'dislike');
+  const saved = await saving;
   setChanging(false);
   if (!saved) {
     pageTotal = previousTotal;
@@ -679,6 +721,8 @@ async function hideFilm(clip, keyboard) {
     toast('Не удалось скрыть фильм. Его клипы снова в ленте.');
     return;
   }
+  $('#refresh').classList.add('changed');
+  changes?.postMessage(profile);
   updateNav();
   lastMarked = null;
   toast('Все клипы фильма скрыты на 7 дней', () => restoreFilm(id, original));
@@ -693,9 +737,9 @@ async function restoreFilm(id, anchor) {
   updateNav();
   toast('Возвращаем фильм…');
   try {
-    await pending;
+    await Promise.all([pending, delivery.flush()]);
     await api('/api/feed/restore', {
-      method: 'POST',
+      method: 'POST', keepalive: true,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ filmKey: id }),
     });
@@ -707,6 +751,7 @@ async function restoreFilm(id, anchor) {
     return;
   }
   setChanging(false);
+  changes?.postMessage(profile);
   hiddenFilms.delete(id);
   pageTotal = null;
   const cached = allClips.find(clip => filmKey(clip) === id);
@@ -720,9 +765,8 @@ async function restoreFilm(id, anchor) {
 
 async function reload(reset = false, restored = null) {
   if (busy || changing) return false;
-  // A film refresh can rerank a scene after playback. Follow the viewer's
-  // current scene by id, falling back to the deep link on first navigation.
-  const requestedClip = filterJob && !reset && (visibleCard?.dataset.id || query.get('clip'));
+  // A refresh deliberately excludes a shown clip. Resolve explicit deep links only once.
+  const requestedClip = filterJob && !reset && !visibleCard && query.get('clip');
   cancelPage();
   pagination.hidden = true;
   busy = feed.inert = $('#refresh').disabled = $('#history').disabled = $('#stats').disabled = $('#restore-empty').disabled = true;
@@ -731,9 +775,10 @@ async function reload(reset = false, restored = null) {
   pauseOthers();
   let cleared = false;
   try {
-    await Promise.all([pending, engagement.flush()]);
+    await Promise.all([pending, engagement.flush(), delivery.flush()]);
     if (reset) {
       await api('/api/events', { method: 'DELETE' });
+      changes?.postMessage(profile);
       engagement.reset();
       cleared = true;
       historyCount = 0;
@@ -742,11 +787,13 @@ async function reload(reset = false, restored = null) {
     }
     const data = await readPage();
     const { clips, historyCount: count, opinionCount: ratings } = data;
+    suppressed = data.suppressed || 0;
     usedCursors.clear();
     manualOnly = false;
     allClips = [];
     hiddenFilms.clear();
     mergePage(data);
+    hasModern = data.hasModern === true;
     funnel = !filterJob && data.funnel && typeof data.funnel === 'object' ? data.funnel : null;
     filterFilm = data.filmKey || (clips.length ? filmKey(clips[0]) : null);
     historyCount = count ?? 0;
@@ -773,7 +820,10 @@ async function reload(reset = false, restored = null) {
     lastMarked = null;
     return true;
   } catch (error) {
-    if (reset && !cleared) toast('Не удалось сбросить историю. Повторите позже.');
+    if (error.message === '428') {
+      clearFeed();
+      state('Не удалось сохранить профиль', 'Разрешите cookie или откройте ленту в отдельном окне.');
+    } else if (reset && !cleared) toast('Не удалось сбросить историю. Повторите позже.');
     else if (!cleared && feed.childElementCount) {
       updateSummary(shownClips());
       toast((restored ? 'Фильм возвращён. ' : '') + 'Не удалось обновить ленту. Повторите попытку.');
@@ -790,6 +840,7 @@ async function reload(reset = false, restored = null) {
     busy = feed.inert = $('#refresh').disabled = $('#history').disabled = $('#stats').disabled = $('#restore-empty').disabled = false;
     feed.setAttribute('aria-busy', 'false');
     updateNav();
+    queueMicrotask(syncTabs);
   }
 }
 

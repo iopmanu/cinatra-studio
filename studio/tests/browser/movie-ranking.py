@@ -19,7 +19,11 @@ with sync_playwright() as p:
 
     def check_shelf(response):
         data = response.json()
-        jobs = data['showcase']
+        films = {}
+        for job in data['showcase']:
+            key = job.get('shelfId',job['jobId'])
+            films.setdefault(key, {**job,'jobId':key})
+        jobs = list(films.values())
         expect(find('#results')).to_have_attribute('aria-busy', 'false')
         expect(find('#chooseVideo')).to_have_value(jobs[0]['jobId'])
         expect(find('.shelf-reason')).to_have_text(jobs[0]['reason'])

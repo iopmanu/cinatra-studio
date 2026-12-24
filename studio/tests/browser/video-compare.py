@@ -21,6 +21,24 @@ def matches(response, path, mode):
     return url.path == path and parse_qs(url.query).get('mode', ['personal']) == [mode]
 
 
+def shelf_entries(parts):
+    """The first ranked part supplies the artwork, all its siblings supply the count."""
+    entries = {}
+    for part in parts:
+        key = part['jobId']
+        if not (part.get('private') or part.get('shared')):
+            key = part.get('shelfId') or key
+        group = entries.setdefault(key, dict(part, jobId=key, count=0))
+        assert group['sourceRank'] == part['sourceRank']
+        group['count'] += part['count']
+    assert sum(row['count'] for row in entries.values()) == sum(part['count'] for part in parts)
+    return list(entries.values())
+
+
+def identity(row):
+    return row['jobId'], row.get('id', '')
+
+
 with sync_playwright() as p:
     browser = launch(p)
     ctx = browser.new_context(viewport={'width': 1440, 'height': 960}, reduced_motion='reduce')
@@ -66,14 +84,18 @@ with sync_playwright() as p:
         key = 'showcase' if is_shelf else 'clips'
         assert first.value.ok and other.value.ok
         personal, plain = (r.value.json()[key] for r in (first, other))
+        if is_shelf:
+            personal, plain = shelf_entries(personal), shelf_entries(plain)
+            assert {r['jobId']: r['count'] for r in personal} == {r['jobId']: r['count'] for r in plain}
         expect(dialog).to_be_visible()
         expect(rows).to_have_count(len(personal))
         expect(retry).to_be_hidden()
         expect(summary).to_have_text(re.compile(r'\S'))
         # Match every displayed rank to its response by source and, for scenes, clip.
         def positions(items):
-            return {(r['jobId'], '' if is_shelf else r['id']):
-                    r['sourceRank' if is_shelf else 'sceneRank'] for r in items}
+            result = {identity(row): row['sourceRank' if is_shelf else 'sceneRank'] for row in items}
+            assert list(result.values()) == sorted(result.values())
+            return result
 
         left, right = positions(personal), positions(plain)
         assert len(left) == len(personal) == len(plain) == len(right) and left.keys() == right.keys()
@@ -81,11 +103,17 @@ with sync_playwright() as p:
         assert (changed == 0) == cold
         expect(summary).to_contain_text('совпадают' if cold else f'{changed} из {len(left)}')
         expect(find('#rankRows [aria-current="true"]')).to_have_count(1)
-        shown = rows.evaluate_all("""nodes => nodes.map(({dataset:d}) =>
-            [d.job, d.clip || '', Number(d.personal), Number(d.plain)])""")
-        assert {(job, clip): (a, b) for job, clip, a, b in shown} == {
-            k: (left[k], right[k]) for k in left
-        }
+        shown = rows.evaluate_all("""nodes => nodes.map(n => [
+            n.dataset.job, n.dataset.clip || '', Number(n.dataset.personal), Number(n.dataset.plain),
+            Number(n.querySelector('.rank-mine').textContent), Number(n.querySelector('.rank-before').textContent),
+            n.querySelector('img').getAttribute('src'), n.querySelector('small').textContent
+        ])""")
+        assert [(job, clip) for job, clip, *_ in shown] == list(left)
+        for item, (job, clip, a, b, mine, before, poster, note) in zip(personal, shown):
+            assert (a, b) == (mine, before) == (left[job, clip], right[job, clip])
+            assert item['poster'] == poster
+            if is_shelf:
+                assert note.startswith(str(item['count']) + ' ')
         paused()
         return personal, plain
 
@@ -110,14 +138,18 @@ with sync_playwright() as p:
             layout(width, 820)
         layout(412, 990 if kind == 'scenes' else 930, kind + '-mobile.png')
 
-    def scene(clip, job='sintel'):
+    def scene(job, clip):
         return find(f'#rankRows .rank-row[data-job="{job}"][data-clip="{clip}"]')
 
-    def select_scene(clip, current):
-        scene(clip).click()
+    def select_scene(current, other):
+        # Select a moved scene, preferably from a different part of this film.
+        positions = {identity(c): i for i, c in enumerate(other)}
+        moved = [i for i, c in enumerate(current) if i and positions[identity(c)] != i]
+        assert moved, 'The two server orders must differ for this profile'
+        i = next((i for i in moved if current[i]['jobId'] != current[0]['jobId']), moved[0])
+        scene(*identity(current[i])).click()
         expect(dialog).to_be_hidden()
         expect(find('#details')).to_be_visible()
-        i = next(i for i, c in enumerate(current) if c['jobId'] == 'sintel' and c['id'] == clip)
         expect(video).to_have_attribute('src', current[i]['src'])
         expect(find('.scene-thumb').nth(i)).to_have_attribute('aria-pressed', 'true')
         expect(find('.scene-thumb').nth(i)).to_be_focused()
@@ -125,7 +157,7 @@ with sync_playwright() as p:
 
     try:
         visit()
-        compare(catalog, cold=True)
+        baseline, _ = compare(catalog, cold=True)
         close()
         visit('?movie=80834')
         compare(scenes, cold=True)
@@ -137,16 +169,19 @@ with sync_playwright() as p:
         assert ctx.request.post(signals, data={'id': '968', 'weight': 1}).ok
         visit()
         expect(find('#profileCount')).to_have_text('1')
-        find('#chooseVideo').select_option('sintel')
-        compare(catalog)
-        night = find('#rankRows .rank-row[data-job="night"]')
-        expect(night).to_have_attribute('data-personal', '1')
-        expect(night).to_have_attribute('data-plain', '2')
+        sintel_id = next(j['jobId'] for j in baseline if j.get('sourceId') == '80834')
+        find('#chooseVideo').select_option(sintel_id)
+        voted, neutral = compare(catalog)
+        night_id = next(j['jobId'] for j in voted if j.get('sourceId') == '968')
+        night = find(f'#rankRows .rank-row[data-job="{night_id}"]')
+        voted_ranks = {j['jobId']: j['sourceRank'] for j in voted}
+        neutral_ranks = {j['jobId']: j['sourceRank'] for j in neutral}
+        assert voted_ranks[night_id] < neutral_ranks[night_id]
         capture('shelf')
         night.click()
         expect(dialog).to_be_hidden()
-        expect(find('#chooseVideo')).to_have_value('night')
-        expect(find('#previews [data-job="night"]')).to_have_attribute('aria-pressed', 'true')
+        expect(find('#chooseVideo')).to_have_value(night_id)
+        expect(find(f'#previews [data-job="{night_id}"]')).to_have_attribute('aria-pressed', 'true')
         expect(shelf).to_be_focused()
         paused()
 
@@ -154,24 +189,24 @@ with sync_playwright() as p:
         assert ctx.request.post(signals, data={'id': '968', 'weight': 0}).ok
         with page.expect_response(lambda r: matches(r, catalog, 'personal')) as refreshed:
             shelf.click()
-        assert refreshed.value.json()['showcase'][0]['jobId'] != 'night'
+        restored = shelf_entries(refreshed.value.json()['showcase'])
+        assert {j['jobId']: j['sourceRank'] for j in restored} == neutral_ranks != voted_ranks
         expect(summary).to_contain_text('при открытии')
-        expect(night).to_have_attribute('data-personal', '1')
-        expect(night).to_have_attribute('data-plain', '2')
+        snapshot = rows.evaluate_all("""nodes => nodes.map(({dataset:d}) =>
+            [d.job, Number(d.personal), Number(d.plain)])""")
+        assert snapshot == [[k, rank, neutral_ranks[k]] for k, rank in voted_ranks.items()]
         expect(night).to_have_attribute('aria-current', 'true')
         close()
         assert ctx.request.post(signals, data={'id': '968', 'weight': 1}).ok
         visit('?movie=80834')
         personal, plain = compare(scenes)
-        expect(scene('c07')).to_have_attribute('data-personal', '1')
-        expect(scene('c10')).to_have_attribute('data-plain', '1')
         capture('scenes')
-        select_scene('c10', personal)
+        select_scene(personal, plain)
 
         # The same link in neutral mode selects the right source without changing mode.
         visit('?movie=80834&mode=popular')
-        _, plain = compare(scenes)
-        select_scene('c07', plain)
+        personal, plain = compare(scenes)
+        select_scene(plain, personal)
         expect(find('#plain')).to_have_attribute('aria-pressed', 'true')
 
         # A failed response or missing clip invalidates the whole comparison.
@@ -209,7 +244,7 @@ with sync_playwright() as p:
         # Different uploads may reuse a clip ID. Keep both and select by the pair.
         def extra_source(route):
             data = route.fetch().json()
-            duplicate = next(c for c in data['clips'] if c['id'] == 'c07')
+            duplicate = next(c for c in data['clips'] if identity(c) == identity(personal[0]))
             data['clips'].append(dict(duplicate, jobId='fixture', shared=True,
                                       jobTitle='Вторая загрузка', sceneRank=len(data['clips']) + 1))
             route.fulfill(json=data)
@@ -217,8 +252,8 @@ with sync_playwright() as p:
         page.route(re.compile(re.escape(base + scenes) + r'(?:\?|$)'), extra_source)
         visit('?movie=80834')
         compare(scenes)
-        expect(scene('c07')).to_have_attribute('aria-current', 'true')
-        scene('c07', 'fixture').click()
+        expect(scene(*identity(personal[0]))).to_have_attribute('aria-current', 'true')
+        scene('fixture', personal[0]['id']).click()
         expect(dialog).to_be_hidden()
         expect(find('.scene-thumb').last).to_have_attribute('aria-pressed', 'true')
         expect(find('.scene-source small')).to_contain_text('Вторая загрузка')

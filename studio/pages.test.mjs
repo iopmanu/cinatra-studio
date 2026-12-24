@@ -15,7 +15,7 @@ const query=(cursor,limit=2)=>'limit='+limit+(cursor?'&cursor='+cursor:'');
 // Exercise the real Node HTTP boundary with an in-process Java stand-in. Each
 // invocation derives a new slate from the currently authorized candidates.
 function fixture(options={}){
-  const jobs=[moon,sun,other,share],hidden=new Set(),revoked=new Set(),calls=[];
+  const jobs=[moon,sun,other,share],hidden=new Set(),revoked=new Set(),shown=new Set(),calls=[];
   const state={reverse:false,after:()=>{}};
   const visibility={
     library:()=>jobs.filter(j=>!revoked.has(j.id)),listJobs:()=>jobs.filter(j=>j.demo),
@@ -27,7 +27,8 @@ function fixture(options={}){
     calls.push(payload);
     const key=c=>filmKey(jobs.find(j=>j.id===c.sourceId));
     const sources=[...new Set(candidates.map(key))].map(key=>({key,reason:'Ranked'}));
-    const rows=candidates.filter(c=>(!page?.focus||page.focus===c.sourceId)&&!page?.blockedGroups.includes(key(c)));
+    const rows=candidates.filter(c=>(!page?.focus||page.focus===c.sourceId)&&!page?.blockedGroups.includes(key(c))&&
+      !page?.shownIds?.includes(c.id));
     if(state.reverse)rows.reverse();
     const unseen=rows.filter(c=>!page?.excludedIds.includes(c.id));
     const items=unseen.slice(0,page?.limit??unseen.length).map(c=>({
@@ -40,12 +41,59 @@ function fixture(options={}){
   });
   client.lookupMovies=async()=>[];
   client.discover=async()=>({head:{},playable:{},items:[],movieOrder:[]});
-  const service=createDiscovery({client,visibility,history:()=>[],manual:()=>[],load:()=>({clips:scenes})});
+  const service=createDiscovery({client,visibility,history:()=>[],manual:()=>[],load:()=>({clips:scenes}),
+    shown:owner=>owner==='private-owner'?[...shown]:[]});
   const pages=createFeedPages(options);
   const get=(search='',focus=null,owner='private-owner')=>pages(owner,focus?.id??null,new URLSearchParams(search),
     page=>service.feed(owner,focus,page));
-  return {get,jobs,hidden,revoked,calls,state};
+  return {get,jobs,hidden,revoked,calls,state,shown};
 }
+
+test('shown cards are separate from cursor state, private and absent from the editor exclusions',async()=>{
+  const {get,shown,calls}=fixture();
+  const first=await get('limit=2');
+  shown.add('moon:c01');
+  shown.add('revoked-private:c01');
+  const next=await get(query(first.page.nextCursor));
+  assert.equal(next.page.total,7);
+  assert.equal(calls.at(-1).page.shownIds,undefined);
+  assert.deepEqual(calls.at(-1).page.excludedIds,['moon:c01','moon:c02']);
+  const fresh=await get('limit=2');
+  assert.equal(fresh.page.total,6);
+  assert.deepEqual(ids(fresh),['moon:c02','sun:c01']);
+  assert.deepEqual(calls.at(-1).page.shownIds,['moon:c01']);
+  assert.equal(fresh.clips[0].sceneRank,1);
+  assert.equal((await get()).clips.length,6);
+  assert.equal((await get('limit=2',null,'other')).page.total,7);
+  assert.equal((await get('',moon)).clips.length,2);
+  assert.equal((await get('limit=2',moon)).page.total,1);
+  shown.add('moon:c02');
+  assert.equal((await get('limit=2',moon)).page.total,0);
+  assert.equal((await get('limit=2',other)).page.total,2);
+});
+
+test('another tab showing a card mid-ranking prevents stale delivery',async()=>{
+  const {get,shown,state}=fixture();
+  state.after=()=>shown.add('moon:c01');
+  await assert.rejects(get('limit=2'),{status:409});
+  assert.deepEqual(ids(await get('limit=2')),['moon:c02','sun:c01']);
+});
+
+test('grouped windows without a MovieLens ID have one source rank and a shared hide',async()=>{
+  const {get,jobs,calls,hidden}=fixture();
+  const a={...demo('a',null),groupId:'group'},b={...demo('b',null),groupId:'group'};
+  jobs.splice(0,jobs.length,a,b);
+  const feed=await get('limit=4');
+  assert.deepEqual(feed.clips.map(c=>c.filmKey),Array(4).fill('file:group'));
+  assert.deepEqual(feed.clips.map(c=>c.sceneRank),[1,2,3,4]);
+  assert.ok(calls.at(-1).candidates.every(c=>c.groupId==='group'));
+  const scoped=await get('limit=1',b);
+  assert.equal(scoped.clips[0].jobId,'b');
+  assert.equal(scoped.sourceOrder.length,2);
+  assert.ok(scoped.sourceOrder.every(c=>c.groupId==='group'&&c.sourceRank===1));
+  hidden.add('file:group');
+  assert.equal((await get('limit=4')).page.total,0);
+});
 
 test('old full responses are unchanged, pages cover them once with complete source and scene counts',async()=>{
   const {get,calls}=fixture();

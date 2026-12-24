@@ -211,3 +211,59 @@ test('leaving before the impression threshold cannot create a skip or credit a l
     display:'first',visibleMs:1000,activeMs:0,coveredMs:0,departed:false
   });
 });
+
+test('quick visible cards survive restart for precisely 24 hours without counting a view',t=>{
+  let now=1700000000000;
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  const open=()=>createEngagement(db,{clock:()=>now,
+    viewerJob:(_,id)=>({id,status:'ready',sourceId:'12'}),
+    load:()=>({clips:[{id:'c01',start:0,end:8}]})});
+  const views=open();
+  const scene={jobId:'first',id:'c01'},prefetched={jobId:'second',id:'c01'};
+  views.issue('a',[scene,prefetched]);
+  assert.deepEqual(views.shown('a'),[]);
+  assert.throws(()=>views.show('b',scene.display),{status:410});
+  views.show('a',scene.display);
+  now+=500;
+  views.show('a',scene.display);
+  assert.deepEqual(views.shown('a'),['first:c01']);
+  assert.deepEqual(views.shown('b'),[]);
+  assert.equal(views.summary('a').impressions,0);
+  assert.deepEqual(views.history('a'),[]);
+  const restarted=open();
+  now+=86400000-501;
+  assert.deepEqual(restarted.shown('a'),['first:c01']);
+  now++;
+  assert.deepEqual(restarted.shown('a'),[]);
+  restarted.expire();
+  assert.equal(db.prepare('SELECT count(*) n FROM feed_shown').get().n,0);
+});
+
+test('scoped delivery cannot create analytics and resetting invalidates stale grants',t=>{
+  const {views,job,tick}=fixture(t);
+  job.groupId='local-film';
+  job.publication={state:'private',clipIds:[]};
+  const clip={jobId:job.id,id:'c01'};
+  views.issue('me',[clip],false);
+  assert.equal(clip.display,undefined);
+  views.show('me',clip.delivery);
+  tick(1200);
+  assert.throws(()=>views.report('me',{display:clip.delivery,visibleMs:1200,
+    activeMs:500,coveredMs:500,departed:false}),{status:410});
+  assert.deepEqual(views.shown('me'),['film:c01']);
+  assert.equal(views.summary('me').impressions,0);
+  views.restore('me','file:local-film');
+  views.show('me',clip.delivery);
+  assert.deepEqual(views.shown('me'),[]);
+  views.issue('me',[clip],false);
+  views.show('me',clip.delivery);
+  views.reset('me');
+  assert.deepEqual(views.shown('me'),[]);
+  assert.throws(()=>views.show('me',clip.delivery),{status:410});
+  views.issue('me',[clip],false);
+  views.show('me',clip.delivery);
+  views.drop(job.id);
+  assert.deepEqual(views.shown('me'),[]);
+  assert.throws(()=>views.show('me',clip.delivery),{status:410});
+});

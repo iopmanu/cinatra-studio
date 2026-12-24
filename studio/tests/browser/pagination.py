@@ -223,13 +223,17 @@ def mobile(page):
     scroll_to(page, 32)
     state(page, 'expired')
     assert cards(page) == expected[:3 * limit]
+    # A new feed starts with the remaining cards, excluding only those
+    # actually displayed on screen during this walk, not every fetched page.
+    remaining = rows(read(page.request))
     with page.expect_response(lambda r: r.url.startswith(endpoint + '?') and not continuation.match(r.url)) as fresh:
         more.click()
     assert fresh.value.ok
     state(page, 'idle')
     expect(page.locator('#feed .card')).to_have_count(limit)
     current(page, 0)
-    assert cards(page) == expected[:limit]
+    assert cards(page) == rows(fresh.value.json()) == remaining[:limit]
+    assert len(remaining) < len(expected) and len(remaining) > len(expected) - 3 * limit
     checks.append('expired cursor offers an explicit restart without mixing stale and fresh results')
 
 

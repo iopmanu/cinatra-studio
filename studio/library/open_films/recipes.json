@@ -1,0 +1,260 @@
+{
+  "spring": {
+    "title": "Весна",
+    "url": "https://commons.wikimedia.org/wiki/File:Spring_-_Blender_Open_Movie.webm",
+    "credit": "Spring (2019) · Andy Goralczyk · © Blender Foundation | cloud.blender.org/spring · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ ·",
+    "sha256": "e02843dcda509bbd78347ee45c8cf80da586c902844558e2bfbcd0a6c08bb9db",
+    "origin": 285,
+    "exclude": [
+      [
+        322,
+        370
+      ]
+    ],
+    "windows": [
+      [
+        285,
+        321,
+        "Девочка идёт через тёмный лес и находит оранжевый свет среди камней."
+      ]
+    ]
+  },
+  "llama": {
+    "title": "Каминандес 3 · Ламигос",
+    "url": "https://commons.wikimedia.org/wiki/File:Caminandes_3_-_Llamigos_-_Blender_Animated_Short.webm",
+    "credit": "Blender: Caminandes 3: Llamigos (2016) · Pablo Vazquez · Blender Foundation · CC BY 3.0 https://creativecommons.org/licenses/by/3.0/ ·",
+    "sha256": "af4a122efc014e1fb046d3291b3b980af6d35d3662fd66f06da896a4c77705e7",
+    "origin": 37,
+    "exclude": [
+      [
+        72,
+        112
+      ]
+    ],
+    "windows": [
+      [
+        37,
+        71,
+        "Коро проваливается под снег и попадает в старую шахту."
+      ]
+    ]
+  },
+  "bunny": {
+    "title": "Большой кролик Бак",
+    "url": "https://commons.wikimedia.org/wiki/File:Big_Buck_Bunny_4K.webm",
+    "credit": "Big Buck Bunny (2008) · (c) copyright Blender Foundation | www.bigbuckbunny.org · CC BY 3.0 https://creativecommons.org/licenses/by/3.0/ ·",
+    "sha256": "e4fd7e218ad2af1ffbf5a88201fde40836c9621fca7b2817471feadbf95531aa",
+    "sourceId": "80836",
+    "imdb": "1254207",
+    "exclude": [
+      [
+        45,
+        138
+      ]
+    ],
+    "windows": [
+      [
+        12,
+        20,
+        "Птица расправляет крылья на ветке над лесным ручьём."
+      ],
+      [
+        139,
+        257,
+        "Лесные задиры мешают Баку любоваться бабочками. Кролик решает дать им отпор."
+      ],
+      [
+        257,
+        375,
+        "Бак готовит ловушки для трёх хулиганов, используя ветки и лианы."
+      ],
+      [
+        375,
+        488,
+        "Обитатели леса попадают в ловушки, а Бак запускает воздушного змея."
+      ]
+    ]
+  },
+  "steel": {
+    "title": "Стальные слёзы",
+    "url": "https://commons.wikimedia.org/wiki/File:Tears_of_Steel_in_4k_-_Official_Blender_Foundation_release.webm",
+    "credit": "Tears of Steel (2012) · © Blender Foundation | mango.blender.org · AAU DASH 720p · CC BY 3.0 https://creativecommons.org/licenses/by/3.0/ ·",
+    "sha256": "677685fc326d98b2980a524e3a7a8521e3171923013ed47ebbc05a4323da2203",
+    "sourceId": "104984",
+    "imdb": "2285752",
+    "exclude": [
+      [
+        34,
+        127
+      ]
+    ],
+    "windows": [
+      [
+        139,
+        253,
+        "В лаборатории воссоздают прошлое. На улицах Амстердама снова появляются роботы."
+      ],
+      [
+        253,
+        367,
+        "На мосту разыгрывается встреча из прошлого, за которой следит группа учёных."
+      ],
+      [
+        367,
+        481,
+        "Механическая рука оживает. К лаборатории приближаются боевые машины."
+      ],
+      [
+        481,
+        588,
+        "Пока команда удерживает оборону, герой пытается остановить нападение роботов."
+      ]
+    ]
+  },
+  "elephants": {
+    "title": "Мечта слонов",
+    "url": "https://commons.wikimedia.org/wiki/File:Elephants_Dream_%282006%29.webm",
+    "credit": "Elephants Dream (2006) · Orange Open Movie Team · (c) copyright 2006, Blender Foundation / Netherlands Media Art Institute / www.elephantsdream.org · CC BY 2.5 https://creativecommons.org/licenses/by/2.5/ ·",
+    "sha256": "bd61b759327b91f9cbd859527a1736d82b07ebd63b28085bafc9894b51151ac9",
+    "sourceId": "80181",
+    "imdb": "0807840",
+    "exclude": [
+      [
+        273,
+        348
+      ]
+    ],
+    "windows": [
+      [
+        24,
+        144,
+        "Двое путешественников пробираются через зал машины по узким переходам."
+      ],
+      [
+        144,
+        264,
+        "Проводник и его спутник оказываются среди вращающихся устройств в красном свете."
+      ],
+      [
+        354,
+        458,
+        "Посреди темноты возникает новый зал. Проводник показывает спутнику работающие механизмы."
+      ],
+      [
+        458,
+        562,
+        "Внутри машины начинается спор. Кабели и провода приходят в движение."
+      ]
+    ]
+  },
+  "sintel": {
+    "title": "Синтел",
+    "url": "https://commons.wikimedia.org/wiki/File:Sintel_movie_4K.webm",
+    "credit": "Sintel (2010) · © copyright Blender Foundation | www.sintel.org · CC BY 3.0 https://creativecommons.org/licenses/by/3.0/ ·",
+    "sha256": "928dfed2005eb16660f5981e90ba169acdd1faeda9d6e7cb1850e28d19743420",
+    "sourceId": "80834",
+    "imdb": "1727587",
+    "exclude": [
+      [
+        251,
+        422
+      ]
+    ],
+    "windows": [
+      [
+        33,
+        135,
+        "Синтел сражается в снегу и отогревается у очага после метели."
+      ],
+      [
+        135,
+        243,
+        "Воспоминания о маленьком драконе и жизни на городских крышах."
+      ],
+      [
+        432,
+        534,
+        "Следы в снегу приводят Синтел в тёмную пещеру."
+      ],
+      [
+        534,
+        636,
+        "Дракон встаёт на пути Синтел в глубине пещеры."
+      ],
+      [
+        636,
+        738,
+        "Синтел узнаёт знакомый шрам и покидает пещеру."
+      ]
+    ]
+  },
+  "valkaama": {
+    "title": "Валкаама",
+    "sourceId": "150623",
+    "imdb": "1669706",
+    "url": "https://www.valkaama.com/",
+    "credit": "Valkaama (2010) · Tim Baumann, Valkaama · CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/ · Фрагменты и кадры доступны по той же лицензии.",
+    "sha256": "580b6c0ae7ebfc127bd20fd361db00f70de68274bfdbe34c5164c190ab7da126",
+    "exclude": [],
+    "windows": [
+      [
+        48,
+        162,
+        "За столиком на открытой террасе трое друзей обсуждают планы."
+      ],
+      [
+        469,
+        589,
+        "Утренний разговор за завтраком на кухне."
+      ],
+      [
+        800,
+        918,
+        "Собеседники продолжают разговор в гостиной у лестницы."
+      ],
+      [
+        986,
+        1106,
+        "Двое мужчин встречаются в парке и разговаривают на скамейке."
+      ]
+    ]
+  },
+  "wing": {
+    "title": "WING IT! · Взлетаем!",
+    "url": "https://video.blender.org/videos/watch/bd0084a5-1d26-4816-ab5e-1bad9e2fb990",
+    "credit": "WING IT! (2023) · © Blender Foundation | studio.blender.org/wing-it · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ ·",
+    "sha256": "07b3d2822d4e533100f56b28f34f68f6b2d8bb7709766dc764a8c7a35a10ca18",
+    "exclude": [],
+    "windows": [
+      [
+        10,
+        93,
+        "Кот-инженер собирает космический аппарат. В мастерскую врывается пёс, который хочет стать пилотом."
+      ],
+      [
+        93,
+        176,
+        "Ракета взлетает вместе с мастерской. Двое друзей пытаются посадить её на землю."
+      ]
+    ]
+  },
+  "charge": {
+    "title": "Заряд",
+    "url": "https://video.blender.org/videos/watch/04da454b-9893-4184-98f3-248d00625efe",
+    "credit": "CHARGE (2022) · © Blender Foundation | studio.blender.org/charge · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ ·",
+    "sha256": "13ace1db6949cead29dff729771d1aa1a78bc040a8a132b6aaa6470599103bff",
+    "exclude": [],
+    "windows": [
+      [
+        13,
+        99,
+        "В городе без электричества старик пробирается на завод аккумуляторов. В темноте его замечает робот-охранник."
+      ],
+      [
+        99,
+        186,
+        "Старик спасается от робота и пытается донести заряд до дома."
+      ]
+    ]
+  }
+}

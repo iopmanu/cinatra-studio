@@ -1,6 +1,8 @@
 """Build a fresh Studio library. Never replace an existing catalog or modify input clips."""
 import argparse
 import csv
+import hashlib
+import math
 import json
 from pathlib import Path
 import re
@@ -25,10 +27,11 @@ def save(path, obj):
     path.write_text(json.dumps(obj, ensure_ascii=False, allow_nan=False, indent=2) + '\n', encoding='utf-8')
 
 
-def assemble(dst, base, supplement, continuations, catalog):
+def assemble(dst, base, supplement, continuations, catalog, collection=None):
     with (catalog / 'links.csv').open(encoding='utf-8-sig') as f:
         links = {r['movieId']: r['imdbId'] for r in csv.DictReader(f)}
     result, seen, mapped = [], set(), set()
+    intervals, digests = {}, set()
     for src in filter(None, [base, supplement]):
         for row in read(src / 'manifest.json'):
             name = row['id']
@@ -41,8 +44,8 @@ def assemble(dst, base, supplement, continuations, catalog):
                     row['sourceId'] = film
             film = row.get('sourceId')
             if film:
-                if film not in links or film in mapped:
-                    raise ValueError(f"Missing or duplicate MovieLens ID {film}")
+                if film not in links or row.get('groupId'):
+                    raise ValueError(f"Missing or ambiguous MovieLens ID {film}")
                 mapped.add(film)
             out = dst / name
             out.mkdir()
@@ -60,6 +63,18 @@ def assemble(dst, base, supplement, continuations, catalog):
                 data['duration'] += add['duration']
                 data['sourceStartSec'] = start
                 row['credit'] += f" Видео без звука, интервал {start}–{stop} с."
+            # Distinct non-overlapping windows share one identity even without a MovieLens id.
+            key = ('movie', film) if film else ('file', row.get('groupId') or name)
+            start = data.get('sourceStartSec')
+            if start is not None and (not math.isfinite(start) or start < 0):
+                raise ValueError(f"Invalid start for {name}")
+            previous = intervals.setdefault(key, [])
+            stop = None if start is None else start + data['duration']
+            for begin, end, url in previous:
+                if (url != row['url'] or start is None or begin is None or
+                        (start < end - .001 and stop > begin + .001)):
+                    raise ValueError(f"Ambiguous or overlapping timeline for {name}")
+            previous.append((start, stop, row['url']))
             data['clips'] = []
             cursor = 0
             for folder, fragment, offset in parts:
@@ -81,6 +96,11 @@ def assemble(dst, base, supplement, continuations, catalog):
                         path = folder / (old+ext)
                         if path.is_symlink() or not path.stat().st_size:
                             raise ValueError(f"Invalid media {path}")
+                        if ext == '.mp4':
+                            digest = hashlib.sha256(path.read_bytes()).digest()
+                            if digest in digests:
+                                raise ValueError(f"Duplicate clip {path}")
+                            digests.add(digest)
                         shutil.copyfile(path, out / (new+ext))
                     data['clips'].append(clip)
             if not 1 <= len(data['clips']) <= 24 or abs(cursor-data['duration']) > .05:
@@ -89,6 +109,13 @@ def assemble(dst, base, supplement, continuations, catalog):
             result.append(row)
     if len(result) > 145:
         raise ValueError("Too many examples for Studio")
+    if collection:
+        # A collection applies to a complete work, including earlier windows.
+        group = lambda m: ('movie', m['sourceId']) if m.get('sourceId') else ('file', m.get('groupId') or m['id'])
+        selected = {group(row) for row in read(supplement / 'manifest.json')}
+        for row in result:
+            if group(row) in selected:
+                row['collection'] = collection
     save(dst / 'manifest.json', result)
     print(json.dumps({'sources':len(result), 'linked':len(mapped),
                       'scenes':sum(len(read(dst / m['id'] / 'analysis.json')['clips']) for m in result)}))
@@ -100,12 +127,15 @@ if __name__ == '__main__':
         parser.add_argument(key, type=Path)
     parser.add_argument('--supplement', type=Path)
     parser.add_argument('--continuations', type=Path)
+    parser.add_argument('--collection', choices=['modern'], help='Tag the works in the supplement for a filtered feed')
     args = parser.parse_args()
+    if args.collection and not args.supplement:
+        parser.error('A collection requires a supplement')
     if args.output.exists():
         parser.error("Choose a fresh output folder")
     args.output.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
         dst = Path(tmp) / 'output'
         dst.mkdir()
-        assemble(dst, args.base, args.supplement, args.continuations, args.catalog)
+        assemble(dst, args.base, args.supplement, args.continuations, args.catalog, args.collection)
         dst.rename(args.output)

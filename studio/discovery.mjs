@@ -10,7 +10,7 @@ const ensure=(value,status=503)=>{
 
 // A request-scoped snapshot. Only accessible footage contributes features or poster URLs.
 // The global and playable lanes share the full profile but use different candidate sets.
-export function createDiscovery({client,visibility,history,manual,load,engagement=()=>[]}){
+export function createDiscovery({client,visibility,history,manual,load,engagement=()=>[],shown=()=>[]}){
   function watchHistory(owner,jobs){
     const grants=new Map(jobs.map(j=>[j.id,j]));
     const now=Date.now();
@@ -21,7 +21,7 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
         skipped,ageSec:Math.max(0,Math.floor((now-at)/1000))}];
     });
   }
-  async function snapshot(owner,{personal=true,mixed=false,focus=null,paging}={}){
+  async function snapshot(owner,{personal=true,mixed=false,focus=null,paging,collection=null,wholeFilm=false}={}){
     const events=history(owner),votes=manual(owner);
     const recent=personal?events:[];
     const opinions=personal?votes:[];
@@ -35,17 +35,22 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     // Hidden films may contribute a past reaction, so retain their grants too.
     const checkGrants=()=>ensure([...grants.values()].every(j=>visibility.current(j,owner)),409);
     jobs=jobs.filter(j=>!hidden.has(filmKey(j)));
+    const hasModern=jobs.some(j=>j.demo&&j.collection==='modern');
+    if(wholeFilm)jobs=jobs.filter(j=>j.demo&&filmKey(j)===filmKey(focus));
+    if(collection)jobs=jobs.filter(j=>j.demo&&j.collection===collection);
     const eligible=unique(jobs.map(j=>j.sourceId));
+    const series=new Map();
+    for(const job of jobs)if(job.demo&&!series.has(filmKey(job)))series.set(filmKey(job),job.id);
     const mode=personal?'personal':'popular';
-    const fetchPage=({query='',genre='',offset=0,limit=60,onlyClips=false,channel}={})=>client.movies({
-      query,genre,offset,limit,mode,signals,channel,eligibleIds:onlyClips?eligible:undefined});
+    const fetchPage=({query='',genre='',offset=0,limit=60,onlyClips=false,channel,directory}={})=>client.movies({
+      query,genre,offset,limit,mode,signals,channel,eligibleIds:directory??(onlyClips?eligible:undefined)});
     const {head:global,playable,movieOrder,items:signals}=await client.discover({
       mode,votes:votes.map(({id,weight})=>({id,weight})),events:actions,eligible,...(watches.length?{watches}:{})
     });
     checkGrants();
     const metadata=client.lookupMovies([...eligible,...signals.map(s=>s.id)]);
     async function page(filters){
-      if(!filters.query&&!filters.genre&&!filters.channel&&filters.offset===0){
+      if(!filters.directory&&!filters.query&&!filters.genre&&!filters.channel&&filters.offset===0){
         const data=filters.onlyClips?playable:global;
         if(data.items.length<Math.min(data.total,filters.limit))return fetchPage(filters);
         return {...data,items:data.items.slice(0,filters.limit)};
@@ -59,13 +64,27 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
       checkGrants();
       // Hidden jobs are already absent from the candidates. Pass the current
       // block list too, never the cursor, viewer identity or authorization.
-      const window=paging?{...paging,blockedGroups:[...hidden].slice(0,MAX_EXCLUSIONS),focus:focus?.id??null}:undefined;
+      // A cursor tracks the cards already delivered in this feed. Remove
+      // those from the cross-refresh exclusions so the page total stays stable.
+      const suppress=mixed&&(!focus||paging);
+      const shownIds=new Set(suppress?shown(owner):[]);
+      for(const id of paging?.excludedIds??[])shownIds.delete(id);
+      const window=paging?{...paging,blockedGroups:[...hidden].slice(0,MAX_EXCLUSIONS),focus:wholeFilm?null:focus?.id??null,shownIds}:undefined;
       const ranked=await rankClips(jobs,'feed',films,recent,preferences,movieOrder,[],window,personal?watches:[]);
+      if(suppress&&!paging){
+        const before=ranked.clips.length;
+        ranked.clips=ranked.clips.filter(c=>!shownIds.has(c.jobId+':'+c.id));
+        ranked.suppressed=before-ranked.clips.length;
+      }
       checkGrants();
       if(mixed){
         hiddenFilms=visibility.hidden(owner);
         const nowHidden=new Set(hiddenFilms.map(f=>f.filmKey));
         ensure(nowHidden.size===hidden.size&&[...hidden].every(key=>nowHidden.has(key)),409);
+        if(suppress){
+          const latest=new Set(shown(owner));
+          ensure(!ranked.clips.some(c=>latest.has(c.jobId+':'+c.id)),409);
+        }
       }
       const {slate,clips,model,engine,sources}=ranked;
       const first=new Map();
@@ -75,15 +94,17 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
       const showcase=jobs.filter(j=>first.has(j.id)||(paging&&sources.has(filmKey(j)))).map(j=>{
         const clip=first.get(j.id);
         const source=sources.get(filmKey(j));
-        return {jobId:j.id,title:j.title,sourceId:j.sourceId||null,poster:clip?.poster,src:clip?.src,
+        return {jobId:j.id,title:j.title,...(j.demo?{shelfId:series.get(filmKey(j))}:{}),...(j.sourceStartSec!=null?{sourceStartSec:j.sourceStartSec}:{}),sourceId:j.sourceId||null,...(j.groupId?{groupId:j.groupId}:{}),poster:clip?.poster,src:clip?.src,
           clipTitle:clip?.title,clipId:clip?.id,sourceRank:source.sourceRank,reason:source.sourceReason,
           count:visibleScenes(j,load(j.id)).length,shared:!!j.shared,
           private:!!j.publication&&j.publication.state!=='live',credit:j.credit||null,url:j.url||null};
-      }).sort((a,b)=>a.sourceRank-b.sourceRank);
+      }).sort((a,b)=>a.sourceRank-b.sourceRank ||
+        (paging?0:(first.get(a.jobId)?.sceneRank??Infinity)-(first.get(b.jobId)?.sceneRank??Infinity)));
       const personalized=personal&&(preferences.length>0||ranked.historyUsed>0||signals.length>0);
       const videoRanking={sources:showcase.length,films:slate.sources.length,scenes:ranked.page?.total??clips.length,
         shortlist:slate.shortlist,finalists:slate.finalists,selected:slate.selected,personalized};
-      return {clips,model,engine,showcase,videoRanking,...(paging?{page:ranked.page}:{}),
+      return {clips,model,engine,showcase,videoRanking,...(hasModern?{hasModern:true}:{}),...(paging?{page:ranked.page}:{}),
+        ...(ranked.suppressed?{suppressed:ranked.suppressed}:{}),
         funnel:{...all.retrieval,...videoRanking},historyCount:recent.length,opinionCount:opinions.length,hiddenFilms};
     }
     return {page,rank,metadata,signals,checkGrants};
@@ -91,6 +112,8 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
 
   async function rankClips(jobs,mode,films,recent,preferences,movieOrder,context=[],page,watches=[]){
     const mapping=new Map(),models=new Set(),input=[];
+    const partCounts=new Map();
+    for(const job of jobs)if(job.demo)partCounts.set(filmKey(job),(partCounts.get(filmKey(job))??0)+1);
     for (const original of jobs){
       const film=films.get(original.sourceId);
       const job=film?{...original,source:{...film,score:film.sourceScore}}:original;
@@ -105,6 +128,11 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     const empty={sources:[],selected:0,shortlist:0,finalists:0};
     if(!input.length)return {clips:[],model:'',engine:'',slate:empty,sources:new Map(),historyUsed:0,
       page:page?{total:0,hasMore:false}:undefined};
+    if(page){
+      const shownIds=input.filter(c=>(!page.focus||page.focus===c.sourceId)&&page.shownIds.has(c.id)).map(c=>c.id);
+      ensure(shownIds.length<=MAX_EXCLUSIONS);
+      page={...page,shownIds};
+    }
     const result=await client.scenes(mode,input,recent,preferences,{movieOrder,context,page,...(watches.length?{watches}:{})});
     const slate=result.slate??empty;
     const sources=new Map(slate.sources.map((s,i)=>[s.key,{sourceRank:i+1,sourceReason:s.reason}]));
@@ -122,12 +150,13 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
       const sceneRank=(positions.get(key)??0)+1;
       positions.set(key,sceneRank);
       if(mode==='feed')ensure(sources.has(key));
-      return {id:c.id,start:c.start,end:c.end,quality:c.quality,appeal:appeal??c.appeal,sourceScore:features.sourceScore,
+      return {id:c.id,start:c.start,end:c.end,...(job.demo&&partCounts.get(key)>1?{multipart:true}:{}),...(job.sourceStartSec!=null?{sourceStartSec:job.sourceStartSec}:{}),quality:c.quality,appeal:appeal??c.appeal,sourceScore:features.sourceScore,
         selected,disliked,affinity,seen,...(typeof exploration==='boolean'?{exploration}:{}),shared:!!job.shared,filmKey:key,jobId:job.id,jobTitle:job.title,movieId:features.movieId,
         credit:job.credit||null,url:job.url||null,title:c.title,reason:c.reason,features:c.features,
         score,rankReason:reason,src:src+'.mp4',poster:src+'.jpg',sceneRank,...sources.get(key)};
     });
     return {model:[...models].join(', '),engine:result.engine,clips,slate,sources,page:result.page,
+      suppressed:page?.shownIds.length??0,
       historyUsed:recent.filter(e=>mapping.has(e.jobId+':'+e.clipId)).length+watches.filter(e=>mapping.has(e.id)).length};
   }
 
@@ -145,12 +174,12 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     return {...data,mode:filters.mode,profile,showcase,videoRanking,clipsTotal:data.available?available.size:0};
   }
 
-  async function feed(owner,focus=null,paging){
-    const result=await (await snapshot(owner,{mixed:true,focus,paging})).rank();
+  async function feed(owner,focus=null,paging,collection=null,wholeFilm=false){
+    const result=await (await snapshot(owner,{mixed:true,focus,paging,collection,wholeFilm})).rank();
     const {showcase,videoRanking,...payload}=result;
     if(!focus)return payload;
     const examples=new Set(visibility.listJobs(owner).filter(j=>j.demo&&!j.studioOnly).map(j=>j.id));
-    return {...payload,clips:result.clips.filter(c=>c.jobId===focus.id),filmKey:filmKey(focus),
+    return {...payload,clips:result.clips.filter(c=>wholeFilm?c.filmKey===filmKey(focus):c.jobId===focus.id),filmKey:filmKey(focus),
       sourceOrder:showcase.filter(j=>examples.has(j.jobId))};
   }
 

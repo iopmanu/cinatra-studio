@@ -56,16 +56,16 @@ export function createMeter(display, durationSeconds) {
   return {sample, report, cut() { if (previous) previous.playing = false; }};
 }
 
-export function trackFeed(feed, available, write) {
-  const meters = new WeakMap(), writes = new Set();
-  let current, meter, video, movingUntil = 0, inView = false, lost = false;
+export function trackFeed(feed, available, write, show) {
+  const meters = new WeakMap(), deliveries = new WeakMap(), writes = new Set();
+  let current, meter, delivery, video, movingUntil = 0, inView = false, lost = false;
   const observer = new IntersectionObserver(entries => {
     for (const entry of entries) {
       if (entry.target !== video) continue;
       inView = entry.intersectionRatio >= .6;
       tick();
     }
-  }, {root: feed, threshold: .6});
+  }, {threshold: .6});
   function send(flush = false, leave = false) {
     const body = meter?.report(flush, leave);
     if (!body) return;
@@ -73,10 +73,19 @@ export function trackFeed(feed, available, write) {
     writes.add(request);
   }
   function tick() {
-    if (!meter) return;
+    if (!meter && !delivery) return;
     const now = performance.now();
-    const visible = inView && current.isConnected && !video.hidden && !video.error &&
-      available() && !document.hidden && document.hasFocus() && !document.querySelector('dialog[open]') && now >= movingUntil;
+    const presented = inView && current.isConnected && !video.hidden && !video.error &&
+      available() && !document.hidden && !document.querySelector('dialog[open]');
+    if (presented && delivery) {
+      // A real, brief scroll suppresses this card on refresh without producing
+      // an impression or a skip in the engagement statistics.
+      show(delivery);
+      deliveries.delete(current);
+      delivery = null;
+    }
+    if (!meter) return;
+    const visible = presented && document.hasFocus() && now >= movingUntil;
     const playing = visible && !video.paused && !video.seeking && video.readyState >= 2;
     meter.sample(now, visible, video.currentTime * 1000, playing, video.playbackRate);
     send(!visible || !playing);
@@ -91,12 +100,14 @@ export function trackFeed(feed, available, write) {
     inView = false;
     current = card;
     meter = meters.get(card);
-    if (meter) {
+    delivery = deliveries.get(card);
+    if (meter || delivery) {
       video = card.querySelector('video');
       observer.observe(video);
     }
   }
   function bind(card, clip) {
+    deliveries.set(card, clip.display || clip.delivery);
     if (!clip.display) return;
     const tracker = createMeter(clip.display, clip.end - clip.start);
     meters.set(card, tracker);

@@ -400,3 +400,24 @@ dialog .notice { color: var(--light) }
   .tabs { gap: 10px }
   #stats,#history { min-width: 32px; padding-inline: 6px }
 }
+.tabs .official-nav span { margin-left: 4px; color: var(--lime) }
+@media(max-width: 1150px) {
+  .bar { gap: 16px }
+  .tabs { gap: 14px }
+  #refresh span span { display: none }
+}
+@media(max-width: 610px) {
+  .tabs .official-nav span { display: none }
+  .tabs { gap: 11px }
+  .bar { gap: 10px }
+  #refresh span { display: none }
+}
+@media(max-width: 405px) {
+  .bar { padding-inline: 9px; gap: 7px }
+  .tabs { gap: 9px }
+  .tabs a { font-size: 13px }
+  #stats,#history,#refresh { min-width: 30px; width: 32px; padding-inline: 5px }
+}
+.source { flex-wrap: wrap }
+.collection-toggle { margin-left: auto; white-space: nowrap; color: var(--lime); font-size: 12px; line-height: 1.4; padding: 5px 10px; border: 1px solid #d0fa7240; border-radius: 16px; background: #d0fa7209 }
+.collection-toggle:hover { background: #d0fa7219 }

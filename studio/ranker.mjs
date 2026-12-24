@@ -10,18 +10,19 @@ const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
 function requireReply(ok){if(!ok)throw failure()}
 const sceneId=id=>typeof id==='string'&&id.length<=256&&id.trim().length>0;
 const idList=ids=>Array.isArray(ids)&&ids.length<=MAX_EXCLUSIONS&&ids.every(sceneId)&&new Set(ids).size===ids.length;
-function scenePage({limit,excludedIds,blockedGroups,focus}){
+function scenePage({limit,excludedIds,blockedGroups,focus,shownIds=[]}){
   requireReply(Number.isInteger(limit)&&limit>=1&&limit<=MAX_PAGE&&idList(excludedIds)&&
-    idList(blockedGroups)&&(focus===null||sceneId(focus)));
-  return {limit,excludedIds,blockedGroups,focus};
+    idList(shownIds)&&idList(blockedGroups)&&(focus===null||sceneId(focus)));
+  return {limit,excludedIds,blockedGroups,focus,...(shownIds.length?{shownIds}:{})};
 }
 function checkScenePage(result,page,candidates,pending){
   const blocked=new Set(page.blockedGroups),excluded=new Set(page.excludedIds),groups=new Set();
+  const shown=new Set(page.shownIds);
   let eligible=0;
   for(const c of candidates){
-    const key=c.movieId?'movie:'+c.movieId:'file:'+c.sourceId;
+    const key=c.movieId?'movie:'+c.movieId:'file:'+(c.groupId||c.sourceId);
     if(!blocked.has(key))groups.add(key);
-    if(blocked.has(key)||(page.focus!==null&&c.sourceId!==page.focus)){
+    if(blocked.has(key)||shown.has(c.id)||(page.focus!==null&&c.sourceId!==page.focus)){
       pending.delete(c.id);
       continue;
     }
@@ -31,7 +32,7 @@ function checkScenePage(result,page,candidates,pending){
   // Java also removes overlapping cuts. The raw candidate count is an upper bound.
   const {total,hasMore}=result.page??{},count=result.items.length;
   requireReply(Number.isSafeInteger(total)&&total>=count&&total<=eligible&&
-    (eligible===0||total>0)&&typeof hasMore==='boolean'&&count<=page.limit);
+    (eligible===0||total>0||shown.size>0)&&typeof hasMore==='boolean'&&count<=page.limit);
   if(hasMore)requireReply(count===page.limit&&total>count&&pending.size>count);
   else requireReply(total-count<=eligible-pending.size);
   requireReply(result.slate.sources.every(s=>groups.delete(s.key))&&!groups.size);
@@ -91,6 +92,7 @@ export function reviewSignals(c){
 export function candidate(job,c,mode) {
   const vector=key=>mode==='feed'?packedVector(c[key]):'';
   return {id:job.id+':'+c.id,sourceId:job.id,movieId:job.source?.id||job.sourceId||null,
+    ...(job.groupId?{groupId:job.groupId}:{}),
     genres:job.source?.genres??[],sourceScore:job.source?.score??.5,start:c.start,end:c.end,
     ...reviewSignals(c),image:vector('imageEmbedding'),
     video:vector('videoEmbedding'),text:vector('textEmbedding')};
