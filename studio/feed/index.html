@@ -133,17 +133,31 @@
   <span hidden id="hide-hint">Скрыть все клипы этого фильма на 7 дней. Отменить можно в истории.</span>
   <dialog id="taste-dialog" aria-labelledby="taste-title">
     <div class="funnel-head">
-      <h2 id="taste-title">Любимые жанры</h2>
+      <h2 id="taste-title">Мой вкус</h2>
       <button id="close-taste" aria-label="Закрыть настройку" autofocus>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M6 18 18 6"/></svg>
       </button>
     </div>
-    <p id="taste-status"></p>
-    <p>Берём три фильма, которым вы последними поставили «Нравится» в каталоге за неделю. Если у них есть общий жанр, поднимаем другие фильмы этого жанра. Отрицательная оценка в том же жанре отменяет его приоритет.</p>
-    <div class="dialog-actions">
-      <a href="/movies/">Оценить фильмы</a>
-      <a id="apply-taste" href="/feed/?taste=genres">Больше любимых жанров</a>
-    </div>
+    <section id="taste-picker" aria-label="Оценить фильмы">
+      <p>Выберите до трёх любимых фильмов. Сохраним оценки «Нравится» на неделю и обновим ленту.</p>
+      <input id="pick-search" type="search" maxlength="100" autocomplete="off" aria-label="Найти фильм с официальными сценами" placeholder="Например, Матрица">
+      <div id="pick-chosen" aria-label="Выбрано"></div>
+      <div id="pick-options" aria-label="Фильмы"></div>
+      <div id="pick-info" role="status"></div>
+      <div class="picker-actions">
+        <button id="pick-more">Другие фильмы</button>
+        <button id="pick-save" disabled>Обновить ленту</button>
+      </div>
+    </section>
+    <section class="taste-mode" aria-labelledby="taste-heading">
+      <h3 id="taste-heading">Любимые жанры</h3>
+      <p id="taste-status"></p>
+      <p>Если у трёх последних понравившихся фильмов есть общий жанр, можно чаще показывать его в ленте.</p>
+      <div class="dialog-actions">
+        <a href="/movies/">Все оценки</a>
+        <a id="apply-taste" href="/feed/?taste=genres">Больше любимых жанров</a>
+      </div>
+    </section>
   </dialog>
   <dialog id="stats-dialog" aria-labelledby="stats-title">
     <div class="funnel-head">

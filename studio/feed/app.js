@@ -1,6 +1,7 @@
 import {categories} from '../genres.js';
 import {trackFeed} from './engagement.js';
 import {createDelivery} from './delivery.js';
+import {tastePicker} from './taste.js';
 
 const $ = selector => document.querySelector(selector);
 const feed = $('#feed');
@@ -989,8 +990,13 @@ function counts(node, rows) {
   }
 }
 
-// These counts are a snapshot of two related, but distinct, ranking passes.
-// A locally hidden film changes the visible count without rerunning retrieval.
+const picks = tastePicker(api, async count => {
+  changes?.postMessage(profile);
+  stale = false;
+  const ok = await reload();
+  toast(ok ? (count ? 'Сохранили ' + total(count,{one:'оценку',few:'оценки',many:'оценок'}) + '. Лента обновлена.' : 'Оценки уже в профиле. Лента обновлена.')
+    : 'Оценки сохранены. Обновите ленту, когда появится связь.');
+});
 function showTaste() {
   if (busy || changing) return;
   pauseOthers();
@@ -1003,9 +1009,12 @@ function showTaste() {
   $('#apply-taste').href = feedHref(modern, !favorites);
   $('#apply-taste').textContent = favorites ? 'Вернуть обычный порядок' : 'Больше любимых жанров';
   dialog.showModal();
+  picks.open();
 }
 $('#close-taste').onclick = () => $('#taste-dialog').close();
 
+// These counts are a snapshot of two related, but distinct, ranking passes.
+// A locally hidden film changes the visible count without rerunning retrieval.
 function showFunnel() {
   if (filterJob || busy || changing) return;
   pauseOthers();

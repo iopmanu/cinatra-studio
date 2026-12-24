@@ -688,7 +688,7 @@ function sceneGallery(clips, view, personalized) {
     if (clip.rankReason) ranking.append(' · ' + clip.rankReason);
     const linksRow = links(clip, true);
     const job = state.showcase.find(j => j.jobId === clip.jobId);
-    const source = clip.shared ? 'Общий доступ · ' : job?.private ? 'Ваше видео · ' : '';
+    const source = clip.shared ? 'Общий доступ · ' : (clip.private || job?.private) ? 'Ваше видео · ' : '';
     linksRow.prepend(element('small', '', source + (clip.jobTitle || job?.title || 'Клип')));
     actions.replaceChildren(linksRow);
     if (clip.credit) actions.append(attribution(clip));

@@ -180,3 +180,47 @@ test('cold gallery ranks once and shows no made-up comparison',async()=>{
   assert.equal(result.personalized,false);
   assert.ok(result.clips.every(c=>!Object.hasOwn(c,'plainRank')));
 });
+
+test('official catalogue returns an accurate local filter count without ranking or serialising the shelf',async()=>{
+  for(const mode of ['popular','personal']){
+    const hidden=['movie:3'];
+    const {service,client,revoked,requests}=setup([demo,share,other,{...demo,id:'part2'},example('blocked','3')],
+      {hidden,manual:[{id:'7',weight:1}]});
+    const signals=[{id:'7',weight:1,origin:'manual'}];
+    client.state=()=>({profileOnly:true});
+    client.discover=async payload=>{
+      assert.equal(payload.mode,'profile');
+      assert.deepEqual(payload.eligible,[]);
+      return {items:signals};
+    };
+    client.movies=async payload=>{
+      assert.equal(payload.mode,mode);
+      assert.deepEqual(payload.eligibleIds,['2','4']);
+      assert.deepEqual(payload.signals,signals);
+      assert.equal(payload.offset,1);
+      return {items:[{id:'2'}],total:2,available:true};
+    };
+    const filters={mode,directory:['2','4'],limit:1,offset:1};
+    const result=await service.catalog('viewer',filters);
+    assert.equal(result.clipsTotal,2);
+    assert.deepEqual(result.showcase,[]);
+    assert.equal(result.videoRanking,undefined);
+    assert.equal(result.profile[0].origin,'manual');
+    assert.equal(requests.length,0);
+    assert.deepEqual(result.items,[{id:'2'}]);
+    const page=client.movies;
+    client.movies=async params=>{
+      const result=await page(params);
+      revoked.add(share.id);
+      return result;
+    };
+    await assert.rejects(service.catalog('viewer',filters),{status:409});
+    revoked.clear();
+    client.movies=async params=>{
+      const result=await page(params);
+      hidden.push('movie:2');
+      return result;
+    };
+    await assert.rejects(service.catalog('viewer',filters),{status:409});
+  }
+});

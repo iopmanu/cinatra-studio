@@ -180,6 +180,30 @@ function manual(owner){
   return query('SELECT movie AS id,weight FROM opinions WHERE owner=? AND at>? ORDER BY at DESC,rowid DESC LIMIT ?')
     .all(owner,Date.now()-7*day,MAX_MOVIE_SIGNALS);
 }
+function writeOpinions(owner,votes) {
+  const upsert=query('INSERT INTO opinions VALUES(?,?,?,?) ON CONFLICT(owner,movie) DO UPDATE SET weight=excluded.weight,at=excluded.at');
+  const limit=query('DELETE FROM opinions WHERE rowid IN (SELECT rowid FROM opinions WHERE owner=? ORDER BY at DESC,rowid DESC LIMIT -1 OFFSET ?)');
+  const now=Date.now();
+  db.exec('BEGIN IMMEDIATE');
+  try{
+    for(const {id,weight} of votes)upsert.run(owner,id,weight,now);
+    limit.run(owner,MAX_MOVIE_SIGNALS);
+    db.exec('COMMIT');
+  }catch(error){db.exec('ROLLBACK');throw error}
+}
+async function addFavorites(owner,ids) {
+  ensure(Array.isArray(ids)&&ids.length>=1&&ids.length<=3&&new Set(ids).size===ids.length
+    &&ids.every(id=>typeof id==='string'&&releases.get(id).length),400,'Выберите от одного до трёх разных фильмов.');
+  ensure((await client.lookupMovies(ids)).length===ids.length,404,'Фильм недоступен.');
+  // Recheck after the asynchronous lookup. A stale picker or a retry must
+  // never override a later negative vote, a hide, or the age of an existing like.
+  const current=new Map(manual(owner).map(v=>[v.id,v.weight]));
+  const hidden=new Set(visibility.hidden(owner).map(row=>row.filmKey));
+  ensure(ids.every(id=>!hidden.has('movie:'+id)&&current.get(id)!==-1),409,'Список изменился. Выберите фильмы заново.');
+  const votes=ids.filter(id=>!current.has(id)).map(id=>({id,weight:1}));
+  if(votes.length)writeOpinions(owner,votes);
+  return {added:votes.length};
+}
 const feedPages=createFeedPages();
 function feed(owner,params,job=null){
   const collection=params.get('collection');
@@ -308,9 +332,7 @@ const server=createServer(async(req,res)=>{
       if(weight===0)query('DELETE FROM opinions WHERE owner=? AND movie=?').run(owner,id);
       else{
         ensure(await client.source(id),404,'Нет такого фильма.');
-        query('INSERT INTO opinions VALUES(?,?,?,?) ON CONFLICT(owner,movie) DO UPDATE SET weight=excluded.weight,at=excluded.at')
-          .run(owner,id,weight,Date.now());
-        query('DELETE FROM opinions WHERE rowid IN (SELECT rowid FROM opinions WHERE owner=? ORDER BY at DESC,rowid DESC LIMIT -1 OFFSET ?)').run(owner,MAX_MOVIE_SIGNALS);
+        writeOpinions(owner,[{id,weight}]);
       }
       return reply({ok:true});
     }
@@ -327,6 +349,9 @@ const server=createServer(async(req,res)=>{
       return reply({ok:true});
     }
     if(route==='/api/jobs' && read)return reply({jobs:listJobs(owner)});
+    if(route==='/api/feed/favorites'&&method==='POST'){
+      return reply(await addFavorites(owner,(await json(req,512))?.ids));
+    }
     if(route==='/api/feed/cinema'&&read){
       const loadPage=()=>cinema.page(owner,url.searchParams,method==='GET');
       try{return reply(await loadPage())}

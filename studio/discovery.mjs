@@ -57,7 +57,8 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
       ...blocks,...(watches.length?{watches}:{})
     });
     checkGrants();
-    if(profileOnly)return {page:fetchPage,signals,checkGrants,checkHidden};
+    if(profileOnly)return {page:fetchPage,signals,checkGrants,checkHidden,
+      playableCount:()=>new Set(jobs.filter(j=>j.sourceId&&visibleScenes(j,load(j.id)).length).map(j=>j.sourceId)).size};
     const metadata=client.lookupMovies([...eligible,...signals.map(s=>s.id)]);
     async function page(filters){
       if(!filters.directory&&!filters.query&&!filters.genre&&!filters.channel&&filters.offset===0){
@@ -163,6 +164,7 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
         selected,disliked,affinity,seen,...(typeof exploration==='boolean'?{exploration}:{}),shared:!!job.shared,filmKey:key,jobId:job.id,jobTitle:job.title,movieId:features.movieId,
         credit:job.credit||null,url:job.url||null,title:c.title,reason:c.reason,features:c.features,
         ...(job.demo&&job.id!=='demo'&&job.description?{synopsis:job.description}:{}),
+        ...(job.publication&&job.publication.state!=='live'?{private:true}:{}),
         score,rankReason:reason,src:src+'.mp4',poster:src+'.jpg',sceneRank,...sources.get(key)};
     });
     return {model:[...models].join(', '),engine:result.engine,clips,slate,sources,page:result.page,available:result.available,
@@ -172,8 +174,14 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
 
   async function catalog(owner,filters){
     // Even in the neutral comparison, the two lists exclude the same manual votes.
-    const view=await snapshot(owner,{personal:filters.mode==='personal'});
-    const [data,ranked,metadata]=await Promise.all([view.page(filters),view.rank(),view.metadata]);
+    // This tab never displays the local shelf. Resolve its count without scoring
+    // every scene, or sending unrelated sources and playback URLs to the browser.
+    // Opening a particular film always requests its full, permission-checked gallery.
+    const directory=filters.directory!=null;
+    const view=await snapshot(owner,{personal:filters.mode==='personal',profileOnly:directory});
+    const [data,ranked,metadata]=await Promise.all([view.page(filters),
+      directory?{showcase:[]}:view.rank(),
+      directory?client.lookupMovies(view.signals.map(s=>s.id)):view.metadata]);
     // A filtered catalog request may finish after the scene ranking.
     view.checkGrants();
     view.checkHidden();
@@ -182,7 +190,8 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     const byId=new Map(metadata.map(m=>[m.id,m]));
     const profile=view.signals.filter(s=>byId.has(s.id)).map(s=>({...byId.get(s.id),...s}));
     if(filters.onlyClips)data.items=data.items.filter(m=>available.has(m.id));
-    return {...data,mode:filters.mode,profile,showcase,videoRanking,clipsTotal:data.available?available.size:0};
+    const clipsTotal=data.available?(directory?view.playableCount():available.size):0;
+    return {...data,mode:filters.mode,profile,showcase,videoRanking,clipsTotal};
   }
 
   async function feed(owner,focus=null,paging,collection=null,wholeFilm=false){
