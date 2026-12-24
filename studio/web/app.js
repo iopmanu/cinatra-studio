@@ -97,12 +97,25 @@ function track(clip, type) {
   eventQueue = eventQueue.then(() => post('/api/events', payload))
     .catch(() => speak('Не удалось обновить историю. Подборка осталась в браузере.'));
 }
+const contextPlayer = createContextPlayer({$,stamp,range,showDialog,byTime});
+$('contextOpen').onclick = () => contextPlayer.open(job,current,data.clips);
+const review = createReview({
+  $, el, thumbnail, range, points, selection, showDialog, ordered,
+  goTo(id) {
+    const items = ordered(), index = items.findIndex(c => c.id===id);
+    if (index<0) return;
+    renderPage(Math.floor(index/pageSize),items[index]);
+    $('list').querySelector('.active').scrollIntoView({block:'nearest'});
+    $('reviewTools').scrollIntoView({block:'start'});
+    $('choose').focus({preventScroll:true});
+  }
+});
 const promoEditor = createPromoEditor({
   $, el, thumbnail, icon, byTime, pathFor, downloadCsv, confirmAction, showDialog, training,
   captions:() => draftEditor.captions(), saveSrt:(cues,suffix) => draftEditor.saveSrt(cues,suffix)
 });
 const draftEditor = createDraftEditor({
-  $, el, thumbnail, icon, pathFor, request, showDialog, confirmAction, speak, training, selection, promoEditor, drawSelection
+  $, el, thumbnail, icon, pathFor, request, showDialog, confirmAction, speak, training, selection, promoEditor, drawSelection, excludedByEditor:review.excluded
 });
 const publisher = createPublisher({
   $, el, thumbnail, icon, pathFor, request, post, showDialog, speak, training, selection, byTime, range
@@ -115,6 +128,7 @@ function drawSelection(replacement) {
   const count = selection.size;
   $('count').textContent = count ? 'Выбрано сцен · ' + count : 'Подборка';
   $('hint').textContent = count ? 'Таймкоды для монтажа' : 'Выберите три сцены кнопкой «+»';
+  review.paint(current);
   publisher.refreshSelection();
   promoEditor.sync(job, selection, replacement);
   $('save').disabled = $('clear').disabled = count === 0;
@@ -395,6 +409,7 @@ function renderJob() {
   }
   $('notice').textContent = notice;
   $('notice').hidden = !notice;
+  if (!training) review.sync(job, data.clips, !personal);
   draftEditor.sync(job, data.clips);
   publisher.sync(job, data.clips);
   drawTimeline();
@@ -621,6 +636,7 @@ async function showLibrary() {
   $('jobs').textContent = 'Обновляем список…';
   try {
     const {jobs} = await request('/api/jobs');
+    contextPlayer.reconcile(new Set(jobs.map(item=>item.id)));
     $('jobs').replaceChildren();
     if (!jobs.length) $('jobs').textContent = 'Здесь появятся ваши загрузки.';
     for (const item of jobs) {
@@ -650,6 +666,9 @@ async function showLibrary() {
           async () => {
             try {
               await request(pathFor(item.id),{method:'DELETE'});
+              contextPlayer.forget(item.id);
+              review.forget(item.id);
+              try { sessionStorage.removeItem('selection/'+item.id); } catch {}
               promoEditor.forget(item.id);
               draftEditor.forget(item.id);
               row.remove();
@@ -848,6 +867,7 @@ async function uploadVideo(file) {
     $('step').textContent = 'Ставим видео в очередь…';
     const job = await send('/api/jobs', json({uploadId:id}), 3);
     committed = true;
+    contextPlayer.remember(job.id,file);
     if (!signal.aborted) {
       $('percent').removeAttribute('value');
       $('waiting').textContent = 'Теперь окно можно закрыть. Следите за обработкой в разделе «Мои видео».';

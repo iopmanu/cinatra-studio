@@ -8,6 +8,18 @@ import {join} from 'node:path';
 export const MAX_UPLOAD_BYTES=1024**3;
 const CHUNK=4*1024**2,RESERVE=192*1024**2,IDLE=20*60*1000;
 
+// Owner-only source reattachment. Commit the ordered block digests once, without
+// keeping the source, the individual part hashes or a second copy of the movie.
+const digest=bytes=>createHash('sha256').update(bytes).digest();
+function signature(size,partBytes,parts){
+  return {size,partBytes,checksum:digest(Buffer.concat(parts)).toString('hex')};
+}
+export function sourceSignature(bytes){
+  const parts=[];
+  for(let i=0;i<bytes.length;i+=CHUNK)parts.push(digest(bytes.subarray(i,i+CHUNK)));
+  return signature(bytes.length,CHUNK,parts);
+}
+
 function requireValue(ok,status,message){
   if(!ok)throw Object.assign(new Error(message),{status});
 }
@@ -60,7 +72,7 @@ export function createUploads({storage,metadata,accept,hasJob,readBody,checkCapa
     const path=join(storage,'.incoming-'+meta.id);
     // The ID and path come exclusively from server-side job construction.
     writeFileSync(path,new Uint8Array(),{flag:'wx',mode:0o600});
-    const entry={owner,path,meta,size,offset:0,updated:clock()};
+    const entry={owner,path,meta,size,offset:0,updated:clock(),parts:[]};
     sessions.set(meta.id,entry);
     return status(entry);
   }
@@ -78,9 +90,9 @@ export function createUploads({storage,metadata,accept,hasJob,readBody,checkCapa
     try{
       const bytes=await readBody(req,end-start);
       requireValue(bytes.length===end-start,400,'Часть видео загружена не полностью.');
-      const hash=createHash('sha256').update(bytes).digest('hex');
+      const hash=digest(bytes);
       if(replay){
-        requireValue(hash===entry.last.hash,409,'Содержимое повторной загрузки изменилось.');
+        requireValue(hash.equals(entry.last.hash),409,'Содержимое повторной загрузки изменилось.');
         return status(entry);
       }
       const file=await open(entry.path,'r+');
@@ -97,6 +109,7 @@ export function createUploads({storage,metadata,accept,hasJob,readBody,checkCapa
         }
       } finally{await file.close()}
       requireValue(!entry.cancelled,410,'Передача отменена.');
+      entry.parts.push(hash);
       entry.last={start,hash};
       entry.offset=end;
       entry.updated=clock();
@@ -118,7 +131,7 @@ export function createUploads({storage,metadata,accept,hasJob,readBody,checkCapa
     ready(entry);
     requireValue(entry.offset===entry.size,409,'Дождитесь полной загрузки видео.');
     checkCapacity(owner);
-    accept(owner,entry.meta);
+    accept(owner,{...entry.meta,sourceCheck:signature(entry.size,partBytes,entry.parts)});
     sessions.delete(id);
     return {id};
   }

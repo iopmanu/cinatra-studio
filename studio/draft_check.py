@@ -11,7 +11,7 @@ def main(args):
     client = Client(args.base)
     checks, times, examples = [], [], {}
     health = client.call('/api/health')
-    jobs = {j['id'] for j in client.call('/api/jobs')['jobs']}
+    jobs = {j['id']: j for j in client.call('/api/jobs')['jobs'] if j.get('demo')}
     route = '/api/jobs/{}/draft'
 
     def check(label, value):
@@ -30,7 +30,19 @@ def main(args):
     def ids(data):
         return [i['id'] for i in data['items']]
 
-    check('Demo and films available', {'demo','train','hotel','moon','sintel'} <= jobs)
+    check('Demo and films available', {'demo','train','hotel','moon','sintel'} <= jobs.keys())
+    if args.library:
+        # Exercise the actual Node / Java boundary, including collection and group
+        # metadata missing from the old demo. Do not touch private user jobs.
+        blocked = 0
+        for key, job in jobs.items():
+            result = run(key)
+            if job['count'] > 3:
+                omitted = ids(result)[0]
+                retry = run(key, excluded=[omitted])
+                assert omitted not in ids(retry), key
+                blocked += 1
+        check(f'All {len(jobs)} examples return three clips, {blocked} also respect a rejection', True)
     motion = {}
     for job, topic in [('demo','сияние'),('sintel','дракон'),('moon','луна'),('hotel','чемодан'),('train','поезд')]:
         source = {c['id']: c for c in client.call('/api/jobs/'+job+'/clips')['clips']}
@@ -89,5 +101,6 @@ def main(args):
 if __name__ == '__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--base',default='http://127.0.0.1:3000')
+    parser.add_argument('--library',action='store_true',help='Also verify every public example and editorial exclusions')
     parser.add_argument('--speech',action='store_true',help='Also run Vosk and render the narrated demo')
     main(parser.parse_args())

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,readFileSync,readdirSync,statSync,rmSync,renameSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {randomUUID} from 'node:crypto';
-import {createUploads, MAX_UPLOAD_BYTES} from './uploads.mjs';
+import {randomUUID,createHash} from 'node:crypto';
+import {createUploads, MAX_UPLOAD_BYTES,sourceSignature} from './uploads.mjs';
 
 function fixture(t, overrides={}) {
   const storage=mkdtempSync(join(tmpdir(),'cinatra-transfer-'));
@@ -107,4 +107,26 @@ test('parallel metadata checks cannot exceed owner and global limits',async t=>{
   f.advance(20*60*1000);
   f.expire();
   assert.deepEqual(readdirSync(f.storage),[]);
+});
+
+test('source matching covers every original byte once despite lost part and commit replies',async t=>{
+  let stored;
+  const f=fixture(t,{accept(owner,meta){stored=meta},hasJob:(owner,id)=>stored?.id===id});
+  const {id}=await f.begin('owner',{size:6});
+  for(const chunk of [part(),part(),part('EF','bytes 4-5/6'),part('EF','bytes 4-5/6')]){
+    const response=await f.put('owner',id,chunk);
+    assert.equal(response.sourceCheck,undefined);
+  }
+  assert.deepEqual(f.finish('owner',id),{id});
+  assert.deepEqual(f.finish('owner',id),{id});
+  const digest=b=>createHash('sha256').update(b).digest();
+  const expected=digest(Buffer.concat([digest('ABCD'),digest('EF')])).toString('hex');
+  assert.deepEqual(stored.sourceCheck,{size:6,partBytes:4,checksum:expected});
+  const bytes=Buffer.alloc(4*1024**2+2,42);
+  const record=sourceSignature(bytes);
+  assert.equal(record.size,bytes.length);
+  assert.equal(record.partBytes,4*1024**2);
+  assert.equal(record.checksum,digest(Buffer.concat([digest(bytes.subarray(0,-2)),digest(bytes.subarray(-2))])).toString('hex'));
+  bytes[42]^=1;
+  assert.notEqual(sourceSignature(bytes).checksum,record.checksum);
 });

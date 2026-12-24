@@ -2,7 +2,7 @@ import {createServer} from 'node:http';
 import {finished} from 'node:stream/promises';
 import {DatabaseSync} from 'node:sqlite';
 import {createReadStream, existsSync, readFileSync, mkdirSync, rmSync, statSync} from 'node:fs';
-import {createUploads} from './uploads.mjs';
+import {createUploads,sourceSignature} from './uploads.mjs';
 import {createEncoder,createSearch} from './search.mjs';
 import {createAnalysisQueue} from './analysis-queue.mjs';
 import {randomUUID} from 'node:crypto';
@@ -166,7 +166,9 @@ async function upload(req,owner){
     ensure(f.size<=maxBytes,413,'Размер видео превышает 80 МБ.');
     const meta=await metadata({name:f.name,title:form.get('title'),description:form.get('description'),
       sourceId:form.get('sourceId')});
-    await jobs.submit(owner,meta,new Uint8Array(await f.arrayBuffer()),checkCapacity);
+    const bytes=new Uint8Array(await f.arrayBuffer());
+    meta.sourceCheck=sourceSignature(bytes);
+    await jobs.submit(owner,meta,bytes,checkCapacity);
     return {id:meta.id};
   }finally{receiving--}
 }

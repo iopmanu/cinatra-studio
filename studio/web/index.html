@@ -15,6 +15,9 @@
   <script defer src="./draft.js"></script>
   <script defer src="./promo.js"></script>
   <script defer src="./share.js"></script>
+  <link rel="stylesheet" href="./review.css">
+  <script defer src="./context.js"></script>
+  <script defer src="./review.js"></script>
   <script defer src="./app.js"></script>
 </head>
 <body>
@@ -112,6 +115,13 @@
       </section>
       <div class="layout">
         <section class="stage" aria-label="Просмотр сцены">
+          <div id="reviewTools" role="group" aria-label="Проверка сцены" hidden>
+            <button id="contextOpen" aria-haspopup="dialog"><svg><use href="#film"/></svg><span>В исходнике</span></button>
+            <button id="reject" aria-haspopup="dialog"><svg><use href="#close"/></svg><span>Не подходит</span></button>
+            <button id="reviewOpen" aria-haspopup="dialog"><span></span></button>
+            <button id="reviewAdvance" title="Следующая сцена без решения" aria-label="Следующая сцена без решения"><svg><use href="#next"/></svg></button>
+          </div>
+          <div id="reviewNotice" role="status" hidden><span></span><button id="restoreDecision">Вернуть</button></div>
           <div class="screen">
             <video id="video" controls playsinline preload="auto"></video>
             <p id="videoError" hidden>Не удалось воспроизвести фрагмент. Попробуйте скачать его или открыть другую сцену.</p>
@@ -448,6 +458,59 @@
     </div>
     <p class="sub" id="ttl">Загруженные видео доступны 24 часа в этом браузере.</p>
     <div id="jobs"></div>
+  </dialog>
+  <dialog id="viewContext" aria-labelledby="contextTitle">
+    <div class="dialog-heading">
+      <div><p class="sub" id="contextFilm"></p><h2 id="contextTitle">Сцена в исходнике</h2></div>
+      <button class="button icon" data-close aria-label="Закрыть просмотр" autofocus><svg><use href="#close"/></svg></button>
+    </div>
+    <p id="contextWindow"></p>
+    <div id="contextAttach" hidden>
+      <p class="sub" id="contextGuide">Выберите исходный файл на устройстве. Браузер проверит его и откроет нужный момент. Повторной загрузки на сервер не будет.</p>
+      <input type="file" id="contextFile" accept="video/mp4,video/webm,video/quicktime" hidden>
+      <button id="contextPick" class="button">Выбрать исходник</button>
+    </div>
+    <div class="screen" id="contextFrame" hidden>
+      <video id="contextVideo" controls playsinline preload="metadata" aria-label="Фрагмент в контексте"></video>
+    </div>
+    <div id="contextNavigation" hidden>
+      <div class="segmented" role="group" aria-label="Перейти к моменту">
+        <button id="contextBefore">До</button>
+        <button id="contextFocus">Сцена</button>
+        <button id="contextAfter">После</button>
+      </div>
+      <span id="contextTime" class="mono"></span>
+    </div>
+    <p class="sub" id="contextMessage" role="status"></p>
+    <div id="contextFooter"><button id="detach" class="text" hidden>Отключить файл</button><button data-close class="button primary">К отбору</button></div>
+  </dialog>
+
+  <dialog id="decline" aria-labelledby="declineTitle">
+    <div class="dialog-heading">
+      <h2 id="declineTitle">Почему не подходит?</h2>
+      <button class="button icon" data-close aria-label="Отмена" autofocus><svg><use href="#close"/></svg></button>
+    </div>
+    <p class="sub" id="declineScene"></p>
+    <div id="declineReasons"></div>
+    <p class="sub">Пропустим сцену при сборке нового черновика. Причина останется в этой вкладке. Ваши зрительские рекомендации не изменятся.</p>
+    <p class="sub" id="declineShared" hidden>Уже подтверждённую публикацию можно отменить в разделе «Публикация».</p>
+  </dialog>
+
+  <dialog id="reviewSheet" aria-labelledby="reviewTitle">
+    <div class="dialog-heading">
+      <div><p class="sub" id="reviewFilm"></p><h2 id="reviewTitle">Решения редактора</h2></div>
+      <button class="button icon" data-close aria-label="Закрыть решения" autofocus><svg><use href="#close"/></svg></button>
+    </div>
+    <p id="reviewCounts"></p>
+    <p id="reviewTop" class="sub"></p>
+    <div id="reviewList" aria-label="В порядке оценки ИИ"></div>
+    <p class="sub">Нажмите на строку, чтобы вернуться к сцене. Решения хранятся в этой вкладке. В CSV войдут все сцены с исходной оценкой и статусом.</p>
+    <div class="review-buttons">
+      <button id="reviewCsv" class="button"><svg><use href="#download"/></svg>CSV решений</button>
+      <button id="reviewNone" class="text">Ничего не подошло</button>
+      <button id="reviewNext" class="button primary">К следующей</button>
+    </div>
+    <p class="sub" id="reviewOutcome" role="status" hidden></p>
   </dialog>
   <dialog id="confirm" aria-labelledby="question">
     <h2 id="question"></h2>

@@ -15,6 +15,19 @@ const cues=[{startMs:11140,endMs:11600,text:'Новая звезда'}, {startMs
 const good=()=>({engine:'cinatra-core/draft-v1',items:clips.slice(0,3).map(c=>({
   id:'a:'+c.id,inMs:0,outMs:3000,score:.5,reason:'Качество',speechCut:false})),targetMs:9000,durationMs:9000});
 
+test('modern samples keep embeddings but no feed-only fields in the strict JVM draft contract',()=>{
+  const sample={...job,demo:true,collection:'modern',groupId:'b',sourceId:'80834'};
+  const items=clips.map(c=>({...c,imageEmbedding:Array(512).fill(.5)}));
+  const {payload}=prepareDraft(sample,items,input,lexicon);
+  for (const row of payload.candidates) {
+    assert.equal(row.sourceId,sample.id);
+    assert.equal(row.movieId,'80834');
+    assert.equal(Buffer.from(row.image,'base64').length,512);
+    assert.deepEqual(Object.keys(row).sort(),['appeal','cues','end','genres','id','image','label','motion',
+      'movieId','quality','relevance','sourceId','sourceScore','start','text','video']);
+  }
+});
+
 test('namespaced constraints, motion and fixed Russian and English topics',()=>{
   for(const [query,index] of [['луну',0],['ДРАКОН',2],['Aurora',1],['Dragon',2]]){
     const {payload,describe}=draft({query,locked:['c02'],excluded:['c04']});

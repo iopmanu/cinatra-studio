@@ -98,10 +98,13 @@ export function reviewSignals(c){
 }
 const originals=new WeakMap();
 export function candidate(job,c,mode) {
-  const vector=key=>mode==='feed'?packedVector(c[key]):'';
+  // DraftRanking has a separate, strict schema for one source. Grouping
+  // fields are only part of scene retrieval, including on public samples.
+  const draft=mode==='draft';
+  const vector=key=>draft||mode==='feed'?packedVector(c[key]):'';
   const row={id:job.id+':'+c.id,sourceId:job.id,movieId:job.source?.id||job.sourceId||null,
-    ...(job.groupId?{groupId:job.groupId}:{}),
-    ...(job.demo && job.collection?{collection:job.collection}:{}),
+    ...(!draft && job.groupId?{groupId:job.groupId}:{}),
+    ...(!draft && job.demo && job.collection?{collection:job.collection}:{}),
     genres:job.source?.genres??[],sourceScore:job.source?.score??.5,start:c.start,end:c.end,
     ...reviewSignals(c),image:vector('imageEmbedding'),
     video:vector('videoEmbedding'),text:vector('textEmbedding')};

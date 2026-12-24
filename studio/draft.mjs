@@ -72,7 +72,7 @@ export function prepareDraft(job,clips,body,{terms,similarity}){
     const byLabel=label==='Тема не определена'?0:similarity(keys,label);
     const relevance=Math.max(byLabel,...local.filter(l=>l.startMs<end&&l.endMs>start).map(l=>l.weight));
     metadata.set(full(c.id),{c,label,start,local,byLabel});
-    return {...candidate(job,c,'feed'),label,relevance,motion:Math.min(1,Math.max(0,c.features?.motion||0)),
+    return {...candidate(job,c,'draft'),label,relevance,motion:Math.min(1,Math.max(0,c.features?.motion||0)),
       // Bound very long cross-window cues without creating a spurious safe cut at the window edge.
       cues:local.map(l=>({inMs:Math.max(-180000,l.left-start),outMs:Math.min(180000,l.right-start),
         focus:l.weight>0&&l.weight>=relevance}))};

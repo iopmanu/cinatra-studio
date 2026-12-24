@@ -110,8 +110,9 @@ test('only 1–12 unique scenes in this upload and a nonempty public title can b
 
 test('only the approved subset and public metadata become visible exactly at the deadline',t=>{
   const {add,open,tick}=fixture(t);
-  const job=add('upload',{sourceId:'2571'});
+  const job=add('upload',{sourceId:'2571',sourceCheck:{size:8,partBytes:4,checksum:'owner-only'}});
   const v=open();
+  assert.equal(v.getJob('author',job.id).sourceCheck.checksum,'owner-only');
   const {publication}=v.changePublication('author',job.id,publish,()=>analysis);
   assert.equal(publication.state,'pending');
   assert.equal(publication.availableAt,START+DELAY);

@@ -25,7 +25,7 @@ def ready(page):
     expect(page.locator('#empty')).to_be_hidden()
     expect(page.locator('article')).to_have_count(18)
     expect(page.locator('article img').first).to_be_visible()
-    page.wait_for_function("document.querySelector('article img').naturalWidth > 0")
+    assert page.locator('article img').first.evaluate("image=>image.decode().then(()=>image.naturalWidth>0)")
 
 
 def fit(page):

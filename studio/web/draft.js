@@ -3,7 +3,7 @@
 // A proposal is transient. Session storage only ever sees the manual undo snapshot
 // (clip IDs and cut bounds). Neither generating nor applying a cut sends watch events.
 function createDraftEditor({$, el, thumbnail, icon, pathFor, request, showDialog, confirmAction,
-  speak, training, selection, promoEditor, drawSelection}) {
+  speak, training, selection, promoEditor, drawSelection, excludedByEditor}) {
   const dialog = $('draft'), form = $('draftForm'), cards = $('draftCards');
   const entry = new URLSearchParams(location.search);
   let first = true, job, clips, undo, pending, proposal, settings;
@@ -153,10 +153,14 @@ function createDraftEditor({$, el, thumbnail, icon, pathFor, request, showDialog
     }
   }
   $('draftQuery').oninput=markTopics;
+  function eligible() {
+    const excluded=excludedByEditor();
+    return [...clips.values()].filter(c=>duration(c)>=500 && !excluded.has(c.id));
+  }
   function topics(expand=false) {
     const shelf=$('draftTopics');
     shelf.replaceChildren();
-    const names=[...new Set([...clips.values()].map(title))]
+    const names=[...new Set(eligible().map(title))]
       .filter(name => name && !['Тема не определена','Низкий контраст','Сцена'].includes(name));
     for (const name of names.slice(0,expand?names.length:4)) {
       const btn=el('button','',name);
@@ -179,7 +183,10 @@ function createDraftEditor({$, el, thumbnail, icon, pathFor, request, showDialog
   }
 
   function open() {
-    const items=[...clips.values()];
+    const items=eligible(), excluded=excludedByEditor();
+    for (const id of locked) if (excluded.has(id)) locked.delete(id);
+    if (proposal?.items.some(c=>excluded.has(c.id))) discardProposal(true);
+    if (proposal) locks();
     $('draftFilm').textContent=job.title+' · '+(job.duration>180
       ? time(Math.round(job.duration*1000)).split('.')[0] : sec(Math.round(job.duration*1000)));
     $('captionGuide').textContent=job.duration>180
@@ -216,6 +223,8 @@ function createDraftEditor({$, el, thumbnail, icon, pathFor, request, showDialog
     $('draftRetained').textContent=locked.size
       ? 'Сохраним закреплённые сцены ('+locked.size+'). При смене задания границы могут измениться.'
       : selection.size?'Текущий монтаж останется прежним, пока вы не подтвердите замену.':'';
+    const skipped=excludedByEditor().size;
+    if (skipped) $('draftRetained').textContent+=' Не используем отклонённые сцены ('+skipped+').';
     const pane=review?$('draftResult'):form;
     pane.scrollTop=0;
     if (dialog.open) $('draftClose').focus({preventScroll:true});
@@ -345,7 +354,7 @@ function createDraftEditor({$, el, thumbnail, icon, pathFor, request, showDialog
     $('draftCaptions').disabled=$('clearCaptions').disabled=waiting;
     $('captionEditor').inert=waiting;
     $('transcribe').disabled=waiting && pending.type!=='speech';
-    $('rerollDraft').disabled=waiting || locked.size===3 || clips.size===3;
+    $('rerollDraft').disabled=waiting || locked.size===3 || !clips || eligible().length<=3;
     cards.inert=loading;
     $('draftPlayAll').disabled=waiting;
     form.inert=loading;
@@ -441,11 +450,15 @@ function createDraftEditor({$, el, thumbnail, icon, pathFor, request, showDialog
     const previous=proposal?.items.map(c=>c.id)||[];
     const keep=replace && replace!=='all' ? previous.filter(id=>id!==replace) : [...locked];
     const dropped=previous.filter(id=>!keep.includes(id));
-    const capacity=[...clips.values()].filter(c=>duration(c)>=500).length-3;
-    if (capacity<0) return status('Для черновика нужны три сцены длиной от 0,5 с.',true);
-    const excluded=replace
-      ? [...new Set([...dropped,...rejected])].filter(id=>!keep.includes(id)).slice(0,capacity)
+    const strict=[...excludedByEditor()].filter(id=>clips.has(id) && duration(clips.get(id))>=500);
+    const capacity=eligible().length-3;
+    if (capacity<0) return status(strict.length
+      ? 'Недостаточно сцен. Верните часть отклонённых сцен, чтобы осталось хотя бы три.'
+      : 'Для черновика нужны три сцены длиной от 0,5 с.',true);
+    const recent=replace
+      ? [...new Set([...dropped,...rejected])].filter(id=>!keep.includes(id) && !strict.includes(id)).slice(0,capacity)
       : [];
+    const excluded=[...strict,...recent];
     const {controller,token}=start('draft');
     const timeout=setTimeout(()=>controller.abort(),30000);
     status('Выбираем сцены и проверяем границы…');
@@ -465,7 +478,7 @@ function createDraftEditor({$, el, thumbnail, icon, pathFor, request, showDialog
       const oldTop=$('draftResult').scrollTop;
       settings=brief;
       proposal=data;
-      rejected=excluded;
+      rejected=recent;
       drawProposal();
       updatePage(true);
       if (replace) {
@@ -535,9 +548,9 @@ function createDraftEditor({$, el, thumbnail, icon, pathFor, request, showDialog
   }
 
   function locks() {
-    const fixed=locked.size===3 || clips.size===3;
+    const limited=eligible().length<=3, fixed=locked.size===3 || limited;
     $('rerollDraft').disabled=fixed;
-    $('draftHelp').textContent=clips.size===3?'В видео всего три сцены. В настройках можно изменить темп или длину.'
+    $('draftHelp').textContent=limited?'Доступны только три сцены. В настройках можно изменить темп или длину.'
       : fixed?'Все три сцены закреплены. Снимите закрепление, чтобы получить другой вариант.'
       : 'Закрепите сцены, которые хотите оставить. При замене ИИ может изменить их границы, чтобы уложиться в заданное время.';
     for (const row of cards.children) {
@@ -546,7 +559,7 @@ function createDraftEditor({$, el, thumbnail, icon, pathFor, request, showDialog
       pin.setAttribute('aria-pressed',String(pinned));
       pin.setAttribute('aria-label',(pinned?'Открепить':'Закрепить')+' сцену '+clips.get(id).title);
       label(pin,pinned?'check':'pin',pinned?'Закреплено':'Закрепить');
-      row.querySelector('.draft-replace').disabled=pinned || clips.size===3;
+      row.querySelector('.draft-replace').disabled=pinned || limited;
     }
   }
 

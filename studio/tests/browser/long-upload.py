@@ -7,7 +7,7 @@ import subprocess
 import time
 from urllib.parse import urlsplit
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from common import arguments, launch
 
@@ -104,6 +104,50 @@ with sync_playwright() as p:
             page.set_viewport_size({"width": width, "height": 900})
             assert page.evaluate("document.body.scrollWidth<=innerWidth"), width
             page.screenshot(path=out/f"editor-{width}.png")
+        check("Only the owner has a check for this source",
+              info["sourceCheck"]["size"] == source.stat().st_size and len(info["sourceCheck"]["checksum"]) == 64)
+        count = len(puts)
+        page.click("#contextOpen")
+        page.wait_for_selector("#contextNavigation:visible")
+        player = page.locator("#contextVideo")
+        check("The retained File opens at the original time without uploading again",
+              player.evaluate("v=>v.src.startsWith('blob:')") and
+              abs(player.evaluate("v=>v.currentTime")-max(0, ranked[0]["start"]-5)) < .08)
+        for control, second in (("contextFocus", ranked[0]["start"]), ("contextAfter", ranked[0]["end"]),
+                                ("contextBefore", max(0, ranked[0]["start"]-5))):
+            if page.locator("#"+control).is_enabled():
+                page.click("#"+control)
+                check(control, abs(player.evaluate("v=>v.currentTime")-second) < .08)
+        page.screenshot(path=out/"context.png")
+        page.click("#viewContext .primary")
+        expect(player).not_to_have_attribute("src", re.compile(".+"))
+        page.reload()
+        page.click("#contextOpen")
+        page.wait_for_selector("#contextPick:visible")
+        # Same length, same name, different last byte. An initial block check is insufficient.
+        chooser = page.locator("#contextFile")
+        chooser.evaluate("input=>{window.pick=input.onchange; input.onchange=null;}")
+        chooser.set_input_files(str(source))
+        chooser.evaluate("""async input=>{
+          const file=input.files[0], bytes=new Uint8Array(await file.slice(-1).arrayBuffer());
+          bytes[0]^=1;
+          const other=new File([file.slice(0,-1),bytes],file.name,{type:file.type});
+          const data=new DataTransfer();
+          data.items.add(other);
+          input.files=data.files;
+          input.onchange=window.pick;
+          delete window.pick;
+          await input.onchange();
+        }""")
+        check("A different last byte fails even when the name and length match",
+              "отличается" in page.inner_text("#contextMessage") and not player.get_attribute("src"))
+        chooser.set_input_files(str(source))
+        page.wait_for_selector("#contextNavigation:visible")
+        check("Reattach after reload is entirely local", count == len(puts) and len(posts) == 2
+              and player.evaluate("v=>v.src.startsWith('blob:')"))
+        page.click("#detach")
+        check("Detaching removes the playback URL", not player.get_attribute("src"))
+        page.click("#viewContext .primary")
         chosen = []
         for i in range(3):
             mark = page.locator("#list .mark").nth(i)
@@ -143,6 +187,11 @@ with sync_playwright() as p:
         check("Delay survived reload and only consented media is public",
               time.monotonic()-before >= 59.9 and all(access(c["id"]) == (200 if c["id"] in chosen else 404)
                                                        for c in clips))
+        public = viewer.request.get(path + "/clips?mode=feed").json()
+        check("Public clips carry no owner checksum or working title",
+              len(public["clips"]) == 3 and info["sourceCheck"]["checksum"] not in json.dumps(public)
+              and "sourceCheck" not in json.dumps(public) and info["title"] not in json.dumps(public, ensure_ascii=False)
+              and viewer.request.get(path).status == 404)
         page.click("#unpublish")
         page.wait_for_selector('#sharePanel[data-state="private"]:visible')
         check("Revoke all three immediately", all(access(cid) == 404 for cid in chosen))
