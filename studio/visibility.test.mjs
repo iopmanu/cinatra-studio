@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import test from 'node:test';
-import {movieProfile} from './catalog.mjs';
+import {observations} from './catalog.mjs';
 import {allows,createVisibility,filmKey,visibleScenes} from './visibility.mjs';
 
 const DAY=86400000, START=1700000000000, DELAY=1000;
@@ -316,8 +316,27 @@ test('restoring a migrated movie clears duplicate legacy dislikes across scenes 
   assert.deepEqual(keys(v,'author'),['movie:80834']);
   v.restore('author','movie:80834');
   assert.deepEqual(v.hidden('author'),[]);
-  const sources=new Map([[film.id,film.sourceId],[copy.id,copy.sourceId]]);
-  assert.deepEqual(movieProfile([],events('author'),sources),[]);
+  const sources=new Map([[film.id,film],[copy.id,copy]]);
+  assert.deepEqual(observations(events('author'),sources).filter(e=>e.type==='dislike'),[]);
   assert.deepEqual(keys(v,'viewer'),['movie:80834']);
-  assert.equal(movieProfile([],events('viewer'),sources)[0].weight,-.72);
+  assert.equal(observations(events('viewer'),sources)[0].type,'dislike');
+});
+
+test('a replacement publication removes old private scenes from the discovery profile',t=>{
+  const {add,open,events,tick}=fixture(t);
+  const job=add('upload',{sourceId:'2'});
+  const v=open();
+  const change=grant=>v.changePublication('author',job.id,grant,()=>analysis);
+  const project=()=>observations(events('viewer'),new Map(v.library('viewer',true).map(j=>[j.id,j])));
+  change(publish);
+  tick(DELAY);
+  v.record('viewer',v.viewerJob('viewer',job.id),'c01','finish');
+  assert.deepEqual(project(),[{id:'upload:c01',movieId:'2',type:'finish'}]);
+  change(null);
+  assert.deepEqual(project(),[]);
+  change({...publish,clipIds:['c02']});
+  tick(DELAY);
+  v.record('viewer',v.viewerJob('viewer',job.id),'c02','select');
+  assert.deepEqual(project(),[{id:'upload:c02',movieId:'2',type:'select'}]);
+  assert.equal(events('viewer').length,2);
 });

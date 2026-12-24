@@ -20,7 +20,9 @@ run() {
   fi
 }
 run java "$MVN" -B -ntp -f "$CINATRA_RANKER_REPO/pom.xml" -pl services/clips -am test
-run node node --test discovery.test.mjs visibility.test.mjs catalog.test.mjs promo.test.mjs captions.test.mjs retime.test.mjs draft.test.mjs
+run node node --test *.test.mjs
+run backup "$PYTHON" -B -m unittest -v test_state_backup.py
+run segmentation "$PYTHON" -B -m unittest -v test_segment_audit.py
 run speech "$PYTHON" -B -m unittest -v test_transcribe.py
 run model env RUN_CLIP_TEST=1 "$PYTHON" -m unittest -v test_analyze.py
 run evaluation "$PYTHON" -B -m unittest discover -s "$CINATRA_RANKER_REPO/services/clips/evaluation" -v

@@ -39,7 +39,7 @@ function fixture(options={}){
     return Response.json(reply);
   });
   client.lookupMovies=async()=>[];
-  client.movies=async()=>({items:[],total:0});
+  client.discover=async()=>({head:{},playable:{},items:[],movieOrder:[]});
   const service=createDiscovery({client,visibility,history:()=>[],manual:()=>[],load:()=>({clips:scenes})});
   const pages=createFeedPages(options);
   const get=(search='',focus=null,owner='private-owner')=>pages(owner,focus?.id??null,new URLSearchParams(search),

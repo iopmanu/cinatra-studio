@@ -30,7 +30,8 @@ services:
       dockerfile: deploy/Web.Dockerfile
     depends_on:
       ranker:
-        condition: service_healthy
+        # Keep uploads and private media available during ranker recovery.
+        condition: service_started
     environment:
       HOST: 0.0.0.0
       PORT: "3000"

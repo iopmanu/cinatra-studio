@@ -254,23 +254,77 @@ def decode(path, duration, has_audio, size):
     return frames, audio
 
 
-def segments(frames, duration):
-    """Pick a visual cut near each regular boundary, otherwise keep the time grid."""
+def visual_cuts(frames):
+    """Score changes relative to usual motion. Mask both edges of a one-frame flash."""
     pixels = frames[:, ::5, ::5, :].astype(np.float32) / 255
     diffs = np.abs(np.diff(pixels, axis=0)).mean(axis=(1, 2, 3))
+    median = np.median(diffs)
+    # A moving camera in one part of the video can mask cuts between quieter
+    # shots elsewhere. Compare each jump with the two seconds on either side.
+    global_floor = max(1.5 * median, median + 3 * np.median(np.abs(diffs - median)))
+    radius = 2 * FPS
+    window = np.lib.stride_tricks.sliding_window_view(np.pad(diffs, radius, mode="edge"), 2 * radius + 1)
+    local = np.median(np.concatenate([window[:, :radius], window[:, -radius:]], axis=1), axis=1)
+    thresholds = np.maximum(.045, np.minimum(global_floor, 2.5 * local))
+    bridge = np.abs(pixels[2:] - pixels[:-2]).mean(axis=(1, 2, 3))
+    flashes = bridge < .45 * np.minimum(diffs[1:], diffs[:-1])
+    diffs[np.r_[False, flashes] | np.r_[flashes, False]] = 0
+    return {(i + 1) / FPS: min(1., .5 * float(delta) / float(threshold))
+            for i, (delta, threshold) in enumerate(zip(diffs, thresholds)) if delta >= threshold}
+
+
+def pause_centers(audio):
+    """Require sound on both sides of an energy valley. No speech recognition."""
+    if audio is None:
+        return []
+    rate = 25  # 40 ms windows
+    width = AUDIO_RATE // rate
+    blocks = audio[:len(audio) // width * width].reshape(-1, width)
+    if len(blocks) < rate:
+        return []
+    power = np.mean(blocks ** 2, axis=1)
+    active = max(10 ** (-45 / 10), float(np.quantile(power, .9)) * .1)
+    quiet = power < active * .1
+    switches = np.flatnonzero(np.diff(np.r_[False, quiet, False]))
+    centers = []
+    for a, b in switches.reshape(-1, 2):
+        if (5 <= b - a <= 2 * rate
+                and np.count_nonzero(power[max(0, a - rate):a] >= active) >= 3
+                and np.count_nonzero(power[b:b + rate] >= active) >= 3):
+            centers.append(float(a + b) / (2 * rate))
+    return centers
+
+
+def segments(frames, duration, audio=None):
+    """Optimise all boundaries together with a fixed export budget and bounded lengths."""
     count = min(12, max(3, round(duration / 5)))
     step = duration / count
-    threshold = max(0.045, float(np.median(diffs)) * 2.5)
-    edges = [0.0]
-    for i in range(1, count):
-        target = i * step
-        indices = np.where(np.abs((np.arange(len(diffs)) + 1) / FPS - target) <= step * .25)[0]
-        if len(indices):
-            best = indices[np.argmax(diffs[indices])]
-            if diffs[best] >= threshold:
-                target = (best + 1) / FPS
-        edges.append(round(target, 3))
-    edges.append(round(duration, 3))
+    cues = visual_cuts(frames)
+    for pause in pause_centers(audio):
+        cues[pause] = cues.get(pause, 0) + .4
+    # Each state retains the best path ending at its timestamp. Even with no
+    # usable cues, all grid points remain reachable, including for 6 s files.
+    states = {0.: (0., [0.])}
+    for i in range(1, count + 1):
+        target = round(duration if i == count else step * i, 3)
+        options = {target}
+        if i < count:
+            # Leave a little room to redistribute time between two real cuts
+            # when the regular grid would make one segment too short or long.
+            options.update(round(step * (i + offset), 3) for offset in (-.25, .25))
+            options.update(t for t in cues if abs(t - target) <= .75 * step)
+        following = {}
+        for t in sorted(options):
+            choices = []
+            for prev, (score, path) in states.items():
+                length = t - prev
+                if max(1.5, step / 3) <= length <= 1.5 * step:
+                    cost = (length / step - 1) ** 2 + .25 * ((t - target) / step) ** 2
+                    choices.append((score + cues.get(t, 0) - cost, path + [t]))
+            if choices:
+                following[t] = max(choices, key=lambda entry: entry[0])
+        states = following
+    _, edges = states[target]
     return list(zip(edges, edges[1:]))
 
 
@@ -311,21 +365,45 @@ def clip_model():
 
 def frame_features(frames, audio, a, b):
     luma = frames[:, ::3, ::3].astype(np.float32) @ np.array([.299, .587, .114], np.float32) / 255
-    motion = float(np.mean(np.abs(np.diff(luma, axis=0)))) if len(luma) > 1 else 0
-    brightness = float(luma.mean())
-    contrast = float(np.mean(np.std(luma, axis=(1, 2))))
-    sharpness = float(np.mean(np.abs(np.diff(luma, axis=2))))
-    quality = (.35 * (1 - abs(2 * brightness - 1)) + .35 * min(1, contrast / .2)
-               + .30 * min(1, sharpness / .045))
+    brightness = luma.mean(axis=(1, 2))
+    contrast = luma.std(axis=(1, 2))
+    horizontal = np.abs(np.diff(luma, axis=2)).mean(axis=(1, 2))
+    vertical = np.abs(np.diff(luma, axis=1)).mean(axis=(1, 2))
+    detail = (horizontal + vertical) / 2
+    # Pool per-frame scores. A sequence of white and black frames must not
+    # count as a well exposed mid-grey scene. Retain the raw legacy features.
+    textured = contrast >= .01
+    exposure = (1 - np.abs(2 * brightness - 1)) * textured
+    quality = float(np.mean(.35 * exposure + .35 * np.minimum(1, contrast / .2)
+                            + .30 * np.minimum(1, detail / .045)))
+    motion = sustained = 0.
+    if len(luma) > 1:
+        differences = np.abs(np.diff(luma, axis=0)).mean(axis=(1, 2))
+        motion = float(differences.mean())
+        sustained = float(np.mean(np.minimum(1, differences / .09) * textured[1:] * textured[:-1]))
     db = peak = None
     if audio is not None:
         x = audio[round(a * AUDIO_RATE):round(b * AUDIO_RATE)]
         if len(x):
             db = round(float(20 * np.log10(max(1e-5, np.sqrt(np.mean(x ** 2))))), 2)
             peak = round(float(20 * np.log10(max(1e-5, np.max(np.abs(x))))), 2)
-    return quality, dict(motion=round(motion, 5), brightness=round(brightness, 5),
-                         contrast=round(contrast, 5), sharpness=round(sharpness, 5),
+    return quality, dict(motion=round(motion, 5), brightness=round(float(brightness.mean()), 5),
+                         contrast=round(float(contrast.mean()), 5), sharpness=round(float(horizontal.mean()), 5),
+                         detail=round(float(detail.mean()), 5), textureCoverage=round(float(textured.mean()), 5),
+                         sustainedMotion=round(sustained, 5),
                          audioDb=db, peakDb=peak, hasAudio=db is not None)
+
+
+def topic_support(vectors, label, policy, taxonomy, scenes):
+    """Fraction of the three snapshots individually supporting the pooled label."""
+    if policy in ("uncertain", "contrast"):
+        return 0.
+    # Many cues can clear the absolute threshold on a single frame. Require
+    # the pooled label to win or tie in its own bank on that frame as well.
+    bank, names = (scenes, SCENES) if policy == "scene" else (taxonomy, LABELS)
+    scores = vectors @ bank.T
+    selected = scores[:, list(names).index(label)]
+    return float(np.mean((selected >= MIN_SIMILARITY) & (selected >= scores.max(axis=1) - NEAR_TIE)))
 
 
 def vector(embedding):
@@ -351,7 +429,7 @@ def analyze(path, out, title="", description=""):
     models()
     out.mkdir(parents=True, exist_ok=True)
     frames, audio = decode(path, duration, has_audio, size)
-    regions = segments(frames, duration)
+    regions = segments(frames, duration, audio)
     image, text = clip_model()
     taxonomy, scenes = cached_topics() or topic_vectors(text)
     meta = (title[:160] + " " + description[:512]).strip()
@@ -367,15 +445,9 @@ def analyze(path, out, title="", description=""):
         cues.append("a photo of " + cue)
         change = float(np.clip(1 - vectors[0] @ vectors[-1], 0, 1))
         features.update(label=label, labelPolicy=policy, clipSimilarity=round(float(similarity), 5),
+                        topicSupport=round(topic_support(vectors, label, policy, taxonomy, scenes), 5),
                         semanticChange=round(change, 5), frameCount=len(selected))
-        # Transparent prioritisation heuristic, not a probability of engagement.
-        movement = min(1, features["motion"] / .09)
-        sound = .5 if features["audioDb"] is None else float(np.clip((features["audioDb"] + 55) / 35, 0, 1))
-        semantic = float(np.clip((similarity - .15) / .16, 0, 1))
-        if policy in ("uncertain", "contrast"):
-            semantic = 0
-        appeal = .35 * quality + .2 * movement + .15 * min(1, change / .25) + .2 * semantic + .1 * sound
-        reason = "Динамичный фрагмент" if movement >= .55 else "Спокойный фрагмент"
+        reason = "Динамичный фрагмент" if features["sustainedMotion"] >= .55 else "Спокойный фрагмент"
         if policy == "uncertain":
             reason += ". Тему стоит уточнить при просмотре."
         elif policy == "contrast":
@@ -385,7 +457,7 @@ def analyze(path, out, title="", description=""):
         cid = f"c{i:02d}"
         export(path, out / cid, a, b)
         clips.append(dict(id=cid, start=a, end=b, title=f"{i:02d} · {label}", reason=reason,
-                          appeal=round(float(appeal), 5), quality=round(float(quality), 5),
+                          quality=round(float(quality), 5),
                           imageEmbedding=vector(vectors[1]), videoEmbedding=vector(pooled),
                           features=features))
     # Encode only selected cues with metadata. This limits memory for long descriptions.

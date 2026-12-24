@@ -1,50 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {aliasIds,movieProfile,activeSelections} from './catalog.mjs';
+import {observations,activeSelections} from './catalog.mjs';
 import {candidate,encodeVector,createRanker} from './ranker.mjs';
 
-const jobId='film',sources=new Map([['film','1'],['other','2']]);
+const jobId='film',sources=new Map([['film',{sourceId:'1',status:'ready'}]]);
 const events=(...names)=>names.map(type=>({jobId,clipId:'c01',type}));
-test('Russian search ignores case and punctuation, exact and prefix matches first',()=>{
-  assert.equal(aliasIds('МАТР')[0],'2571');
-  assert.equal(aliasIds('Крестный отец')[0],'858');
-  assert.equal(aliasIds('ВАЛЛ И')[0],'60069');
-  assert.equal(aliasIds('Начало')[0],'79132');
-  assert.deepEqual(aliasIds('Inception'),[]);
-  assert.deepEqual(aliasIds('1'),[]);
-});
-test('Manual decisions override implicit ones for the same title',()=>{
-  const result=movieProfile([{id:'1',weight:-1}],events('open','finish','select'),sources);
-  assert.deepEqual(result,[{id:'1',weight:-1,origin:'manual'}]);
-});
-test('A click cannot count as an explicit film decision; replay does not inflate it',()=>{
-  const p=(...types)=>movieProfile([],events(...types),sources)[0].weight;
-  assert.equal(p('open'),p('open','open'));
-  assert.ok(p('finish','open')>p('open'));
-  assert.ok(p('dislike','finish','open')<0);
-  assert.ok(p('select','dislike')>0);
-  assert.deepEqual(movieProfile([],events('undislike','dislike'),sources),[]);
-});
-test('Excluded sources have no effect, selections are unique within jobs',()=>{
-  assert.deepEqual(movieProfile([],events('open'),new Map()),[]);
+test('only the identifiers and actions of authorized movies reach discovery',()=>{
+  assert.deepEqual(observations(events('open'),new Map()),[]);
+  assert.deepEqual(observations([{...events('finish')[0],owner:'private',at:12}],sources),
+    [{id:'film:c01',movieId:'1',type:'finish'}]);
   assert.equal(activeSelections(events('select','select'),jobId),1);
   assert.equal(activeSelections(events('dislike','select'),jobId),0);
   assert.equal(activeSelections(events('select'),'other'),0);
 });
-test('320 film maximum, repeated interactions do not exceed implicit threshold',()=>{
-  const rows=Array.from({length:330},(_,i)=>({...events('finish')[0],clipId:'c'+i}));
-  assert.equal(movieProfile([],rows,sources)[0].weight,.9);
-  assert.equal(movieProfile(rows.map((r,i)=>({id:String(i+5),weight:1})),rows,sources).length,320);
-});
-test('Explicit decisions still win at the boundary of the extended profile',()=>{
-  const manual=Array.from({length:319},(_,i)=>({id:String(i+10),weight:1}));
-  const rows=[...events('finish'),{...events('select')[0],jobId:'other'}];
-  assert.equal(movieProfile(manual,rows,sources).at(-1).origin,'clips');
-  manual.push({id:'1',weight:-1});
-  const profile=movieProfile(manual,rows,sources);
-  assert.equal(profile.length,320);
-  assert.deepEqual(profile.at(-1),{id:'1',weight:-1,origin:'manual'});
-  assert.ok(!profile.some(m=>m.id==='2'));
+test('discovery cannot return foreign references, votes or playable films',async()=>{
+  const payload={mode:'gallery',votes:[],examples:[]};
+  for(const patch of [{references:['private']},{movieOrder:['999']},{items:[{id:'1',weight:1}]}]){
+    const client=createRanker('http://test',async()=>Response.json({
+      engine:'cinatra-core/discovery-v1',items:[],references:[],movieOrder:[],...patch}));
+    await assert.rejects(client.discover(payload),{status:503});
+  }
 });
 test('Compact transfer preserves signed normalized directions and vector dimensions',()=>{
   const vec=Array.from({length:512},(_,i)=>Math.sin(i/7));
@@ -110,7 +85,7 @@ test('A structurally valid response from a different engine fails closed',async(
 });
 
 test('Similar films use the seed alone and cannot be confused with a personal top ten',async()=>{
-  const item={id:'1',title:'Toy Story',genres:[],sourceScore:.65};
+  const item={id:'1',title:'Toy Story',ruTitle:'История игрушек',genres:[],sourceScore:.65};
   const request=async (url,{body})=>{
     const params=JSON.parse(body);
     assert.deepEqual(params,{similarTo:'2571',limit:10});

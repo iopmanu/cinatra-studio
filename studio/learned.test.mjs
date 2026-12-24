@@ -5,10 +5,16 @@ import {createOrderPreview} from './learned.mjs';
 import {createRanker} from './ranker.mjs';
 
 const now=1740000000000,day=86400;
+// Synthetic replies deliberately differ from the deployed examples.
+const profiles={
+  animation:{signals:[{id:'1',weight:1},{id:'9001',weight:-1}],ageSeconds:500,gapSeconds:10},
+  thriller:{signals:[{id:'9002',weight:1}],ageSeconds:90,gapSeconds:0}
+};
+const profilesUrl='http://ranker/v2/example-profiles';
 function page(policy){
   const items=Array.from({length:10},(_,i)=>{
     const rank=i+1,before=policy==='learned'&&rank===1?11:rank;
-    const movie={id:before===2?'318':String(10000+before),title:'Film '+before,year:1999,
+    const movie={id:before===2?'318':String(10000+before),title:'Film '+before,ruTitle:before===2?'Побег из Шоушенка':null,year:1999,
       genres:['Drama'],ratingsCount:20,rating:4.2,sourceScore:.7,score:.6,
       reason:'Популярное',reasonMovieId:null,reasonCount:null,
       baseRank:before+42,rank:before,channels:['popular'],extra:'secret'};
@@ -25,6 +31,10 @@ function setup(t,change=()=>{}){
   const vote=(id,weight,elapsed,owner='private-owner')=>insert.run(owner,id,weight,now-elapsed);
   const calls=[];
   const client=createRanker('http://ranker',async (url,{method,headers,body})=>{
+    if(url===profilesUrl){
+      calls.push({url,method,headers,body});
+      return Response.json(profiles);
+    }
     const payload=JSON.parse(body);
     calls.push({url,method,headers,payload});
     const reply=page('ageSeconds' in payload?'learned':'no-times');
@@ -91,16 +101,38 @@ test('the oldest of 320 retained votes bounds the age, and a zero-second gap is 
 test('example profiles ignore existing votes, use illustrative times and never replace my profile',async t=>{
   const {vote,calls,get}=setup(t);
   vote('3',-1,0);
-  for(const [profile,ids] of [['animation','1 588 364 595 2355 4886'],['thriller','47 50 593 457 1617 4226']]){
+  for(const [profile,example] of Object.entries(profiles)){
     const result=await get('profile='+profile);
     assert.equal(result.profile,profile);
-    assert.equal(result.signals,6);
-    const signals=ids.split(' ').map(id=>({id,weight:1}));
-    assert.deepEqual(calls.at(-2).payload,{signals,limit:10,ageSeconds:6*day,gapSeconds:day});
-    assert.deepEqual(calls.at(-1).payload,{signals,limit:10});
+    assert.equal(result.signals,example.signals.length);
+    assert.deepEqual(calls.at(-2).payload,{...example,limit:10});
+    assert.deepEqual(calls.at(-1).payload,{signals:example.signals,limit:10});
   }
+  assert.deepEqual(calls.filter(c=>c.method==='GET'),[{url:profilesUrl,method:'GET',headers:undefined,body:undefined}]);
   assert.equal((await get()).signals,1);
   assert.deepEqual(calls.at(-2).payload,{signals:[{id:'3',weight:-1}],limit:10,ageSeconds:0,gapSeconds:0});
+});
+
+test('profile metadata is validated before caching and concurrent retries share a single GET',async()=>{
+  const bad=[{},null,...[{signals:[]},{signals:[{id:'1',weight:0}]},{signals:[{id:'0',weight:1}]},
+    {signals:[{id:'1',weight:1},{id:'1',weight:-1}]},{ageSeconds:day*7+1},{gapSeconds:-1},
+    {gapSeconds:501},{ageSeconds:null}].map(edit=>({...profiles,animation:{...profiles.animation,...edit}}))];
+  let calls=0;
+  const client=createRanker('http://ranker',async (url,options)=>{
+    assert.equal(url,profilesUrl);
+    assert.equal(options.method,'GET');
+    assert.equal(options.body,undefined);
+    calls++;
+    return Response.json(bad.length?bad.shift():profiles);
+  });
+  const failures=bad.length;
+  for(let i=0;i<failures;i++)await assert.rejects(client.exampleProfile('animation'),{status:503});
+  const [first,second]=await Promise.all([client.exampleProfile('animation'),client.exampleProfile('thriller')]);
+  assert.deepEqual(first,profiles.animation);
+  assert.deepEqual(second,profiles.thriller);
+  first.signals[0].weight=-1;
+  assert.deepEqual(await client.exampleProfile('animation'),profiles.animation);
+  assert.equal(calls,failures+1);
 });
 
 test('ranker rejects malformed votes and time ranges and projects extra fields away',async t=>{

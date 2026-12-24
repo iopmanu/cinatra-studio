@@ -21,6 +21,10 @@ test('source pages keep Java ranks, history, genre, playable scope and both unfi
   const client=createRanker('http://test',async(_url,{body})=>{
     const input=JSON.parse(body);
     calls.push(input);
+    if(_url.endsWith('/v2/discovery')){
+      const lane={engine:'cinatra-core/movies-v2',available:true,genres:[],items:[],total:0};
+      return Response.json({engine:'cinatra-core/discovery-v1',head:lane,playable:lane,items:[{id:'2',weight:1,origin:'manual'}],movieOrder:[],references:[]});
+    }
     return Response.json({engine:'cinatra-core/movies-v2',available:true,genres:['Comedy'],
       items:[{id:'1',title:'Toy Story',sourceScore:.5,genres:['Comedy'],channels:['titles'],rank:34}],
       total:input.channel?1:99,retrieval:{pool:55,channels:[{id:'titles',count:1}]}});
@@ -42,7 +46,7 @@ test('source pages keep Java ranks, history, genre, playable scope and both unfi
     assert.equal(filtered[0].mode,filters.mode);
     assert.deepEqual(filtered[0].eligibleIds,onlyClips?['1']:undefined);
     assert.deepEqual(filtered[0].signals,[{id:'2',weight:1}]);
-    assert.equal(calls.filter(q=>!Object.hasOwn(q,'channel')).length,3);
+    assert.equal(calls.filter(q=>!Object.hasOwn(q,'channel')).length,1);
     assert.equal(result.total,1);
     assert.equal(result.items[0].rank,34);
     assert.equal(result.retrieval.pool,55);

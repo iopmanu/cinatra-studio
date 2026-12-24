@@ -2,13 +2,12 @@ import {createServer} from 'node:http';
 import {finished} from 'node:stream/promises';
 import {DatabaseSync} from 'node:sqlite';
 import {createReadStream, existsSync, readFileSync, mkdirSync, rmSync, statSync} from 'node:fs';
-import {writeFile} from 'node:fs/promises';
-import {spawn} from 'node:child_process';
+import {createAnalysisQueue} from './analysis-queue.mjs';
 import {randomBytes, randomUUID,createHash} from 'node:crypto';
 import {resolve,join,extname} from 'node:path';
 import {createDiscovery} from './discovery.mjs';
 import {createVisibility,allows} from './visibility.mjs';
-import {prepareDraft} from './draft.mjs';
+import {prepareDraft,compileLexicon} from './draft.mjs';
 import {speechEnabled,transcribe} from './speech.mjs';
 import {renderPromo} from './promo.mjs';
 import {createRanker} from './ranker.mjs';
@@ -39,7 +38,7 @@ const day=86400000, maxBytes=80*1024*1024;
 mkdirSync(storage,{recursive:true,mode:0o700});
 const db=new DatabaseSync(join(storage,'studio.sqlite'));
 db.exec(
- 'PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000;'+
+ 'PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=4000;'+
  'CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,owner TEXT,at INTEGER,meta TEXT);'+
  'CREATE TABLE IF NOT EXISTS events(owner TEXT,at INTEGER,jobId TEXT,clipId TEXT,type TEXT);'+
  'CREATE INDEX IF NOT EXISTS own_events ON events(owner,at DESC);'+
@@ -48,7 +47,6 @@ db.exec(
 );
 const query=sql=>db.prepare(sql);
 const previewOrder=env.CINATRA_ORDER_PREVIEW==='1'?createOrderPreview(db,client):null;
-const save=(id,meta)=>query('UPDATE jobs SET meta=? WHERE id=?').run(JSON.stringify(meta),id);
 const cleanText=(s,n=180)=>String(s??'').replace(/[\x00-\x1f]/g,' ').trim().slice(0,n);
 const analyses=new Map();
 function folder(id){return id==='demo'?demo:join(samples.has(id)?library:storage,id)}
@@ -96,50 +94,10 @@ function expire(){
 }
 expire();
 setInterval(expire,600000).unref();
-for(const row of query('SELECT * FROM jobs').all()){
-  const meta=JSON.parse(row.meta);
-  if(['pending','processing'].includes(meta.status)){
-    save(row.id,{...meta,status:'error',error:'Обработка прервалась. Загрузите видео ещё раз.'});
-    rmSync(join(folder(row.id),'original'),{force:true});
-  }
-}
+const jobs=createAnalysisQueue(db,storage,env.PYTHON||'python3');
+let receiving=0;
 function ensure(ok,status,message){
   if(!ok)throw Object.assign(new Error(message),{status});
-}
-const jobs=[];
-let active=false,receiving=0;
-async function work(){
-  if(active || !jobs.length)return;
-  active=true;
-  const meta=jobs.shift(), dir=folder(meta.id),input=join(dir,'original'), start=Date.now();
-  meta.status='processing'; meta.progress=10; save(meta.id,meta);
-  try{
-    const args=[join(base,'analyze.py'),input,dir,'--title='+meta.title,
-      '--description='+[meta.description,meta.source?.title,...(meta.source?.genres||[])].filter(Boolean).join(' ')];
-    await new Promise((ok,fail)=>{
-      const child=spawn(env.PYTHON||'python3',args,{stdio:['ignore','ignore','pipe'],detached:true});
-      let err='';
-      child.stderr.on('data',chunk=>{err=(err+chunk).slice(-1500);});
-      const timer=setTimeout(()=>{if(child.pid)try{process.kill(-child.pid,'SIGKILL')}catch{}},300000);
-      const progress=setInterval(()=>{
-        const count=Array.from({length:12},(_,idx)=>join(dir,'c'+String(idx+1).padStart(2,'0')+'.jpg')).filter(existsSync).length;
-        if(count){meta.progress=10+7*count;save(meta.id,meta)}
-      },1000);
-      child.once('close',()=>clearInterval(progress));
-      child.once('error',e=>{clearTimeout(timer);fail(e)});
-      child.once('close',code=>{clearTimeout(timer);if(code===0)ok();else fail(new Error(err || 'Timeout'))});
-    });
-    const a=load(meta.id);
-    ensure(a.clips?.length && a.clips.every(c=>/^c\d+$/.test(c.id) && c.start>=0 && c.end>c.start
-        && existsSync(join(dir,c.id+'.mp4')) && existsSync(join(dir,c.id+'.jpg'))),422,'Нет сцен');
-    Object.assign(meta,{progress:100,status:'ready',count:a.clips.length,duration:a.duration,
-      elapsedMs:Date.now()-start});
-  }catch(e){
-    console.warn('analysis failed',meta.id, e.message.slice(-300));
-    Object.assign(meta,{progress:0,status:'error',error:'Не удалось обработать файл. Проверьте формат и длительность (6–180 секунд) или выберите другое видео.'});
-  }finally{
-    rmSync(input,{force:true}); save(meta.id,meta);active=false;void work();
-  }
 }
 async function readBody(req,limit){
   ensure(Number(req.headers['content-length']||0)<=limit,413,'Файл слишком большой.');
@@ -155,10 +113,14 @@ async function json(req,limit=8192){
   const data=await readBody(req,limit);
   try {return JSON.parse(data)||{}}catch{ensure(false,400,'Ошибка JSON.')}
 }
-async function upload(req,owner){
-  ensure(receiving<2 && jobs.length<4,429,'Сервис занят. Повторите позже.');
+function checkCapacity(owner){
+  ensure(jobs.pending<4,429,'Сервис занят. Повторите позже.');
   ensure(query('SELECT COUNT(*) AS n FROM jobs WHERE owner=?').get(owner).n<12,429,'Сначала удалите старые загрузки.');
   ensure(query('SELECT COUNT(*) AS n FROM jobs').get().n<60,429,'Хранилище заполнено.');
+}
+async function upload(req,owner){
+  ensure(receiving<2,429,'Сервис занят. Повторите позже.');
+  checkCapacity(owner);
   const content=req.headers['content-type'];
   ensure(content?.startsWith('multipart/form-data'),415,'Нужна форма с видео.');
   receiving++;
@@ -178,10 +140,7 @@ async function upload(req,owner){
     const meta={id,title:cleanText(form.get('title'),100)||cleanText(f.name,100),
       description:cleanText(form.get('description'),600),demo:false,sourceId,source,
       status:'pending',progress:0};
-    const dir=folder(id);mkdirSync(dir,{mode:0o700});
-    await writeFile(join(dir,'original'),new Uint8Array(await f.arrayBuffer()),{mode:0o600});
-    query('INSERT INTO jobs VALUES(?,?,?,?)').run(id,owner,Date.now(),JSON.stringify(meta));
-    jobs.push(meta);void work();
+    await jobs.submit(owner,meta,new Uint8Array(await f.arrayBuffer()),checkCapacity);
     return {id};
   }finally{receiving--}
 }
@@ -268,20 +227,17 @@ const server=createServer(async(req,res)=>{
     res.setHeader('content-security-policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'");
     const method=req.method, read=method==='GET'||method==='HEAD';
     if(!read)ensure(req.headers['sec-fetch-site']!=='cross-site',403,'Недопустимый источник.');
+    if(read && route==='/api/live')return reply({status:'ok'});
+    if(read && route==='/api/health'){
+      const {ready,orderPreview}=await client.health();
+      return reply({status:ready?'ok':'degraded',ranker:ready,speech:speechEnabled,demo:!!demoMeta(),
+        orderPreview:!!previewOrder&&orderPreview===true,transport:client.state()},ready?200:503);
+    }
     const token=(req.headers.cookie||'').match(/(?:^|; *)cinatra=([a-f0-9]{48})(?:;|$)/)?.[1] || randomBytes(24).toString('hex');
     const owner=createHash('sha256').update(token).digest('hex');
     if(!req.headers.cookie?.includes('cinatra='+token)){
       const tls=req.headers['x-forwarded-proto']==='https';
       res.setHeader('set-cookie','cinatra='+token+'; HttpOnly; Path=/; Max-Age=604800; SameSite=Lax'+(tls?'; Secure':''));
-    }
-    if(read && route==='/api/health'){
-      let ready=false,orderPreview=false;
-      try{
-        const health=await fetch(rank+'/health',{signal:AbortSignal.timeout(1800)});
-        ready=health.ok;
-        if(ready&&previewOrder)orderPreview=(await health.json()).movies?.learned===true;
-      }catch{}
-      return reply({status:ready?'ok':'degraded',ranker:ready,speech:speechEnabled,demo:!!demoMeta(),orderPreview},ready?200:503);
     }
     if(route==='/api/movies'&&read)return reply(await discover(owner,url.searchParams));
     if(route==='/api/movies/order'&&read&&previewOrder)return reply(await previewOrder(owner,url.searchParams));
@@ -353,7 +309,7 @@ const server=createServer(async(req,res)=>{
       }else{
         const data=await json(req,768*1024);
         ensure(getJob(owner,id),404,'Видео уже удалено.');
-        const {payload,describe}=prepareDraft(job,load(id).clips,data);
+        const {payload,describe}=prepareDraft(job,load(id).clips,data,compileLexicon(await client.lexicon()));
         result=describe(await client.draft(payload));
       }
       if(res.destroyed)return;
@@ -413,7 +369,15 @@ const server=createServer(async(req,res)=>{
     ensure(false,404,'Страница не найдена.');
   }catch(e){
     if(!e.status)console.error('Request failed',e.message);
+    if(!res.destroyed&&!res.headersSent&&e.retryAfter)res.setHeader('retry-after',String(e.retryAfter));
     if(!res.destroyed&&!res.headersSent)reply({error:e.status?e.message:'Внутренняя ошибка. Попробуйте ещё раз.'},e.status||500);
   }
 });
 server.listen(Number(env.PORT||3000),env.HOST||'127.0.0.1',()=>console.log('CINATRA Studio',server.address()));
+
+function shutdown(){
+  server.close();
+  jobs.stop();
+}
+process.once('SIGTERM',shutdown);
+process.once('SIGINT',shutdown);

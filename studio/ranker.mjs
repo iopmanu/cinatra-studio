@@ -1,4 +1,5 @@
-import {aliasIds,localized,MAX_MOVIE_SIGNALS} from './catalog.mjs';
+import {createRankTransport} from './rank-transport.mjs';
+import {MAX_MOVIE_SIGNALS} from './catalog.mjs';
 import {MAX_PAGE,MAX_EXCLUSIONS} from './pages.mjs';
 
 // This is the only HTTP boundary with the Java service. No user IDs, cookies,
@@ -57,8 +58,9 @@ function previewItems(page,rated,timed){
       &&Array.isArray(channels)&&channels.length&&channels.every(c=>typeof c==='string'&&c.length));
     seen.add(id);
     positions.add(before);
-    return {rank,movie:localized({id,title,year,genres,ratingsCount,rating,sourceScore,score,reason,
-      reasonMovieId,reasonCount,baseRank,rank:before,channels})};
+    const ruTitle=typeof movie.ruTitle==='string'?movie.ruTitle:null;
+    return {rank,movie:{id,title,ruTitle,year,genres,ratingsCount,rating,sourceScore,score,reason,
+      reasonMovieId,reasonCount,baseRank,rank:before,channels}};
   });
 }
 export function encodeVector(values){
@@ -79,31 +81,61 @@ function packedVector(values){
   encodedVectors.set(values,encoded);
   return encoded;
 }
+// Legacy analyses contain the original priority only. New files retain observations,
+// so a change of review weights needs no FFmpeg/CLIP reprocessing.
+export function reviewSignals(c){
+  const {sustainedMotion,semanticChange,textureCoverage,clipSimilarity,topicSupport,audioDb}=c.features??{};
+  if(topicSupport===undefined)return {quality:c.quality,appeal:c.appeal};
+  return {quality:c.quality,review:{sustainedMotion,semanticChange,textureCoverage,clipSimilarity,topicSupport,audioDb}};
+}
 export function candidate(job,c,mode) {
   const vector=key=>mode==='feed'?packedVector(c[key]):'';
   return {id:job.id+':'+c.id,sourceId:job.id,movieId:job.source?.id||job.sourceId||null,
     genres:job.source?.genres??[],sourceScore:job.source?.score??.5,start:c.start,end:c.end,
-    quality:c.quality,appeal:c.appeal,image:vector('imageEmbedding'),
+    ...reviewSignals(c),image:vector('imageEmbedding'),
     video:vector('videoEmbedding'),text:vector('textEmbedding')};
 }
 
 export function createRanker(url,request=fetch){
-  async function invoke(path,payload,validate){
-    try{
-      const response=await request(url+path,{method:'POST',headers:{'content-type':'application/json'},
-        body:JSON.stringify(payload),signal:AbortSignal.timeout(6000)});
-      if(!response.ok)throw new Error('HTTP '+response.status);
-      const result=await response.json();
-      const engine={'/v2/movies':'cinatra-core/movies-v2','/v2/draft':'cinatra-core/draft-v1',
-        [learnedPath]:'cinatra-core/movies-learned-v1',
-        '/v2/clips':'cinatra-core/scenes-v2'}[path];
+  const transport=createRankTransport(url,request);
+  function invoke(path,payload,validate){
+    const engine={'/v2/movies':'cinatra-core/movies-v2','/v2/draft':'cinatra-core/draft-v1',
+      [learnedPath]:'cinatra-core/movies-learned-v1','/v2/discovery':'cinatra-core/discovery-v1',
+      '/v2/clips':'cinatra-core/scenes-v2'}[path];
+    return transport.invoke(path,payload,result=>{
       requireReply(result.engine===engine&&Array.isArray(result.items));
       validate(result);
-      return result;
-    }catch(e){
-      console.warn('Ranker '+path,path===learnedPath?'Preview unavailable':e.message);
-      throw failure();
-    }
+    });
+  }
+  async function discover(payload){
+    const eligible=new Set(payload.eligible),examples=new Set(payload.examples?.map(e=>e.id));
+    const votes=new Map(payload.votes.map(v=>[v.id,v.weight]));
+    const observed=new Set(payload.events?.map(e=>e.movieId));
+    return invoke('/v2/discovery',payload,r=>{
+      requireReply(idList(r.references)&&r.references.length<=80&&r.references.every(id=>examples.has(id)));
+      requireReply(idList(r.movieOrder)&&r.movieOrder.every(id=>eligible.has(id)));
+      if(payload.mode==='gallery')return requireReply(!r.items.length&&!r.movieOrder.length);
+      const seen=new Set();
+      requireReply(!r.references.length&&r.items.length<=MAX_MOVIE_SIGNALS);
+      for(const s of r.items){
+        requireReply(validId(s.id)&&!seen.has(s.id)&&Number.isFinite(s.weight)&&
+          (s.origin==='manual'?votes.get(s.id)===s.weight:
+            s.origin==='clips'&&!votes.has(s.id)&&observed.has(s.id)&&Math.abs(s.weight)<1));
+        seen.add(s.id);
+      }
+      requireReply([...votes.keys()].every(id=>seen.has(id))&&r.playable.total===r.movieOrder.length);
+      for(const lane of [r.head,r.playable]){
+        requireReply(lane.engine==='cinatra-core/movies-v2'&&typeof lane.available==='boolean'&&
+          Array.isArray(lane.genres)&&Array.isArray(lane.items)&&Number.isSafeInteger(lane.total)&&
+          lane.items.length<=Math.min(60,lane.total));
+        const ids=new Set();
+        for(const m of lane.items){
+          requireReply(validId(m.id)&&!ids.has(m.id)&&typeof m.title==='string'&&Array.isArray(m.genres)&&
+            unit(m.sourceScore)&&(lane===r.head||r.movieOrder.includes(m.id)));
+          ids.add(m.id);
+        }
+      }
+    });
   }
   async function learned({signals,ageSeconds,gapSeconds}){
     requireReply(Array.isArray(signals)&&signals.length>0&&signals.length<=MAX_MOVIE_SIGNALS);
@@ -126,14 +158,8 @@ export function createRanker(url,request=fetch){
     return {policy,pool,items};
   }
   async function movies({query='',limit=24,offset=0,genre='',signals=[],lookup=[],mode='personal',similarTo=null,eligibleIds,channel}={}){
-    const aliases=!similarTo&&query?aliasIds(query):[];
     const constrained=Array.isArray(eligibleIds);
-    if(constrained&&aliases.length){
-      eligibleIds=eligibleIds.filter(id=>aliases.includes(id));
-      query='';
-    }
-    const params=similarTo?{similarTo,limit}:!constrained&&aliases.length
-      ? {query:'',genre:'',signals:[],mode:'popular',limit:60,offset:0,lookup:aliases}
+    const params=similarTo?{similarTo,limit}
       : {query,limit,offset,genre,eligibleIds,channel,signals:signals.map(({id,weight})=>({id,weight})),lookup,mode};
     const data=await invoke('/v2/movies',params,r=>{
       requireReply(typeof r.available==='boolean'&&Array.isArray(r.genres)&&Number.isInteger(r.total)
@@ -147,13 +173,6 @@ export function createRanker(url,request=fetch){
         seen.add(m.id);
       }
     });
-    if(!constrained&&aliases.length){
-      const rows=data.items.filter(m=>!genre||m.genres.includes(genre));
-      data.total=rows.length;
-      data.items=rows.slice(offset,offset+limit).map((m,i)=>({...m,rank:offset+i+1,
-        baseRank:offset+i+1,reason:'Совпадение с русским названием'}));
-    }
-    data.items=data.items.map(localized);
     return data;
   }
 
@@ -214,5 +233,28 @@ export function createRanker(url,request=fetch){
       requireReply(pending.size===0&&sum===r.durationMs&&sum<=r.targetMs);
     });
   }
-  return {source,lookupMovies,movies,learned,scenes,draft};
+  let vocabulary;
+  function lexicon(){
+    return vocabulary??=transport.invoke('/v2/brief-lexicon',undefined,r=>{
+      for(const list of [r.groups,r.skip])requireReply(Array.isArray(list)&&list.length>0&&
+        list.every(line=>typeof line==='string'&&line.trim().length>0));
+    }).catch(error=>{vocabulary=undefined;throw error});
+  }
+  let examples;
+  async function exampleProfile(profile){
+    const names=['animation','thriller'];
+    if(!names.includes(profile))throw Object.assign(new Error('Выберите профиль рекомендаций.'),{status:400});
+    examples??=transport.invoke('/v2/example-profiles',undefined,r=>{
+      for(const name of names){
+        const {signals,ageSeconds,gapSeconds}=r[name]??{};
+        requireReply(Array.isArray(signals)&&signals.length>0&&signals.length<=MAX_MOVIE_SIGNALS&&
+          signals.every(s=>validId(s?.id)&&[1,-1].includes(s.weight))&&
+          new Set(signals.map(s=>s.id)).size===signals.length&&Number.isSafeInteger(ageSeconds)&&
+          Number.isSafeInteger(gapSeconds)&&gapSeconds>=0&&gapSeconds<=ageSeconds&&ageSeconds<=7*86400);
+      }
+    }).catch(error=>{examples=undefined;throw error});
+    const {signals,ageSeconds,gapSeconds}=(await examples)[profile];
+    return {signals:signals.map(({id,weight})=>({id,weight})),ageSeconds,gapSeconds};
+  }
+  return {lexicon,exampleProfile,source,lookupMovies,movies,learned,scenes,draft,discover,health:transport.health,state:transport.state};
 }

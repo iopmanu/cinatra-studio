@@ -1,6 +1,6 @@
 import {filmKey,visibleScenes} from './visibility.mjs';
-import {candidate} from './ranker.mjs';
-import {movieProfile} from './catalog.mjs';
+import {candidate,reviewSignals} from './ranker.mjs';
+import {observations} from './catalog.mjs';
 import {MAX_EXCLUSIONS} from './pages.mjs';
 
 const unique=values=>[...new Set(values.filter(Boolean))];
@@ -11,7 +11,7 @@ const ensure=(value,status=503)=>{
 // A request-scoped snapshot. Only accessible footage contributes features or poster URLs.
 // The global and playable lanes share the full profile but use different candidate sets.
 export function createDiscovery({client,visibility,history,manual,load}){
-  function snapshot(owner,{personal=true,mixed=false,focus=null,paging}={}){
+  async function snapshot(owner,{personal=true,mixed=false,focus=null,paging}={}){
     const events=history(owner),votes=manual(owner);
     const recent=personal?events:[];
     const opinions=personal?votes:[];
@@ -19,42 +19,38 @@ export function createDiscovery({client,visibility,history,manual,load}){
     const hidden=new Set(hiddenFilms.map(f=>f.filmKey));
     let jobs=visibility.library(owner,mixed);
     if(focus)jobs=[...jobs.filter(j=>j.id!==focus.id),focus];
-    const signals=movieProfile(votes,events,new Map(jobs.map(j=>[j.id,j.sourceId])));
+    const grants=new Map(jobs.map(j=>[j.id,j]));
+    const actions=observations(events,grants);
+    // Hidden films may contribute a past reaction, so retain their grants too.
+    const checkGrants=()=>ensure([...grants.values()].every(j=>visibility.current(j,owner)),409);
     jobs=jobs.filter(j=>!hidden.has(filmKey(j)));
     const eligible=unique(jobs.map(j=>j.sourceId));
     const mode=personal?'personal':'popular';
     const fetchPage=({query='',genre='',offset=0,limit=60,onlyClips=false,channel}={})=>client.movies({
       query,genre,offset,limit,mode,signals,channel,eligibleIds:onlyClips?eligible:undefined});
-    // The catalog and shelf share both requests for unfiltered home pages.
-    const global=fetchPage();
-    const playable=fetchPage({onlyClips:true});
+    const {head:global,playable,movieOrder,items:signals}=await client.discover({
+      mode,votes:votes.map(({id,weight})=>({id,weight})),events:actions,eligible
+    });
+    checkGrants();
     const metadata=client.lookupMovies([...eligible,...signals.map(s=>s.id)]);
     async function page(filters){
       if(!filters.query&&!filters.genre&&!filters.channel&&filters.offset===0){
-        const data=await (filters.onlyClips?playable:global);
+        const data=filters.onlyClips?playable:global;
+        if(data.items.length<Math.min(data.total,filters.limit))return fetchPage(filters);
         return {...data,items:data.items.slice(0,filters.limit)};
       }
       return fetchPage(filters);
     }
     async function rank(){
-      const [all,available,details]=await Promise.all([global,playable,metadata]);
-      const allowed=new Set(eligible);
-      const ordered=available.items.map(m=>m.id);
-      for(let i=60;i<available.total;i+=60){
-        const next=await fetchPage({onlyClips:true,offset:i});
-        ordered.push(...next.items.map(m=>m.id));
-      }
-      // Sparse coverage must not empty discovery. The playable-only ranking
-      // fills every remaining slot after the overlap with the global head.
-      const movieOrder=unique([...all.items.map(m=>m.id).filter(id=>allowed.has(id)),...ordered]);
+      const all=global,details=await metadata;
       const films=new Map(details.map(m=>[m.id,m]));
       const preferences=opinions.map(({id,weight})=>({id,weight,genres:films.get(id)?.genres??[]}));
-      const valid=jobs.filter(j=>visibility.current(j,owner));
+      checkGrants();
       // Hidden jobs are already absent from the candidates. Pass the current
       // block list too, never the cursor, viewer identity or authorization.
       const window=paging?{...paging,blockedGroups:[...hidden].slice(0,MAX_EXCLUSIONS),focus:focus?.id??null}:undefined;
-      const ranked=await rankClips(valid,'feed',films,recent,preferences,movieOrder,[],window);
-      ensure(valid.every(j=>visibility.current(j,owner)),409);
+      const ranked=await rankClips(jobs,'feed',films,recent,preferences,movieOrder,[],window);
+      checkGrants();
       if(mixed){
         hiddenFilms=visibility.hidden(owner);
         const nowHidden=new Set(hiddenFilms.map(f=>f.filmKey));
@@ -65,7 +61,7 @@ export function createDiscovery({client,visibility,history,manual,load}){
       for(const clip of clips)if(!first.has(clip.jobId))first.set(clip.jobId,clip);
       // The source shelf and funnel cover the entire slate, including films
       // whose first clip belongs to a different page.
-      const showcase=valid.filter(j=>first.has(j.id)||(paging&&sources.has(filmKey(j)))).map(j=>{
+      const showcase=jobs.filter(j=>first.has(j.id)||(paging&&sources.has(filmKey(j)))).map(j=>{
         const clip=first.get(j.id);
         const source=sources.get(filmKey(j));
         return {jobId:j.id,title:j.title,sourceId:j.sourceId||null,poster:clip?.poster,src:clip?.src,
@@ -79,7 +75,7 @@ export function createDiscovery({client,visibility,history,manual,load}){
       return {clips,model,engine,showcase,videoRanking,...(paging?{page:ranked.page}:{}),
         funnel:{...all.retrieval,...videoRanking},historyCount:recent.length,opinionCount:opinions.length,hiddenFilms};
     }
-    return {page,rank,metadata,signals};
+    return {page,rank,metadata,signals,checkGrants};
   }
 
   async function rankClips(jobs,mode,films,recent,preferences,movieOrder,context=[],page){
@@ -109,13 +105,13 @@ export function createDiscovery({client,visibility,history,manual,load}){
       const key=filmKey(prior.job);
       positions.set(key,(positions.get(key)??0)+1);
     }
-    const clips=result.items.map(({id,score,reason,affinity,seen,selected,disliked})=>{
+    const clips=result.items.map(({id,score,reason,affinity,seen,selected,disliked,appeal})=>{
       const {job,features,c}=mapping.get(id);
       const src='/media/'+job.id+'/'+c.id,key=filmKey(job);
       const sceneRank=(positions.get(key)??0)+1;
       positions.set(key,sceneRank);
       if(mode==='feed')ensure(sources.has(key));
-      return {id:c.id,start:c.start,end:c.end,quality:c.quality,appeal:c.appeal,sourceScore:features.sourceScore,
+      return {id:c.id,start:c.start,end:c.end,quality:c.quality,appeal:appeal??c.appeal,sourceScore:features.sourceScore,
         selected,disliked,affinity,seen,shared:!!job.shared,filmKey:key,jobId:job.id,jobTitle:job.title,movieId:features.movieId,
         credit:job.credit||null,url:job.url||null,title:c.title,reason:c.reason,features:c.features,
         score,rankReason:reason,src:src+'.mp4',poster:src+'.jpg',sceneRank,...sources.get(key)};
@@ -126,8 +122,10 @@ export function createDiscovery({client,visibility,history,manual,load}){
 
   async function catalog(owner,filters){
     // Even in the neutral comparison, the two lists exclude the same manual votes.
-    const view=snapshot(owner,{personal:filters.mode==='personal'});
+    const view=await snapshot(owner,{personal:filters.mode==='personal'});
     const [data,ranked,metadata]=await Promise.all([view.page(filters),view.rank(),view.metadata]);
+    // A filtered catalog request may finish after the scene ranking.
+    view.checkGrants();
     const {showcase,videoRanking}=ranked;
     const available=new Set(showcase.map(j=>j.sourceId).filter(Boolean));
     const byId=new Map(metadata.map(m=>[m.id,m]));
@@ -137,7 +135,7 @@ export function createDiscovery({client,visibility,history,manual,load}){
   }
 
   async function feed(owner,focus=null,paging){
-    const result=await snapshot(owner,{mixed:true,focus,paging}).rank();
+    const result=await (await snapshot(owner,{mixed:true,focus,paging})).rank();
     const {showcase,videoRanking,...payload}=result;
     if(!focus)return payload;
     const examples=new Set(visibility.listJobs(owner).filter(j=>j.demo&&!j.studioOnly).map(j=>j.id));
@@ -154,24 +152,30 @@ export function createDiscovery({client,visibility,history,manual,load}){
     const rated=new Set(opinions.map(m=>m.id));
     const films=new Map((await client.lookupMovies([movieId,...rated])).map(m=>[m.id,m]));
     const preferences=opinions.map(({id,weight})=>({id,weight,genres:films.get(id)?.genres??[]}));
-    // Bound cross-film references independently of library size. They can inform
-    // visual matching but are never candidates in a film-specific response.
-    const context=new Map(),anchors=new Map();
+    // Send only reference descriptors. Core chooses the examples whose vectors are needed.
+    const examples=new Map();
     for(const j of all){
       if(j.sourceId===movieId||!visibility.current(j,owner)||(!rated.has(j.sourceId)&&!recent.some(e=>e.jobId===j.id)))continue;
       for(const c of visibleScenes(j,load(j.id))){
-        const f=candidate(j,c,'feed');
-        if(watched.has(f.id))context.set(f.id,f);
-        if(!rated.has(j.sourceId))continue;
-        const prior=anchors.get(j.sourceId);
-        const strength=x=>.55*x.appeal+.25*x.quality;
-        if(!prior||strength(f)>strength(prior)||strength(f)===strength(prior)&&f.id<prior.id)anchors.set(j.sourceId,f);
+        const id=j.id+':'+c.id;
+        if(watched.has(id)||rated.has(j.sourceId))examples.set(id,{job:j,c});
       }
     }
-    for(const f of anchors.values())if(context.size<80)context.set(f.id,f);
+    const context=new Map(),referencesUsed=new Set();
+    if(examples.size){
+      const {references}=await client.discover({mode:'gallery',votes:opinions.map(({id,weight})=>({id,weight})),
+        watched:[...watched].filter(id=>examples.has(id)),examples:[...examples].map(([id,{job,c}])=>
+          ({id,movieId:job.sourceId||null,...reviewSignals(c)}))});
+      for(const id of references){
+        const {job,c}=examples.get(id);
+        ensure(visibility.current(job,owner),409);
+        referencesUsed.add(job);
+        context.set(id,candidate(job,c,'feed'));
+      }
+    }
     ensure(jobs.every(j=>visibility.current(j,owner)),409);
     const result=await rankClips(jobs,'feed',films,recent,preferences,[movieId],[...context.values()]);
-    ensure(jobs.every(j=>visibility.current(j,owner)),409);
+    ensure([...jobs,...referencesUsed].every(j=>visibility.current(j,owner)),409);
     return {movieId,clips:result.clips,personalized:personal&&!!(result.historyUsed||result.clips.some(c=>c.affinity!==0))};
   }
 

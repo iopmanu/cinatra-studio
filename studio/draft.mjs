@@ -1,46 +1,32 @@
 import {candidate} from './ranker.mjs';
 
-// Small, explainable dictionary for the analyzer's fixed CLIP vocabulary.
-// Free-text caption matches use the same normalization. No text leaves Node.
-const groups=[
-  'сияние сияния сиянием сиянию aurora','луна луны луной луну луне лунный лунная лунное moon lunar',
-  'шторм шторма штормом ураган буря storm hurricane','молния молнии lightning',
-  'горизонт горизонта горизонтом horizon','облака облаков облаками облако clouds cloud',
-  'ночь ночью ночи ночной ночная ночных ночное night','земля земле землей землю земли earth',
-  'огни огней огнями огням lights','город города городов городской городские city cities',
-  'дракон дракона дракончик дракончика крылатое dragon','закат заката закате sunset',
-  'поезд поезда паровоз локомотив train','багаж багажа чемодан чемоданы luggage suitcase',
-  'лошади лошадь лошадей конь кони horse horses','собака собаки пес dog dogs','кошка кот кошки cat cats',
-  'костюмах костюмы костюм costumes','лестница лестнице лестницы лестницу stairs ladder',
-  'ручей ручья ручьем stream creek','горы горах гора горный mountain mountains','поле поля field',
-  'крыша крыши крышами крышу roof roofs','станция станции станцией мкс iss station',
-  'море океан океаном ocean sea','лес лесу леса forest','улица улице улицу street',
-  'лицо лица лицом face','люди людей человека человек people','пейзаж пейзажа landscape',
-  'мебель мебелью furniture','животные животных животное animals animal','планета планеты planet'
-];
-const aliases=new Map();
-for(const line of groups){
-  const words=line.split(' ');
-  for(const word of words)aliases.set(word,words[0]);
-}
-const skip=new Set('для или про без под над от при после где мне еще кадр кадры сцену сцена сцены покажи видео ролик монтаж хочу сделай собери the and with'.split(' '));
-// Compare common inflections conservatively. A short word or a proper
-// name is safer left intact than reduced to a two-letter prefix.
-function term(word){
-  if(aliases.has(word))return aliases.get(word);
-  if(!/^[а-я]{6,}$/.test(word))return word;
-  return word.replace(/^([а-я]{4,}?)(?:ой|ый|ий|ые|ие|ое|ая|яя|ого|его|ому|ему|ыми|ими|ами|ями|ах|ях|ую|юю|а|у|е|ы|я|ю|и)$/,'$1');
-}
-function terms(text){
-  return new Set((text.toLowerCase().replaceAll('ё','е').match(/[\p{L}\p{N}]+/gu)||[])
-    .filter(w=>w.length>1&&!skip.has(w)).map(term));
-}
-function similarity(keys,phrase){
-  if(!keys.size)return 0;
-  const words=terms(phrase);
-  let n=0;
-  for(const k of keys)if(words.has(k))n++;
-  return n/keys.size;
+// Keep private captions and prompts local. Only fetch the shared public vocabulary.
+export function compileLexicon({groups,skip:stop}){
+  const aliases=new Map();
+  for(const line of groups){
+    const words=line.split(' ');
+    for(const word of words)aliases.set(word,words[0]);
+  }
+  const skip=new Set(stop);
+  // Compare common inflections conservatively. A short word or a proper
+  // name is safer left intact than reduced to a two-letter prefix.
+  function term(word){
+    if(aliases.has(word))return aliases.get(word);
+    if(!/^[а-я]{6,}$/.test(word))return word;
+    return word.replace(/^([а-я]{4,}?)(?:ой|ый|ий|ые|ие|ое|ая|яя|ого|его|ому|ему|ыми|ими|ами|ями|ах|ях|ую|юю|а|у|е|ы|я|ю|и)$/,'$1');
+  }
+  function terms(text){
+    return new Set((text.toLowerCase().replaceAll('ё','е').match(/[\p{L}\p{N}]+/gu)||[])
+      .filter(w=>w.length>1&&!skip.has(w)).map(term));
+  }
+  function similarity(keys,phrase){
+    if(!keys.size)return 0;
+    const words=terms(phrase);
+    let n=0;
+    for(const k of keys)if(words.has(k))n++;
+    return n/keys.size;
+  }
+  return {terms,similarity};
 }
 function expect(ok,message){
   if(!ok)throw Object.assign(new Error(message),{status:400});
@@ -59,7 +45,7 @@ export function checkedCues(cues,end){
   return clean.sort((a,b)=>a.startMs-b.startMs);
 }
 
-export function prepareDraft(job,clips,body){
+export function prepareDraft(job,clips,body,{terms,similarity}){
   const {targetMs,style='balanced',locked=[],excluded=[],query='',cues=[],autoSpeech=false}=body;
   expect(Number.isInteger(targetMs)&&targetMs>=3000&&targetMs<=60000,'Задайте длительность от 3 до 60 секунд.');
   expect(['balanced','calm','dynamic'].includes(style),'Укажите темп.');

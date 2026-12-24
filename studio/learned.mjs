@@ -1,10 +1,6 @@
 import {MAX_MOVIE_SIGNALS} from './catalog.mjs';
 
 const DAY=86400;
-const examples={
-  animation:['1','588','364','595','2355','4886'],
-  thriller:['47','50','593','457','1617','4226']
-};
 
 // This read-only experiment compares the same explicit votes with and without
 // aggregate time bounds. It never reads clip events or changes the live profile.
@@ -15,8 +11,7 @@ export function createOrderPreview(db,client,clock=Date.now){
 
   return async function preview(owner,params){
     const profile=params.get('profile')??'mine';
-    if(params.size>1||(params.size&&!params.has('profile'))||
-       (profile!=='mine'&&!Object.hasOwn(examples,profile))){
+    if(params.size>1||(params.size&&!params.has('profile'))){
       throw Object.assign(new Error('Выберите профиль рекомендаций.'),{status:400});
     }
     let signals,ageSeconds,gapSeconds;
@@ -28,10 +23,7 @@ export function createOrderPreview(db,client,clock=Date.now){
       ageSeconds=Math.floor((now-rows.at(-1).at)/1000);
       gapSeconds=Math.floor((now-rows[0].at)/1000);
     }else{
-      // The illustrative ratings run newest first, one day apart.
-      signals=examples[profile].map(id=>({id,weight:1}));
-      ageSeconds=signals.length*DAY;
-      gapSeconds=DAY;
+      ({signals,ageSeconds,gapSeconds}=await client.exampleProfile(profile));
     }
     const [ranked,baseline]=await Promise.all([
       client.learned({signals,ageSeconds,gapSeconds}),client.learned({signals})

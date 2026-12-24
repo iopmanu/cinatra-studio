@@ -20,6 +20,10 @@ for (const path of ['/', '/app.js', '/feed/', '/feed/app.js', '/movies/', '/movi
   assert.ok((await res.text()).length > 0, path);
 }
 await access(STUDIO_DIR, constants.W_OK);
+const lexicon = await fetch(RANK_URL + '/v2/brief-lexicon', {signal: AbortSignal.timeout(5000)});
+assert.equal(lexicon.status, 200);
+const vocabulary = await lexicon.json();
+assert.ok(vocabulary.groups?.length && vocabulary.skip?.length);
 const catalog = await fetch('http://127.0.0.1:3000/api/movies?limit=2');
 assert.equal(catalog.status, 200);
 const movies = await catalog.json();

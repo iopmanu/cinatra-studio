@@ -15,9 +15,10 @@ function setup(jobs,{history=[],manual=[],hidden=[],catalog=true}={}){
     listJobs:()=>jobs.filter(j=>j.demo)};
   const client={
     lookupMovies:async ids=>catalog?ids.filter(Boolean).map(id=>({id,genres:[],sourceScore:.5})):[],
-    movies:async ({eligibleIds,offset=0,limit=60})=>{
-      const ids=catalog?(eligibleIds??['2','3']):[];
-      return {available:catalog,items:ids.slice(offset,offset+limit).map(id=>({id})),total:ids.length};
+    discover:async ({mode,eligible,examples})=>{
+      if(mode==='gallery')return {references:examples.map(e=>e.id)};
+      assert.deepEqual(eligible,jobs.filter(j=>j.sourceId&&!hidden.includes(filmKey(j))).map(j=>j.sourceId));
+      return {head:{},playable:{},items:[],movieOrder:catalog?['2','1'].filter(id=>eligible.includes(id)):[]};
     },
     scenes:async (mode,input,recent,preferences,options)=>{
       requests.push({mode,input,recent,preferences,...options});
@@ -71,4 +72,50 @@ test('context scene IDs can influence ranking but are never valid outputs',async
   });
   await assert.rejects(client.scenes('feed',[{id:'a:c01'}],[{jobId:'b',clipId:'c02',at:1,type:'finish'}],
     [],{context:[ref],movieOrder:[]}),{status:503});
+});
+
+test('a slow filtered page cannot return a shelf revoked after scene ranking',async()=>{
+  const {service,client,revoked,requests}=setup([share]);
+  client.movies=async()=>{
+    // Let the ranking chain finish before the filtered Java request resolves.
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(requests.length,1);
+    revoked.add(share.id);
+    return {available:true,items:[{id:'2'}]};
+  };
+  await assert.rejects(service.catalog('viewer',{mode:'personal',query:'film',offset:0,limit:10}),{status:409});
+});
+
+test('withdrawn inputs invalidate discovery before any vectors are sent',async()=>{
+  const {service,client,revoked,requests}=setup([share]);
+  const discover=client.discover;
+  client.discover=async payload=>{
+    const result=await discover(payload);
+    revoked.add(share.id);
+    return result;
+  };
+  await assert.rejects(service.feed('viewer'),{status:409});
+  assert.equal(requests.length,0);
+});
+
+test('gallery rechecks grants for references after the final ranking call',async()=>{
+  const {service,client,revoked}=setup([demo,share],{manual:[{id:share.sourceId,weight:1}]});
+  const rank=client.scenes;
+  client.scenes=async(...args)=>{
+    const result=await rank(...args);
+    assert.deepEqual(args[4].context.map(c=>c.id),['submission:c02']);
+    revoked.add(share.id);
+    return result;
+  };
+  await assert.rejects(service.gallery('viewer',demo.sourceId,true),{status:409});
+});
+
+test('discovery projects only the events for the currently published subset',async()=>{
+  const {service,client}=setup([share],{history:['c01','c02'].map(clipId=>({jobId:share.id,clipId,type:'finish'}))});
+  const discover=client.discover;
+  client.discover=async payload=>{
+    assert.deepEqual(payload.events,[{id:'submission:c02',movieId:'2',type:'finish'}]);
+    return discover(payload);
+  };
+  await service.feed('viewer');
 });
