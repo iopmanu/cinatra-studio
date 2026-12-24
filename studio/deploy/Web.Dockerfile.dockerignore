@@ -1,6 +1,7 @@
 **
 !requirements.txt
 !analyze.py
+!semantic.py
 !transcribe.py
 !requirements-speech.txt
 !draft_check.py

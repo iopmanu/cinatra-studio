@@ -400,7 +400,8 @@ function renderCard(card, compare) {
     find('.open-funnel').onclick = showFunnel;
   }
   if (clip.shared) find('.studio').hidden = true;
-  else find('.studio').href = studioURL(clip.jobId);
+  else find('.studio').href = studioURL(clip.jobId) + '&clip=' + encodeURIComponent(clip.id);
+  find('.similar').href = '/find.html?' + new URLSearchParams({like:clip.jobId,clip:clip.id});
   find('.scope span').textContent = filterJob ? 'Все видео' : 'Только этот фильм';
   if (!filterJob) find('.scope').href = '/feed/?job=' + encodeURIComponent(clip.jobId) + (clip.multipart ? '&film=1' : '');
   attribution(find('.credit'), clip);

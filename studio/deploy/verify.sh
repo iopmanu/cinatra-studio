@@ -14,7 +14,17 @@ import { access, constants } from 'node:fs/promises';
 const { RANK_URL, STUDIO_DIR } = process.env;
 const health = await fetch('http://127.0.0.1:3000/api/health', {signal: AbortSignal.timeout(5000)});
 assert.equal(health.status, 200);
-for (const path of ['/', '/app.js', '/feed/', '/feed/app.js', '/movies/', '/movies/app.js', '/share.js', '/share.css', '/draft.js', '/retime.js', '/draft.css', '/captions.js', '/promo.js', '/promo.css', '/pilot.html', '/pilot.css', '/pilot.js']) {
+const info = await health.json();
+assert.equal(info.similarScenes, true);
+if (info.sceneSearch) {
+  const res = await fetch('http://127.0.0.1:3000/api/search', {
+    method: 'POST', headers: {'content-type': 'application/json'},
+    body: JSON.stringify({query:'Земля с орбиты',episodes:true}), signal: AbortSignal.timeout(20000)
+  });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).mode,'sources');
+}
+for (const path of ['/', '/app.js', '/find.html','/find.css','/find.js','/feed/cinema.html', '/feed/', '/feed/app.js', '/movies/', '/movies/app.js', '/share.js', '/share.css', '/draft.js', '/retime.js', '/draft.css', '/captions.js', '/promo.js', '/promo.css', '/pilot.html', '/pilot.css', '/pilot.js']) {
   const res = await fetch('http://127.0.0.1:3000' + path, {signal: AbortSignal.timeout(5000)});
   assert.equal(res.status, 200, path);
   assert.ok((await res.text()).length > 0, path);

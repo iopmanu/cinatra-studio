@@ -19,6 +19,7 @@
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="lens" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
     <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></symbol>
     <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 12h18"/></symbol>
     <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l3 2"/></symbol>
@@ -50,6 +51,7 @@
         <button id="editor" aria-pressed="true"><svg><use href="#film"/></svg>Студия</button>
         <a id="vertical" href="/feed/"><svg><use href="#play"/></svg>Лента</a>
         <a id="cinema" href="/feed/cinema.html"><svg><use href="#stars"/></svg>Кино</a>
+        <a id="findScenes" href="/find.html" aria-label="Поиск сцен"><svg><use href="#lens"/></svg>Поиск</a>
         <a id="catalog" href="/movies/"><svg><use href="#film"/></svg>MovieLens</a>
       </nav>
       <button id="add" class="button"><svg><use href="#upload"/></svg>Загрузить видео</button>
@@ -118,6 +120,7 @@
           <div class="now">
             <div>
               <div id="interval" class="mono"></div>
+              <small id="origin" hidden></small>
               <h2 id="scene"></h2>
             </div>
             <div class="actions">
@@ -143,6 +146,14 @@
             </div>
             <span id="personal" hidden>По вашим просмотрам</span>
           </div>
+          <form id="findMoment" role="search" aria-label="Поиск по сценам открытого видео" hidden>
+            <div class="moment-line">
+              <svg aria-hidden="true"><use href="#lens"/></svg>
+              <input id="momentText" type="search" placeholder="Найти сцену в этом видео" aria-label="Опишите сцену в этом видео" autocomplete="off" maxlength="240" minlength="2" required>
+              <button type="submit" aria-controls="list">Найти</button>
+            </div>
+            <div id="momentResult" hidden><span role="status" id="momentStatus"></span><button id="momentReset" type="button">Сбросить</button></div>
+          </form>
           <div id="list" tabindex="0" aria-label="Фрагменты видео"></div>
           <div id="paging" hidden>
             <span id="range" aria-live="polite"></span>

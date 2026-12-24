@@ -16,6 +16,10 @@ RUN --mount=type=bind,source=analyze.py,target=/app/studio/analyze.py \
     python -m pip install --no-cache-dir -r requirements-speech.txt \
     && python analyze.py --download-models --prepare-topic-cache \
     && chmod -R a+rX /app/models
+ARG WITH_SCENE_SEARCH=1
+ENV CINATRA_QUERY_MODEL=/app/models/query
+RUN --mount=type=bind,source=semantic.py,target=/app/studio/semantic.py \
+    if [ "$WITH_SCENE_SEARCH" = "1" ]; then python semantic.py --download && chmod -R a+rX /app/models/query; fi
 # The adjacent Dockerfile.dockerignore whitelists API, smoke test and UI files.
 COPY --chown=studio:studio . ./
 USER studio

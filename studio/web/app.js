@@ -19,7 +19,8 @@ const range = clip => stamp(clip.start) + '–' + stamp(clip.end);
 const points = x => Number.isFinite(x) ? Math.round(x * 100) : '—';
 const pathFor = id => '/api/jobs/' + encodeURIComponent(id);
 const byTime = (a, b) => a.start - b.start || a.id.localeCompare(b.id);
-const ordered = () => sorting === 'time' ? [...data.clips].sort(byTime) : data.clips;
+let matches = [], searchToken = 0;
+const ordered = () => sorting === 'match' ? matches : sorting === 'time' ? [...data.clips].sort(byTime) : data.clips;
 const pressed = (button, value) => button.setAttribute('aria-pressed', String(value));
 
 function el(tag, cls, text) {
@@ -193,7 +194,10 @@ function preview(clip, play = false) {
   $('clip').href = clip.src;
   $('clip').download = 'cinatra-' + clip.id + '.mp4';
   $('scene').textContent = clip.title;
-  $('interval').textContent = range(clip) + ' · ' + (clip.end - clip.start).toFixed(1) + ' с';
+  const offset = job.sourceStartSec || 0;
+  $('origin').hidden = !offset;
+  $('origin').textContent = offset ? 'В фильме '+range({start:offset+clip.start,end:offset+clip.end}) : '';
+  $('interval').textContent = (offset ? 'В эпизоде ' : '') + range(clip) + ' · ' + (clip.end - clip.start).toFixed(1) + ' с';
   $('brief').textContent = clip.reason || '';
   for (const row of $('list').children) {
     row.classList.toggle('active', row.dataset.id === clip.id);
@@ -283,7 +287,53 @@ function drawTimeline() {
     $('timeline').append(button);
   }
 }
+function clearSearch(){
+  searchToken++;
+  matches = [];
+  $('findMoment').removeAttribute('aria-busy');
+  $('momentText').value = '';
+  $('momentResult').hidden = true;
+}
+$('momentReset').onclick = () => {
+  order('rank');
+  $('momentText').focus();
+};
+$('momentText').addEventListener('input', () => {
+  if (!$('momentText').value && !$('momentResult').hidden) order('rank');
+});
+$('findMoment').onsubmit = async event => {
+  event.preventDefault();
+  if (training || !job || mode !== 'editor') return;
+  const query = $('momentText').value.trim();
+  if (query.length < 2) return speak('Добавьте пару слов о том, что происходит в кадре.');
+  const token = ++searchToken, project = job;
+  $('momentStatus').textContent = 'Сравниваем кадры…';
+  $('momentResult').hidden = false;
+  $('findMoment').setAttribute('aria-busy','true');
+  try {
+    const result = await request('/api/search', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({jobId:project.id,query}),
+    });
+    if (token !== searchToken || project !== job) return;
+    const ranks = new Map(result.items.map((hit,i)=>[hit.id,i]));
+    if (!ranks.size) throw new Error('Для этого видео нет данных о кадрах.');
+    matches = [...data.clips].sort((a,b)=>(ranks.get(a.id)??Infinity)-(ranks.get(b.id)??Infinity));
+    order('match');
+    $('momentStatus').textContent = 'Сначала по сходству с «'+query+'». Баллы показывают качество сцены.';
+  } catch(error) {
+    if (token !== searchToken) return;
+    if (sorting === 'match') {
+      sorting = 'rank';
+      pressed($('rank'),true);
+      renderPage(0);
+    }
+    $('momentStatus').textContent = error.message;
+  } finally {
+    if (token === searchToken) $('findMoment').removeAttribute('aria-busy');
+  }
+};
 function order(key) {
+  if (key !== 'match') clearSearch();
   sorting = key;
   for (const id of ['rank','time']) pressed($(id), id === key);
   renderPage(0);
@@ -302,6 +352,7 @@ function renderJob() {
   const unit = {one:'сцена',few:'сцены',many:'сцен'}[plural] || 'сцен';
   $('meta').textContent = stamp(job.duration).split('.')[0] + ' · ' + data.clips.length + ' ' + unit;
   $('title').textContent = job.title;
+  if (job.sourceStartSec != null) $('meta').textContent = 'Эпизод с '+stamp(job.sourceStartSec).split('.')[0]+' · '+$('meta').textContent;
   $('total').textContent = data.clips.length;
   $('credit').hidden = !job.credit;
   $('credit').textContent = job.credit || '';
@@ -323,6 +374,7 @@ function renderJob() {
   $('library').hidden = training;
   $('personal').hidden = $('rerank').hidden = $('history').hidden = !personal;
   $('personal').textContent = personalized ? 'Рекомендации по сценам' : 'По вашим просмотрам';
+  $('findMoment').hidden = training || personal || !canSearch;
   $('sorting').hidden = personal;
   pressed($('editor'), !personal);
   pressed($('feed'), personal);
@@ -524,11 +576,29 @@ async function start(useDemo = false) {
     }
     const personal = !training && !useDemo && params.get('mode') === 'feed';
     await loadProject(chosen, personal ? 'feed' : 'editor');
+    const clipId = !training && !useDemo && params.get('clip');
+    if (clipId && chosen.id === requested && job?.id === requested) {
+      const index = ordered().findIndex(c => c.id === clipId);
+      if (index < 0) speak('Эта сцена недоступна. Открыта первая.');
+      else {
+        renderPage(Math.floor(index / pageSize),ordered()[index]);
+        const active = $('list').querySelector('.active');
+        if (active) $('list').scrollTop = active.getBoundingClientRect().top - $('list').getBoundingClientRect().top;
+        video.scrollIntoView({block:'nearest'});
+      }
+    }
     if(requested&&requested!==chosen.id)speak('Это видео недоступно. Открыт пример.');
   } catch (error) { failure(error.message); }
 }
 $('back').onclick = () => start(true);
 $('retry').onclick = () => start();
+let canSearch = false;
+$('findScenes').hidden = true;
+if (!training) request('/api/health').then(health => {
+  canSearch = !!health?.sceneSearch;
+  $('findScenes').hidden = !canSearch;
+  $('findMoment').hidden = !canSearch || mode !== 'editor';
+}).catch(()=>{});
 $('cinema').hidden = $('vertical').hidden = $('catalog').hidden = $('linkMovie').hidden = $('feed').hidden = training;
 $('feed').onclick = () => { if (job) loadProject(job,mode === 'feed' ? 'editor' : 'feed'); };
 $('editor').onclick = () => { if (job) loadProject(job); };

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101113">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:,">
+  <title>Поиск сцен · CINATRA</title>
+  <link rel="stylesheet" href="/find.css">
+  <script defer src="/find.js"></script>
+</head>
+<body>
+  <svg hidden xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="lens" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M7 5v14l12-7Z" fill="currentColor"/></symbol>
+    <symbol id="stack" viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="14" rx="2"/><path d="M7 3h11a3 3 0 0 1 3 3v11M4 17l4-4 3 3 2-2 3 3"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="/" aria-label="CINATRA · В студию"><i></i><span>CINATRA</span></a>
+      <nav aria-label="Разделы">
+        <a href="/">Студия</a><a href="/feed/">Лента</a><a href="/feed/cinema.html">Кино</a>
+        <a href="/find.html" aria-current="page">Поиск</a><a href="/movies/">MovieLens</a>
+      </nav>
+      <a class="upload" href="/?upload=1">Загрузить видео</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="lead" aria-labelledby="title">
+      <h1 id="title">Поиск сцен</h1>
+      <form id="search" role="search">
+        <label><svg aria-hidden="true"><use href="#lens"/></svg>
+          <input id="description" aria-label="Опишите сцену" type="search" autocomplete="off" required minlength="2" maxlength="240" placeholder="Что происходит в кадре?">
+        </label>
+        <button type="submit" class="primary" aria-label="Найти"><span>Найти</span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      </form>
+      <div id="prompts" role="group" aria-label="Примеры описаний">
+        <button>Полёт дракона</button><button>Поезд в горах</button><button>Робот в городе</button><button>Земля с орбиты</button><button>Подводный мир</button>
+      </div>
+    </section>
+    <section aria-labelledby="heading">
+      <div class="toolbar">
+        <div>
+          <h2 id="heading">По описанию</h2>
+          <p id="status" role="status" aria-live="polite"></p>
+        </div>
+        <div id="modes" role="group" aria-label="Группировка сцен">
+          <button id="sources" aria-pressed="true">Все эпизоды</button>
+          <button id="library" aria-pressed="false">По фильмам</button>
+        </div>
+        <button id="return" hidden>К описанию</button>
+      </div>
+      <div id="results" aria-busy="true"></div>
+      <div id="empty" hidden>
+        <p id="reason"></p>
+        <button id="again">Повторить</button><a href="/movies/?official=1">Каталог фильмов</a>
+      </div>
+      <p class="footnote">Поиск сравнивает кадры доступных здесь видео. Совпадения приблизительные. <a href="/movies/?official=1">Официальные ролики на YouTube</a> ищите по названию фильма в каталоге.</p>
+    </section>
+  </main>
+  <template id="result">
+    <article>
+      <button class="preview" aria-haspopup="dialog">
+        <span class="image">
+          <img loading="lazy" alt="">
+          <span class="play"><svg aria-hidden="true"><use href="#play"/></svg></span>
+          <span class="duration"></span>
+        </span>
+        <span class="copy"><strong></strong><small></small></span>
+      </button>
+      <button class="similar" title="Похожие сцены из других фильмов"><svg aria-hidden="true"><use href="#stack"/></svg></button>
+    </article>
+  </template>
+  <dialog aria-labelledby="movie">
+    <div class="row">
+      <div><h2 id="movie"></h2><p id="detail"></p></div>
+      <button id="close" aria-label="Закрыть" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <video controls playsinline muted preload="none"></video>
+    <p id="unavailable" role="alert" hidden>Сцена больше недоступна. Повторите поиск.</p>
+    <div class="actions">
+      <button id="similar"><svg aria-hidden="true"><use href="#stack"/></svg>Похожие сцены</button>
+      <a id="edit" class="primary" href="/">Открыть в студии<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+    </div>
+    <p id="credit"></p>
+  </dialog>
+</body>
+</html>

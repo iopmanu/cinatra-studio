@@ -333,14 +333,29 @@ td { font-size: 13px }
 @media(max-width:370px){ nav button,#catalog { font-size:13px } nav { gap:12px } }
 
 /* Global destinations stay separate from the current film's sorting mode. */
-nav a:is(#vertical,#cinema) {
+nav a:is(#vertical,#cinema,#findScenes) {
   height:100%; display:inline-flex; align-items:center; gap:7px;
   color:var(--muted); text-decoration:none; font-size:15px; font-weight:600;
 }
-nav a:is(#vertical,#cinema):hover { color:var(--light) }
+nav a:is(#vertical,#cinema,#findScenes):hover { color:var(--light) }
 @media(max-width:1000px) { nav svg {display:none} nav{gap:16px} }
 @media(max-width:740px) {
   nav {justify-content:space-between;gap:8px}
-  nav a:is(#vertical,#cinema) {font-size:14px}
+  nav a:is(#vertical,#cinema,#findScenes) {font-size:14px}
 }
-@media(max-width:370px){nav a:is(#vertical,#cinema) {font-size:13px}}
+@media(max-width:370px){nav a:is(#vertical,#cinema,#findScenes) {font-size:13px}}
+
+/* Search reorders the existing editor list, keeping the selection and trim data. */
+#findMoment { padding:9px 14px; border-bottom:1px solid var(--rim); flex:none }
+.moment-line,#momentResult { display:flex; align-items:center; gap:8px }
+.moment-line { border:1px solid #373b40; background:#101214; padding:0 0 0 10px; border-radius:8px; color:var(--muted) }
+.moment-line:focus-within { border-color:var(--lime) }
+.moment-line input { min-width:0; flex:1; background:none; border:none; color:var(--light); outline:none; padding:7px 0; font-size:14px }
+.moment-line input::placeholder { color:var(--muted) }
+#findMoment button { color:var(--lime); font-size:13px; padding:10px }
+#momentResult { justify-content:space-between; padding-top:5px; color:var(--muted); font-size:12px; overflow-wrap:anywhere }
+#momentResult button { flex:none }
+@media(max-width:1100px) { nav svg { display:none } }
+@media(max-width:740px) { #findMoment { padding:8px 10px } }
+@media(max-width:410px) { nav { gap:7px } nav :is(#editor,#vertical,#cinema,#catalog,#findScenes) { font-size:12px } }
+@media(max-width:350px) { nav { gap:5px } nav :is(#editor,#vertical,#cinema,#catalog,#findScenes) { font-size:11px } }

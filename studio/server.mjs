@@ -3,6 +3,7 @@ import {finished} from 'node:stream/promises';
 import {DatabaseSync} from 'node:sqlite';
 import {createReadStream, existsSync, readFileSync, mkdirSync, rmSync, statSync} from 'node:fs';
 import {createUploads} from './uploads.mjs';
+import {createEncoder,createSearch} from './search.mjs';
 import {createAnalysisQueue} from './analysis-queue.mjs';
 import {randomUUID} from 'node:crypto';
 import {session} from './session.mjs';
@@ -85,6 +86,11 @@ const {getJob,listJobs,viewerJob}=visibility;
 const views=createEngagement(db,{viewerJob,load});
 const releases=indexReleases(JSON.parse(readFileSync(join(base,'library/official-scenes.json'),'utf8')));
 const discovery=createDiscovery({client,visibility,history,manual,load,engagement:views.history,shown:views.shown});
+const queryDir=env.CINATRA_QUERY_MODEL;
+const hasEncoder=queryDir&&['tokenizer.json','onnx/model_quint8_avx2.onnx','2_Dense/model.safetensors']
+  .every(name=>existsSync(join(queryDir,name)));
+const encoder=createEncoder({folder:hasEncoder?queryDir:null,python:env.PYTHON||'python3'});
+const search=createSearch({client,encoder,visibility,load,shown:views.shown});
 const cinema=createCinema(db,{releases,titles:publicTitles,visibility,discovery});
 function purge(id) {
   analyses.delete(id);
@@ -262,11 +268,13 @@ const server=createServer(async(req,res)=>{
     if(!read)ensure(req.headers['sec-fetch-site']!=='cross-site',403,'Недопустимый источник.');
     if(read && route==='/api/live')return reply({status:'ok'});
     if(read && route==='/api/health'){
-      const {ready,orderPreview}=await client.health();
+      const {ready,orderPreview,search:find}=await client.health();
       return reply({status:ready?'ok':'degraded',ranker:ready,speech:speechEnabled,demo:!!demoMeta(),
+        sceneSearch:!!find&&encoder.configured,similarScenes:!!find,searchWorker:encoder.status(),
         orderPreview:!!previewOrder&&orderPreview===true,transport:client.state()},ready?200:503);
     }
     const owner=session(req,res);
+    if(route==='/api/search'&&method==='POST')return reply(await search.find(owner,await json(req,2048)));
     if(route==='/api/movies'&&read)return reply(await discover(owner,url.searchParams));
     if(route==='/api/movies/order'&&read&&previewOrder)return reply(await previewOrder(owner,url.searchParams));
     const titleClips=/^\/api\/movies\/([1-9]\d{0,9})\/clips$/.exec(route);
@@ -464,6 +472,7 @@ server.listen(Number(env.PORT||3000),env.HOST||'127.0.0.1',()=>console.log('CINA
 
 function shutdown(){
   server.close();
+  encoder.stop();
   jobs.stop();
 }
 process.once('SIGTERM',shutdown);

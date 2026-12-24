@@ -91,7 +91,7 @@ export function createRankTransport(url, request = fetch, {
       if (!response.ok) {
         fault = response.status === 429 || response.status >= 500;
         await response.body?.cancel();
-        if(response.status===409&&path==='/v2/clips'&&payload?.index)
+        if(response.status===409&&(path==='/v2/clips'||path==='/v2/search')&&payload?.index)
           throw Object.assign(unavailable(),{indexChanged:true});
         throw unavailable();
       }
@@ -142,6 +142,7 @@ export function createRankTransport(url, request = fetch, {
         && ['/v2/movies', '/v2/clips', '/v2/discovery', '/v2/draft', '/v2/brief-lexicon'].every(available);
       return {ready, ...(ready&&data?.scenePreview===true?{scenePreview:true}:{}),
         ...(ready&&data?.profileOnly===true?{profileOnly:true}:{}),
+        ...(ready&&engines.search==='cinatra-core/search-v1'&&available('/v2/search')?{search:true}:{}),
         ...(data?.sceneIndex?.revision?{sceneIndex:data.sceneIndex}:{}), orderPreview: ready && data?.movies?.learned === true
         && engines.exampleProfiles === 'cinatra-core/example-profiles-v1'
         && available('/v2/example-profiles') && available('/v2/movies/learned')};

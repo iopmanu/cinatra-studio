@@ -121,7 +121,7 @@ export function createRanker(url,request=fetch){
     return {...transport.state(),...(profileOnly?{profileOnly:true}:{}),...(handle?{indexedScenes:active?handle.size:0}:{})};
   }
   function invoke(path,payload,validate){
-    const engine={'/v2/movies':'cinatra-core/movies-v2','/v2/draft':'cinatra-core/draft-v1',
+    const engine={'/v2/search':'cinatra-core/search-v1','/v2/movies':'cinatra-core/movies-v2','/v2/draft':'cinatra-core/draft-v1',
       [learnedPath]:'cinatra-core/movies-learned-v1','/v2/discovery':'cinatra-core/discovery-v1',
       '/v2/clips':'cinatra-core/scenes-v2'}[path];
     return transport.invoke(path,payload,result=>{
@@ -263,6 +263,28 @@ export function createRanker(url,request=fetch){
     }
     return invoke('/v2/clips',input,validate);
   }
+  async function search(input){
+    const candidates=input.candidates;
+    const selection=active&&projectSelection(handle,candidates,originals);
+    const ids=new Set(candidates.map(row=>row.id));
+    const validate=result=>{
+      requireReply(typeof result.more==='boolean'&&result.items.length<=input.limit&&(!result.more||result.items.length===input.limit));
+      let previous=Infinity;
+      for(const hit of result.items){
+        requireReply(hit&&ids.delete(hit.id)&&Number.isFinite(hit.score)&&Math.abs(hit.score)<=1
+          &&Number.isFinite(hit.evidence)&&Math.abs(hit.evidence)<=1&&hit.evidence<=previous);
+        previous=hit.evidence;
+      }
+    };
+    if(selection){
+      try{return await invoke('/v2/search',{...input,...selection},validate)}
+      catch(error){
+        if(!error.indexChanged)throw error;
+        active=false;
+      }
+    }
+    return invoke('/v2/search',input,validate);
+  }
   async function draft(payload){
     return invoke('/v2/draft',payload,r=>{
       requireReply(r.items.length===3&&r.targetMs===payload.targetMs);
@@ -303,5 +325,5 @@ export function createRanker(url,request=fetch){
     const {signals,ageSeconds,gapSeconds}=(await examples)[profile];
     return {signals:signals.map(({id,weight})=>({id,weight})),ageSeconds,gapSeconds};
   }
-  return {lexicon,exampleProfile,source,lookupMovies,movies,learned,scenes,draft,discover,health,state,mountLibrary};
+  return {lexicon,exampleProfile,source,lookupMovies,movies,learned,scenes,search,draft,discover,health,state,mountLibrary};
 }

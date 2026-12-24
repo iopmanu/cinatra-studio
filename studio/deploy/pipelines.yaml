@@ -1,4 +1,4 @@
-# Optional operator-owned override. Supply all seven .pbtxt files.
+# Optional operator-owned override. Supply the complete .pbtxt directory.
 services:
   ranker:
     environment:
