@@ -1,3 +1,5 @@
+import {trackFeed} from './engagement.js';
+
 const $ = selector => document.querySelector(selector);
 const feed = $('#feed');
 const template = $('#card-template');
@@ -29,6 +31,10 @@ let manualOnly = false;
 let queuedSteps = 0;
 let targetClip = null;
 const usedCursors = new Set();
+const engagementPath = '/api/feed/engagement';
+const engagement = trackFeed(feed, () => !busy && !changing && !targetClip, body =>
+  api(engagementPath, {method: 'POST', keepalive: true, signal: AbortSignal.timeout(3000),
+    headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}));
 const filmKey = clip => clip.filmKey || (clip.movieId ? 'movie:' + clip.movieId : 'file:' + clip.jobId);
 const plural = new Intl.PluralRules('ru');
 const total = (n, forms) => n + ' ' + forms[plural.select(n)];
@@ -135,12 +141,12 @@ function cancelPage() {
 
 // Serialize clicks with the next refresh. A reaction supersedes the opposite
 // reaction on the server, so switching takes a single write.
-function record({ jobId, id: clipId }, type) {
+function record({ jobId, id: clipId, display }, type) {
   pending = pending.then(async () => {
     await api('/api/events', {
       method: 'POST', keepalive: true,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jobId, clipId, type }),
+      body: JSON.stringify({ jobId, clipId, type, display: ['select', 'deselect', 'dislike'].includes(type) ? display : undefined }),
     });
     $('#refresh').classList.add('changed');
     return true;
@@ -294,6 +300,12 @@ function renderCard(clip, index, count, compare) {
     find('h2').append(link);
   } else find('h2').textContent = movie;
   find('.source span').textContent = title + (clip.features?.hasAudio === false ? ' · Без звука' : '');
+  if (clip.exploration === true) {
+    const tag = document.createElement('span');
+    tag.className = 'exploration';
+    tag.textContent = 'Открытие';
+    find('.source').append(tag);
+  }
   find('video').setAttribute('aria-label', movie + ' · ' + title);
   setCounter(card, index, count);
   const prior = positions.get(key(clip));
@@ -335,6 +347,7 @@ function renderCard(clip, index, count, compare) {
   attribution(find('.credit'), clip);
   reactions(card, clip);
   player(card, clip);
+  engagement.bind(card, clip);
   return card;
 }
 
@@ -381,6 +394,7 @@ function updateNav() {
     (visibleCard?.isConnected ? visibleCard : feed.firstElementChild);
   if (card !== visibleCard) {
     visibleCard?.removeAttribute('aria-current');
+    engagement.activate(card);
     visibleCard = card;
     if (card) {
       card.setAttribute('aria-current', 'true');
@@ -466,6 +480,7 @@ function state(title, message = '', loading = false) {
 }
 
 function clearFeed() {
+  engagement.activate(null);
   nearby.disconnect();
   playing.disconnect();
   for (const card of feed.children) card.release?.();
@@ -629,7 +644,7 @@ function focusCurrent() {
 
 function setChanging(value) {
   changing = value;
-  for (const button of document.querySelectorAll('#refresh,#history,#restore-empty,#undo,.reactions button')) {
+  for (const button of document.querySelectorAll('#refresh,#history,#stats,#restore-empty,#undo,.reactions button')) {
     button.disabled = value;
   }
 }
@@ -710,15 +725,16 @@ async function reload(reset = false, restored = null) {
   const requestedClip = filterJob && !reset && (visibleCard?.dataset.id || query.get('clip'));
   cancelPage();
   pagination.hidden = true;
-  busy = feed.inert = $('#refresh').disabled = $('#history').disabled = $('#restore-empty').disabled = true;
+  busy = feed.inert = $('#refresh').disabled = $('#history').disabled = $('#stats').disabled = $('#restore-empty').disabled = true;
   feed.setAttribute('aria-busy', 'true');
   toast('');
   pauseOthers();
   let cleared = false;
   try {
-    await pending;
+    await Promise.all([pending, engagement.flush()]);
     if (reset) {
       await api('/api/events', { method: 'DELETE' });
+      engagement.reset();
       cleared = true;
       historyCount = 0;
       lastMarked = null;
@@ -771,7 +787,7 @@ async function reload(reset = false, restored = null) {
     }
     return false;
   } finally {
-    busy = feed.inert = $('#refresh').disabled = $('#history').disabled = $('#restore-empty').disabled = false;
+    busy = feed.inert = $('#refresh').disabled = $('#history').disabled = $('#stats').disabled = $('#restore-empty').disabled = false;
     feed.setAttribute('aria-busy', 'false');
     updateNav();
   }
@@ -877,6 +893,61 @@ function showFunnel() {
 
 $('#close-funnel').onclick = () => $('#funnel').close();
 $('#empty-funnel').onclick = showFunnel;
+
+async function showStats() {
+  if (busy || changing) return;
+  pauseOthers();
+  const dialog = $('#stats-dialog');
+  const status = $('#stats-status');
+  $('#stats-scope').hidden = !filterJob;
+  $('#stats-help').open = false;
+  $('#stats-content').hidden = true;
+  status.textContent = 'Собираем статистику…';
+  dialog.showModal();
+  dialog.scrollTop = 0;
+  try {
+    const [saved] = await Promise.all([engagement.flush(), pending]);
+    const data = await (await api(engagementPath)).json();
+    if (!dialog.open) return;
+    if (!data.impressions) {
+      status.textContent = filterJob ? 'Показов в общей ленте пока нет.' :
+        saved ? 'Показов пока нет. Остановитесь на сцене на секунду, чтобы её учесть.' :
+        'Пока нет сохранённых показов. Обновите ленту и проверьте подключение.';
+      return;
+    }
+    status.textContent = saved ? '' : 'Часть показов не сохранилась. Обновите ленту, чтобы продолжить сбор.';
+    const seconds = Math.floor(data.activeMs / 1000);
+    $('#stats-active').textContent = seconds >= 60 ? number.format(Math.floor(seconds / 60)) + ' мин ' + seconds % 60 + ' с' :
+      seconds === 0 && data.activeMs > 0 ? '< 1 с' : seconds + ' с';
+    $('#stats-coverage').textContent = data.meanCoverage == null ? '—' : Math.round(100 * data.meanCoverage) + '%';
+    const rows = $('#stats-rows');
+    rows.replaceChildren();
+    for (const [label, value] of [
+      ['Показы', data.impressions], ['Запуски', data.starts], ['Просмотрено от половины', data.qualified],
+      ['Досмотры', data.completed], ['Ранние пропуски', data.skipped], ['Показы с реакцией', data.interacted]
+    ]) {
+      const key = document.createElement('dt');
+      const count = document.createElement('dd');
+      key.textContent = label;
+      count.textContent = number.format(value);
+      rows.append(key, count);
+    }
+    let classified = 0;
+    for (const row of document.querySelectorAll('#stats-segments tbody tr')) {
+      const segment = data.segments[row.dataset.segment];
+      classified += segment.impressions;
+      row.cells[1].textContent = number.format(segment.impressions);
+      row.cells[2].textContent = number.format(segment.starts);
+      row.cells[3].textContent = segment.completionRate == null ? '—' : Math.round(100 * segment.completionRate) + '%';
+    }
+    $('#stats-unclassified').hidden = classified === data.impressions;
+    $('#stats-content').hidden = false;
+  } catch {
+    status.textContent = 'Не удалось получить данные. Откройте статистику ещё раз.';
+  }
+}
+$('#stats').onclick = showStats;
+$('#close-stats').onclick = () => $('#stats-dialog').close();
 
 function showHistory() {
   if (busy || changing) return;

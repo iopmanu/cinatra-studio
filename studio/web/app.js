@@ -508,7 +508,8 @@ async function start(useDemo = false) {
         ? failure('Статус обработки и удаление файлов доступны в разделе «Мои видео».','Пока нет готовых сцен')
         : failure('Нажмите «Загрузить видео» и выберите ролик от 6 секунд до 3 минут.','Откройте первое видео');
     }
-    await loadProject(chosen);
+    const personal = !training && !useDemo && params.get('mode') === 'feed';
+    await loadProject(chosen, personal ? 'feed' : 'editor');
     if(requested&&requested!==chosen.id)speak('Это видео недоступно. Открыт пример.');
   } catch (error) { failure(error.message); }
 }

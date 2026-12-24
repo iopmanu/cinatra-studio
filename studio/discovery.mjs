@@ -1,4 +1,4 @@
-import {filmKey,visibleScenes} from './visibility.mjs';
+import {allows,filmKey,visibleScenes} from './visibility.mjs';
 import {candidate,reviewSignals} from './ranker.mjs';
 import {observations} from './catalog.mjs';
 import {MAX_EXCLUSIONS} from './pages.mjs';
@@ -10,7 +10,17 @@ const ensure=(value,status=503)=>{
 
 // A request-scoped snapshot. Only accessible footage contributes features or poster URLs.
 // The global and playable lanes share the full profile but use different candidate sets.
-export function createDiscovery({client,visibility,history,manual,load}){
+export function createDiscovery({client,visibility,history,manual,load,engagement=()=>[]}){
+  function watchHistory(owner,jobs){
+    const grants=new Map(jobs.map(j=>[j.id,j]));
+    const now=Date.now();
+    return engagement(owner).flatMap(({jobId,clipId,watchFraction,skipped,at})=>{
+      const job=grants.get(jobId);
+      if(!job||!allows(job,clipId))return [];
+      return [{id:jobId+':'+clipId,movieId:job.sourceId||null,fraction:watchFraction,
+        skipped,ageSec:Math.max(0,Math.floor((now-at)/1000))}];
+    });
+  }
   async function snapshot(owner,{personal=true,mixed=false,focus=null,paging}={}){
     const events=history(owner),votes=manual(owner);
     const recent=personal?events:[];
@@ -19,6 +29,7 @@ export function createDiscovery({client,visibility,history,manual,load}){
     const hidden=new Set(hiddenFilms.map(f=>f.filmKey));
     let jobs=visibility.library(owner,mixed);
     if(focus)jobs=[...jobs.filter(j=>j.id!==focus.id),focus];
+    const watches=watchHistory(owner,jobs);
     const grants=new Map(jobs.map(j=>[j.id,j]));
     const actions=observations(events,grants);
     // Hidden films may contribute a past reaction, so retain their grants too.
@@ -29,7 +40,7 @@ export function createDiscovery({client,visibility,history,manual,load}){
     const fetchPage=({query='',genre='',offset=0,limit=60,onlyClips=false,channel}={})=>client.movies({
       query,genre,offset,limit,mode,signals,channel,eligibleIds:onlyClips?eligible:undefined});
     const {head:global,playable,movieOrder,items:signals}=await client.discover({
-      mode,votes:votes.map(({id,weight})=>({id,weight})),events:actions,eligible
+      mode,votes:votes.map(({id,weight})=>({id,weight})),events:actions,eligible,...(watches.length?{watches}:{})
     });
     checkGrants();
     const metadata=client.lookupMovies([...eligible,...signals.map(s=>s.id)]);
@@ -49,7 +60,7 @@ export function createDiscovery({client,visibility,history,manual,load}){
       // Hidden jobs are already absent from the candidates. Pass the current
       // block list too, never the cursor, viewer identity or authorization.
       const window=paging?{...paging,blockedGroups:[...hidden].slice(0,MAX_EXCLUSIONS),focus:focus?.id??null}:undefined;
-      const ranked=await rankClips(jobs,'feed',films,recent,preferences,movieOrder,[],window);
+      const ranked=await rankClips(jobs,'feed',films,recent,preferences,movieOrder,[],window,personal?watches:[]);
       checkGrants();
       if(mixed){
         hiddenFilms=visibility.hidden(owner);
@@ -78,7 +89,7 @@ export function createDiscovery({client,visibility,history,manual,load}){
     return {page,rank,metadata,signals,checkGrants};
   }
 
-  async function rankClips(jobs,mode,films,recent,preferences,movieOrder,context=[],page){
+  async function rankClips(jobs,mode,films,recent,preferences,movieOrder,context=[],page,watches=[]){
     const mapping=new Map(),models=new Set(),input=[];
     for (const original of jobs){
       const film=films.get(original.sourceId);
@@ -94,7 +105,7 @@ export function createDiscovery({client,visibility,history,manual,load}){
     const empty={sources:[],selected:0,shortlist:0,finalists:0};
     if(!input.length)return {clips:[],model:'',engine:'',slate:empty,sources:new Map(),historyUsed:0,
       page:page?{total:0,hasMore:false}:undefined};
-    const result=await client.scenes(mode,input,recent,preferences,{movieOrder,context,page});
+    const result=await client.scenes(mode,input,recent,preferences,{movieOrder,context,page,...(watches.length?{watches}:{})});
     const slate=result.slate??empty;
     const sources=new Map(slate.sources.map((s,i)=>[s.key,{sourceRank:i+1,sourceReason:s.reason}]));
     const positions=new Map();
@@ -105,19 +116,19 @@ export function createDiscovery({client,visibility,history,manual,load}){
       const key=filmKey(prior.job);
       positions.set(key,(positions.get(key)??0)+1);
     }
-    const clips=result.items.map(({id,score,reason,affinity,seen,selected,disliked,appeal})=>{
+    const clips=result.items.map(({id,score,reason,affinity,seen,selected,disliked,appeal,exploration})=>{
       const {job,features,c}=mapping.get(id);
       const src='/media/'+job.id+'/'+c.id,key=filmKey(job);
       const sceneRank=(positions.get(key)??0)+1;
       positions.set(key,sceneRank);
       if(mode==='feed')ensure(sources.has(key));
       return {id:c.id,start:c.start,end:c.end,quality:c.quality,appeal:appeal??c.appeal,sourceScore:features.sourceScore,
-        selected,disliked,affinity,seen,shared:!!job.shared,filmKey:key,jobId:job.id,jobTitle:job.title,movieId:features.movieId,
+        selected,disliked,affinity,seen,...(typeof exploration==='boolean'?{exploration}:{}),shared:!!job.shared,filmKey:key,jobId:job.id,jobTitle:job.title,movieId:features.movieId,
         credit:job.credit||null,url:job.url||null,title:c.title,reason:c.reason,features:c.features,
         score,rankReason:reason,src:src+'.mp4',poster:src+'.jpg',sceneRank,...sources.get(key)};
     });
     return {model:[...models].join(', '),engine:result.engine,clips,slate,sources,page:result.page,
-      historyUsed:recent.filter(e=>mapping.has(e.jobId+':'+e.clipId)).length};
+      historyUsed:recent.filter(e=>mapping.has(e.jobId+':'+e.clipId)).length+watches.filter(e=>mapping.has(e.id)).length};
   }
 
   async function catalog(owner,filters){
@@ -148,14 +159,15 @@ export function createDiscovery({client,visibility,history,manual,load}){
     const jobs=all.filter(j=>j.sourceId===movieId);
     if(!jobs.length)return {movieId,clips:[],personalized:false};
     const recent=personal?history(owner):[],opinions=personal?manual(owner):[];
-    const watched=new Set(recent.map(e=>e.jobId+':'+e.clipId));
+    const watches=personal?watchHistory(owner,all):[];
+    const watched=new Set([...recent.map(e=>e.jobId+':'+e.clipId),...watches.map(e=>e.id)]);
     const rated=new Set(opinions.map(m=>m.id));
     const films=new Map((await client.lookupMovies([movieId,...rated])).map(m=>[m.id,m]));
     const preferences=opinions.map(({id,weight})=>({id,weight,genres:films.get(id)?.genres??[]}));
     // Send only reference descriptors. Core chooses the examples whose vectors are needed.
     const examples=new Map();
     for(const j of all){
-      if(j.sourceId===movieId||!visibility.current(j,owner)||(!rated.has(j.sourceId)&&!recent.some(e=>e.jobId===j.id)))continue;
+      if(j.sourceId===movieId||!visibility.current(j,owner)||(!rated.has(j.sourceId)&&!recent.some(e=>e.jobId===j.id)&&!watches.some(e=>e.id.startsWith(j.id+':'))))continue;
       for(const c of visibleScenes(j,load(j.id))){
         const id=j.id+':'+c.id;
         if(watched.has(id)||rated.has(j.sourceId))examples.set(id,{job:j,c});
@@ -164,7 +176,7 @@ export function createDiscovery({client,visibility,history,manual,load}){
     const context=new Map(),referencesUsed=new Set();
     if(examples.size){
       const {references}=await client.discover({mode:'gallery',votes:opinions.map(({id,weight})=>({id,weight})),
-        watched:[...watched].filter(id=>examples.has(id)),examples:[...examples].map(([id,{job,c}])=>
+        watched:[...watched].filter(id=>examples.has(id)).slice(0,80),examples:[...examples].map(([id,{job,c}])=>
           ({id,movieId:job.sourceId||null,...reviewSignals(c)}))});
       for(const id of references){
         const {job,c}=examples.get(id);
@@ -174,7 +186,7 @@ export function createDiscovery({client,visibility,history,manual,load}){
       }
     }
     ensure(jobs.every(j=>visibility.current(j,owner)),409);
-    const result=await rankClips(jobs,'feed',films,recent,preferences,[movieId],[...context.values()]);
+    const result=await rankClips(jobs,'feed',films,recent,preferences,[movieId],[...context.values()],undefined,watches);
     ensure([...jobs,...referencesUsed].every(j=>visibility.current(j,owner)),409);
     return {movieId,clips:result.clips,personalized:personal&&!!(result.historyUsed||result.clips.some(c=>c.affinity!==0))};
   }

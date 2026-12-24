@@ -25,7 +25,7 @@ def run(base):
     def reset():
         a.call('/api/movies/signals','DELETE')
     start=films()
-    check('ML latest-small and v2',start['engine']=='cinatra-core/movies-v2' and start['catalogSize']==9742 and start['ratingCount']==100836)
+    check('ML latest-small and v2',start['engine']=='cinatra-core/movies-v2' and start['catalogSize'] in (9742,62711) and start['ratingCount']==100836)
     check('Cold-start equals neutral order',not start['profile'] and ids(start)==ids(films(mode='popular')))
     check('Pagination, distinct IDs',len(set(ids(start)+ids(films(params='&offset=10'))))==20)
     check('Russian, original title and ID',all(ids(films(params='&q='+quote(q)))[0]=='2571' for q in ('Матрица','Матр','Matrix','2571')))
@@ -54,14 +54,14 @@ def run(base):
           and films(params=only+'&q='+quote('Матрица'))['total']==0)
     comedy=films(params=only+'&genre=Comedy')
     check('Playable genre filter',comedy['items'] and all(m['id'] in linked and 'Comedy' in m['genres'] for m in comedy['items']))
-    check('Film gallery only includes its own material',len(a.call('/api/movies/80834/clips')['clips'])==10
+    check('Film gallery only includes its own material',len(a.call('/api/movies/80834/clips')['clips'])==linked['80834']['count']>=10
           and a.call('/api/movies/2571/clips')['clips']==[])
     check('Raw embeddings never returned',all('Embedding' not in str(c) for c in initial))
     detail='/api/movies/80834/clips'
     gallery=lambda c=a, suffix='': c.call(detail+suffix)['clips']
     before=gallery()
     opening=a.call('/api/feed')['funnel']
-    check('Funnel counts match the actual catalog',opening['catalogSize']==9742 and opening['films']==len({c['filmKey'] for c in initial})
+    check('Funnel counts match the actual catalog',opening['catalogSize']==start['catalogSize'] and opening['films']==len({c['filmKey'] for c in initial})
           and opening['scenes']==len(initial) and opening['shortlist']==12
           and opening['finalists']==36 and opening['selected']==10)
     def shelf(data):
@@ -72,7 +72,7 @@ def run(base):
         vote('968',1)
         horror=films()
         retrieval=horror['retrieval']
-        check('Distinct personal retrieval sources',retrieval['ranked']==60<retrieval['pool']<retrieval['eligible']==9741
+        check('Distinct personal retrieval sources',retrieval['ranked']==60<retrieval['pool']<retrieval['eligible']==start['catalogSize']-1
               and {'genre','popular','discovery','ease','collaborative'} <= {row['id'] for row in retrieval['channels']})
         check('Video shelf changes and respects manual preference',shelf(horror)!=shelf(start) and position(horror,'night')<position(start,'night'))
         personal=gallery()

@@ -118,7 +118,7 @@ def timeline(folder):
     data = json.loads(manifest.read_text(encoding="utf-8"))
     duration = milliseconds(data["duration"])
     clips = data["clips"]
-    if not isinstance(clips, list) or not 1 <= len(clips) <= 12:
+    if not isinstance(clips, list) or not 1 <= len(clips) <= 24:
         raise ValueError("Нет списка сцен.")
     spans = []
     seen = set()

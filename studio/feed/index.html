@@ -33,6 +33,10 @@
         </div>
       </div>
       <div class="header-actions">
+        <button id="stats" disabled aria-label="Моя статистика ленты" title="Моя статистика ленты" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M6 16v-5m6 5V4m6 12V8"/></svg>
+          <span>Статистика</span>
+        </button>
         <button id="history" disabled title="История клипов" aria-label="История клипов" aria-haspopup="dialog">
           <svg viewBox="0 0 24 24"><path d="M3 9a9 9 0 1 1 1 8M3 3v6h6m3-2v5l3 2"/></svg>
           <span>История</span>
@@ -124,6 +128,42 @@
     </article>
   </template>
   <span hidden id="hide-hint">Скрыть все клипы этого фильма на 7 дней. Отменить можно в истории.</span>
+  <dialog id="stats-dialog" aria-labelledby="stats-title">
+    <div class="funnel-head">
+      <h2 id="stats-title">Моя лента</h2>
+      <button id="close-stats" aria-label="Закрыть статистику" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M6 18 18 6"/></svg>
+      </button>
+    </div>
+    <p class="stats-period">За 7 дней · Только в этом браузере</p>
+    <p id="stats-scope" hidden>Здесь учитываются только показы в <a href="/feed/"><u>общей ленте</u></a>. Просмотры на странице фильма в эту сводку не входят.</p>
+    <p id="stats-status" role="status"></p>
+    <div id="stats-content" hidden>
+      <div class="stats-primary">
+        <div><strong id="stats-active"></strong><span>Время просмотра</span></div>
+        <div><strong id="stats-coverage"></strong><span>В среднем просмотрено</span></div>
+      </div>
+      <dl id="stats-rows"></dl>
+      <table id="stats-segments" aria-describedby="stats-basis">
+        <thead>
+          <tr><th scope="col">Подборка</th><th scope="col">Показы</th><th scope="col">Запуски</th><th scope="col">Досмотры</th></tr>
+        </thead>
+        <tbody>
+          <tr data-segment="exploration"><th scope="row">Открытия</th><td></td><td></td><td></td></tr>
+          <tr data-segment="other"><th scope="row">Остальная лента</th><td></td><td></td><td></td></tr>
+        </tbody>
+      </table>
+      <p id="stats-basis">Доля досмотров считается от запусков. Прочерк означает, что запусков пока нет.</p>
+      <p id="stats-unclassified" hidden>Показы без данных о подборке учтены только в общей сводке.</p>
+    </div>
+    <details id="stats-help">
+      <summary>Как считаем <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <p>Показ засчитывается один раз на карточку, когда видно хотя бы 60% видео в течение секунды. Учитываем только общую ленту.</p>
+      <p>Время идёт при воспроизведении на активной вкладке. Прокрутка, перемотка и паузы исключаются. Средняя доля считается по запущенным сценам, повторы одного участка долю не увеличивают.</p>
+      <p>Ранний пропуск — переход к другой сцене после запуска, если просмотрено меньше 2 секунд и меньше четверти сцены. Досмотр начинается с 90%. Реакции включают «Интересно», снятие отметки и «Меньше такого».</p>
+      <p>Храним данные до 7 дней. Сброс в разделе «История» удаляет и эту статистику.</p>
+    </details>
+  </dialog>
   <dialog id="history-dialog" aria-labelledby="privacy-title">
     <h2 id="privacy-title">История клипов</h2>
     <section id="hidden-films" aria-labelledby="hidden-title">
@@ -135,10 +175,10 @@
     <details id="history-details">
       <summary>Как меняется лента <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
       <p id="history-count"></p>
-      <p>Просмотры, досмотры, отметки «Интересно» и оценки в каталоге влияют на порядок сцен. Прокрутка не учитывается. Нажмите «Обновить ленту», чтобы пересчитать порядок.</p>
+      <p>Просмотры, досмотры, отметки «Интересно» и оценки в каталоге влияют на порядок сцен. Если запустить сцену и быстро пролистнуть её, это может считаться ранним пропуском. Нажмите «Обновить ленту», чтобы пересчитать порядок.</p>
       <p>Сервер хранит действия этого браузера до семи дней.</p>
     </details>
-    <p class="notice">Сброс вернёт все фильмы и удалит историю клипов. Оценки в каталоге сохранятся.</p>
+    <p class="notice">Сброс вернёт все фильмы и удалит историю клипов и статистику ленты. Оценки в каталоге сохранятся.</p>
     <div class="dialog-actions">
       <button id="reset">Сбросить историю</button>
       <button id="close" autofocus>Закрыть</button>
@@ -174,12 +214,13 @@
           <summary>Что влияет на место
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </summary>
-          <p>Выше ставим непросмотренные сцены. Фильмы с вашей отрицательной оценкой идут ниже. Внутри одной группы порядок зависит от трёх оценок.</p>
+          <p>Выше ставим непросмотренные сцены. Фильмы с вашей отрицательной оценкой идут ниже. Для начала ленты сравниваем сцены одного приоритета по трём оценкам.</p>
           <ul>
             <li>Сама сцена <b>50%</b></li>
             <li>Фильм <b>35%</b></li>
             <li>Средняя оценка лучших сцен фильма <b>15%</b></li>
           </ul>
+          <p>Часть мест в ленте отводим под «Открытия» — сцены из фильмов, которые вам недавно не показывали. Поэтому «Открытие» может опередить сцену с более высокой оценкой.</p>
         </details>
         <p id="selection-note"></p>
       </section>

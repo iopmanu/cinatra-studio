@@ -144,6 +144,8 @@ nav .feed-size { display: none }
 .meta { grid-area: info; align-self: center; min-width: 0 }
 .source { color: var(--muted); font-weight: 550; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere }
 .source svg { color: var(--lime) }
+.source .exploration { flex: none; color: var(--lime); font-size: 12px; border-radius: 5px;
+  background: #d0fa7214; padding: 2px 7px }
 .meta h2 a { color:inherit; text-decoration:none }
 .meta h2 a svg { width:.65em; height:.65em; margin-left:.12em; color:var(--lime,#c9fc60); transform:rotate(-45deg); vertical-align:baseline }
 .meta h2 a:hover, .meta h2 a:focus-visible { text-decoration:underline; text-underline-offset:.13em }
@@ -354,4 +356,47 @@ dialog .notice { color: var(--light) }
 }
 @media (max-width: 345px) {
   .open-funnel svg { display: none }
+}
+
+#stats { background: transparent; border-color: transparent; color: var(--muted); padding-inline: 8px }
+#stats:hover { color: var(--lime) }
+#stats-dialog { max-height: 90dvh; overscroll-behavior: contain }
+#close-stats { width: 40px; height: 40px; border-radius: 50%; padding: 0 }
+#stats-dialog .stats-period { margin-top: 4px; font-size: 13px }
+.stats-primary { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-block: 20px;
+  padding-block: 18px; border-block: 1px solid var(--rim) }
+.stats-primary strong { display: block; font-size: clamp(20px,5vw,26px); color: var(--lime); letter-spacing: -.04em }
+.stats-primary span { font-size: 13px; color: var(--muted) }
+#stats-rows { display: grid; grid-template-columns: 1fr auto; gap: 10px }
+#stats-rows dd { font-weight: 650; text-align: right; margin: 0; font-variant-numeric: tabular-nums }
+#stats-segments { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums }
+#stats-segments :is(th,td) { text-align: right; padding: 5px 0 5px 6px }
+#stats-segments th { font-weight: 550 }
+#stats-segments th:first-child { text-align: left; padding-left: 0 }
+#stats-segments thead th { padding-top: 12px; border-top: 1px solid var(--rim); color: var(--muted) }
+#stats-basis,#stats-unclassified { margin-top: 6px; font-size: 12px }
+@media (max-width: 390px) {
+  #stats-segments { font-size: 12px }
+  #stats-segments :is(th,td) { padding-left: 4px }
+  .source { gap: 6px }
+}
+#stats-help { margin-top: 16px; font-size: 13px; border-top: 1px solid var(--rim); padding-top: 8px }
+#stats-help summary { min-height: 40px; color: var(--muted) }
+#stats-help p { margin-top: 8px }
+@media (max-width: 1400px) {
+  #stats span { display: none }
+  #stats { min-width: 36px }
+}
+@media (max-width: 900px) {
+  #history span { display: none }
+  .header-actions { gap: 1px }
+}
+@media (max-width: 450px) {
+  #refresh span { display: none }
+  #refresh { width: 42px }
+}
+@media (max-width: 355px) {
+  .bar { gap: 6px }
+  .tabs { gap: 10px }
+  #stats,#history { min-width: 32px; padding-inline: 6px }
 }

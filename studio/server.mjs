@@ -12,6 +12,8 @@ import {speechEnabled,transcribe} from './speech.mjs';
 import {renderPromo} from './promo.mjs';
 import {createRanker} from './ranker.mjs';
 import {createOrderPreview} from './learned.mjs';
+import {createEngagement} from './engagement.mjs';
+import {readManifest} from './manifest.mjs';
 import {createFeedPages} from './pages.mjs';
 import {eventTypes,activeSelections,MAX_MOVIE_SIGNALS,movieChannel} from './catalog.mjs';
 
@@ -21,19 +23,8 @@ const demo=resolve(env.STUDIO_DEMO || join(base,'demo'));
 const rank=env.RANK_URL || 'http://127.0.0.1:8791';
 const client=createRanker(rank);
 const library=resolve(env.STUDIO_SHOWCASE||join(base,'showcase'));
-const samples=new Map();
 const manifest=join(library,'manifest.json');
-if(existsSync(manifest)){
-  const items=JSON.parse(readFileSync(manifest,'utf8'));
-  if(!Array.isArray(items)||items.length>50)throw new Error('Bad sample manifest');
-  for(const m of items){
-    if(!/^[a-z][a-z0-9-]{0,30}$/.test(m.id)||m.id==='demo'||samples.has(m.id)
-       ||(m.sourceId!=null&&!/^[1-9][0-9]{0,9}$/.test(m.sourceId))||!m.title||!m.credit||!/^https:\/\//.test(m.url))
-      throw new Error('Invalid film manifest entry');
-    samples.set(m.id,{id:m.id,title:m.title,description:m.description,studioOnly:m.studioOnly===true,sourceId:m.sourceId?String(m.sourceId):null,
-      credit:m.credit,url:m.url,demo:true,status:'ready',progress:100});
-  }
-}
+const samples=readManifest(existsSync(manifest)?JSON.parse(readFileSync(manifest,'utf8')):[]);
 const day=86400000, maxBytes=80*1024*1024;
 mkdirSync(storage,{recursive:true,mode:0o700});
 const db=new DatabaseSync(join(storage,'studio.sqlite'));
@@ -59,7 +50,7 @@ for(const [id,meta] of samples){
 }
 function load(id) {
   if (!analyses.has(id)) {
-    if (analyses.size>=64) analyses.delete(analyses.keys().next().value);
+    if (analyses.size>=192) analyses.delete(analyses.keys().next().value);
     analyses.set(id,JSON.parse(readFileSync(join(folder(id),'analysis.json'),'utf8')));
   }
   return analyses.get(id);
@@ -77,15 +68,18 @@ function examples(){
 }
 const visibility=createVisibility(db,examples,{delayMs:Number(env.PUBLICATION_DELAY_MS||60000)});
 const {getJob,listJobs,viewerJob}=visibility;
+const views=createEngagement(db,{viewerJob,load});
 function purge(id) {
   analyses.delete(id);
   visibility.drop(id);
+  views.drop(id);
   query('DELETE FROM events WHERE jobId=?').run(id);
   query('DELETE FROM jobs WHERE id=?').run(id);
   rmSync(folder(id),{recursive:true,force:true});
 }
 function expire(){
   visibility.expire();
+  views.expire();
   const now=Date.now();
   for(const {id} of query('SELECT id FROM jobs WHERE at<?').all(now-day))purge(id);
   query('DELETE FROM events WHERE at<?').run(now-7*day);
@@ -152,7 +146,7 @@ function manual(owner){
   return query('SELECT movie AS id,weight FROM opinions WHERE owner=? AND at>? ORDER BY at DESC,rowid DESC LIMIT ?')
     .all(owner,Date.now()-7*day,MAX_MOVIE_SIGNALS);
 }
-const discovery=createDiscovery({client,visibility,history,manual,load});
+const discovery=createDiscovery({client,visibility,history,manual,load,engagement:views.history});
 const feedPages=createFeedPages();
 function feed(owner,params,job=null){
   return feedPages(owner,job?.id??null,params,page=>discovery.feed(owner,job,page));
@@ -161,7 +155,7 @@ async function discover(owner,params){
   const genre=cleanText(params.get('genre'),40),search=cleanText(params.get('q'),100);
   const mode=params.get('mode')??'personal',limit=Number(params.get('limit')??24),offset=Number(params.get('offset')??0);
   ensure(['personal','popular'].includes(mode)&&Number.isInteger(limit)&&limit>=1&&limit<=60
-    &&Number.isInteger(offset)&&offset>=0&&offset<=10000,400,'Проверьте режим и размер страницы.');
+    &&Number.isInteger(offset)&&offset>=0&&offset<=100000,400,'Проверьте режим и размер страницы.');
   return discovery.catalog(owner,{query:search,genre,mode,limit,offset,channel:movieChannel(params),
     onlyClips:params.get('onlyClips')==='1'});
 }
@@ -278,13 +272,23 @@ const server=createServer(async(req,res)=>{
       try{
         query('DELETE FROM opinions WHERE owner=?').run(owner);
         visibility.reset(owner);
+        views.reset(owner);
         query('DELETE FROM events WHERE owner=?').run(owner);
         db.exec('COMMIT');
       }catch(e){db.exec('ROLLBACK');throw e}
       return reply({ok:true});
     }
     if(route==='/api/jobs' && read)return reply({jobs:listJobs(owner)});
-    if(route==='/api/feed'&&read)return reply(await feed(owner,url.searchParams));
+    if(route==='/api/feed'&&read){
+      const result=await feed(owner,url.searchParams);
+      if(result.page&&method==='GET')views.issue(owner,result.clips);
+      return reply(result);
+    }
+    if(route==='/api/feed/engagement'&&read)return reply(views.summary(owner));
+    if(route==='/api/feed/engagement'&&method==='POST'){
+      views.report(owner,await json(req,1024));
+      return reply({ok:true});
+    }
     if(route==='/api/feed/restore'&&method==='POST'){
       const {filmKey:key}=await json(req);
       visibility.restore(owner,key);
@@ -293,7 +297,9 @@ const server=createServer(async(req,res)=>{
     const publication=/^\/api\/jobs\/([a-z0-9-]+)\/publication$/.exec(route);
     if(publication&&['POST','DELETE'].includes(method)){
       const body=method==='POST'?await json(req):null;
-      return reply(visibility.changePublication(owner,publication[1],body,load));
+      const result=visibility.changePublication(owner,publication[1],body,load);
+      if(method==='DELETE')views.drop(publication[1]);
+      return reply(result);
     }
     if(route==='/api/jobs' && method==='POST')return reply(await upload(req,owner),202);
     const edit=/^\/api\/jobs\/([a-z0-9-]+)\/(draft|transcribe)$/.exec(route);
@@ -332,8 +338,13 @@ const server=createServer(async(req,res)=>{
       return reply(await (scoped?feed(owner,url.searchParams,job):discovery.editor(owner,job)));
     }
     if(route==='/api/events'&&method==='DELETE'){
-      visibility.reset(owner);
-      query('DELETE FROM events WHERE owner=?').run(owner);
+      db.exec('BEGIN');
+      try{
+        visibility.reset(owner);
+        views.reset(owner);
+        query('DELETE FROM events WHERE owner=?').run(owner);
+        db.exec('COMMIT');
+      }catch(e){db.exec('ROLLBACK');throw e}
       return reply({ok:true});
     }
     if((route==='/api/events'||route==='/api/feedback') && method==='POST'){
@@ -344,6 +355,7 @@ const server=createServer(async(req,res)=>{
         ensure(!job.shared||allows(job,b.clipId),404,'Нет доступа к клипу.');
         ensure(eventTypes.has(b.type)&&load(job.id).clips.some(c=>c.id===b.clipId),400,'Неизвестное событие или сцена.');
         visibility.record(owner,job,b.clipId,b.type);
+        views.action(owner,b);
       }else{
         ensure(['easy','medium','hard'].includes(b.difficulty),400,'Укажите сложность.');
         const n=activeSelections(history(owner),job.id);

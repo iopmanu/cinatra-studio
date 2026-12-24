@@ -63,7 +63,7 @@ def run(base, full=False):
     baseline = films()
     size = baseline["catalogSize"]
     check("Latest-small and two empty profiles",
-          size == baseline["total"] == 9742 and baseline["ratingCount"] == 100836
+          size == baseline["total"] in (9742,62711) and baseline["ratingCount"] == 100836
           and not opinions(baseline) and not opinions(films(other)))
     # The first votes are leaders without exclusions. An eviction is visible even
     # when the rest of the new recommendations happen to be far down the list.

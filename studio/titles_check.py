@@ -1,4 +1,4 @@
-"""Check title-based retrieval on an isolated Studio with MovieLens latest-small."""
+"""Check title-based retrieval on an isolated Studio with MovieLens latest-small and optional extended metadata."""
 
 import argparse
 import json
@@ -96,7 +96,7 @@ def run(base):
     cold = films()
     start = viewer.call("/api/feed")
     check("Cold recommendations have no title signal",
-          cold["catalogSize"] == cold["total"] == 9742 and cold["ratingCount"] == 100836
+          cold["catalogSize"] == cold["total"] in (9742,62711) and cold["ratingCount"] == 100836
           and not cold["profile"] and not channel(cold["retrieval"])
           and not channel(start["funnel"]) and bool(scenes(start)))
     check("Cold and popular order agree", ids(cold) == ids(films(mode="popular")))
@@ -108,7 +108,7 @@ def run(base):
         personal = films()
         stats = personal["retrieval"]
         check("Liking Toy Story activates title candidates",
-              channel(stats) > 0 and stats["eligible"] == personal["total"] == 9741)
+              channel(stats) > 0 and stats["eligible"] == personal["total"] == cold["catalogSize"] - 1)
         rows, matches = candidates(personal)
         check("Both sequels enter via titles and the liked film is excluded",
               SEQUELS <= matches.keys() and all(m["id"] != SEED for m in rows))
@@ -122,9 +122,12 @@ def run(base):
                   for key in ("catalogSize", "eligible", "pool", "ranked", "channels")))
         available = {j["sourceId"] for j in personal["showcase"] if j["sourceId"]}
         video = films(onlyClips=1)
+        playable = ids(video)
+        for offset in range(PAGE, video["total"], PAGE):
+            playable.extend(ids(films(onlyClips=1, offset=offset)))
         check("A related title cannot add unavailable films to the playable catalog",
-              0 < len(available) == video["total"] == len(video["items"])
-              and set(ids(video)) == available and available.isdisjoint(SEQUELS)
+              0 < len(available) == video["total"] == len(playable)
+              and set(playable) == available and available.isdisjoint(SEQUELS)
               and not channel(video["retrieval"]))
         check("The feed preserves all playable scenes and adds no duplicate footage",
               set(scenes(feed)) == set(scenes(start)) and len(scenes(feed)) == len(set(scenes(feed)))
@@ -182,8 +185,13 @@ def run(base):
               verify_sources(films(onlyClips=1), onlyClips=1)["eligible"] == len(available))
         check("Genre filters retain full channel membership within the genre",
               verify_sources(films(genre="Animation"), genre="Animation")["eligible"] < active["eligible"])
-        check("Popular browsing keeps the global cutoff",
-              verify_sources(films(mode="popular"), mode="popular")["pool"] == 120)
+        popular_stats = verify_sources(films(mode="popular"), mode="popular")
+        quotas = {"popular": 120}
+        if cold["catalogSize"] == 62711:
+            quotas["extended"] = 20
+        check("Popular browsing preserves the original quota and the extra film quota",
+              popular_stats["pool"] == sum(quotas.values())
+              and {c["id"]: c["count"] for c in popular_stats["channels"] if c["count"]} == quotas)
         check("Inactive channels return an empty page without fallback",
               films(mode="popular", channel="titles")["total"] == 0
               and films(mode="popular", channel="extension")["total"] == 0
