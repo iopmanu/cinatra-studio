@@ -2,10 +2,13 @@
 // grants, publications, uploads, filenames, notes and user events never enter it.
 import {createHash} from 'node:crypto';
 
+export const publicExample = job => job.demo === true && !job.private && !job.publication
+  && !job.shared && !job.allowed && !job.studioOnly;
+
 export function publicSnapshot(jobs, load, candidate) {
   const rows = [], offsets = new WeakMap(), seen = new Set();
   for (const job of jobs) {
-    if (!job.demo || job.private || job.publication || job.shared || job.allowed || job.studioOnly)
+    if (!publicExample(job))
       throw new Error('Only immutable demo jobs may be indexed');
     const analysis = load(job.id);
     for (const clip of analysis.clips) {

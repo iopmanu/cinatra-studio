@@ -65,10 +65,12 @@ function load(id) {
   }
   return analyses.get(id);
 }
+let demoRecord;
 function demoMeta(){
   if(!existsSync(join(demo,'analysis.json'))) return null;
+  if(demoRecord)return demoRecord;
   const m=load('demo');
-  return {id:'demo',title:env.DEMO_TITLE || 'Земля с орбиты',description:'Демонстрационный материал',demo:true,
+  return demoRecord={id:'demo',title:env.DEMO_TITLE || 'Земля с орбиты',description:'Демонстрационный материал',demo:true,
     credit:'Съёмка с МКС · Earth Science and Remote Sensing Unit, NASA Johnson Space Center',url:'https://eol.jsc.nasa.gov/',
     status:'ready',progress:100,count:m.clips.length,duration:m.duration};
 }

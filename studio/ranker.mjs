@@ -115,7 +115,9 @@ export function candidate(job,c,mode) {
 export function createRanker(url,request=fetch){
   const transport=createRankTransport(url,request);
   let handle,active=false,allowPreview=false,profileOnly=false,profileSearch;
+  let mountedSelection;
   function mountLibrary(jobs,load){
+    mountedSelection=undefined;
     handle=publicSnapshot(jobs,load,candidate).handle;
     active=false;
   }
@@ -232,6 +234,16 @@ export function createRanker(url,request=fetch){
     const [m]=await lookupMovies([id]);
     return m?{id:m.id,title:m.title,ruTitle:m.ruTitle,year:m.year,genres:m.genres,score:m.sourceScore,ratingsCount:m.ratingsCount}:null;
   }
+  function projection(candidates){
+    if(mountedSelection?.input===candidates)return mountedSelection.selection;
+    const selection=projectSelection(handle,candidates,originals);
+    // Memoize the complete immutable export only. Every upload, reordered
+    // subset, hidden film and mixed request still gets its own projection.
+    if(selection&&Object.isFrozen(candidates)&&candidates.length===handle.size&&!selection.candidates.length
+      &&selection.index.order.every((row,i)=>row===i&&Object.isFrozen(candidates[i])))
+      mountedSelection={input:candidates,selection};
+    return selection;
+  }
   async function scenes(mode,candidates,rows,preferences,{movieOrder,context=[],page,watches=[],preview=false}={}){
     const pending=new Set(candidates.map(c=>c.id)),now=Date.now();
     const references=new Set(context.map(c=>c.id));
@@ -244,7 +256,7 @@ export function createRanker(url,request=fetch){
     if(reduced)requireReply(mode==='feed'&&Array.isArray(movieOrder)&&!window);
     const input={mode,candidates,events,preferences,movieOrder,context,page:window,...(reduced?{preview:true}:{}),
       ...(visible.length?{watches:visible}:{})};
-    const selection=active&&mode==='feed'&&projectSelection(handle,candidates,originals);
+    const selection=active&&mode==='feed'&&projection(candidates);
     const validate=r=>{
       if(movieOrder){
         requireReply(Array.isArray(r.slate?.sources)&&r.slate.sources.every(s=>

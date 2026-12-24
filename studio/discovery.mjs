@@ -1,5 +1,6 @@
 import {allows,filmKey,visibleScenes} from './visibility.mjs';
 import {candidate,reviewSignals} from './ranker.mjs';
+import {createSceneInputs} from './scene-inputs.mjs';
 import {observations} from './catalog.mjs';
 import {MAX_EXCLUSIONS} from './pages.mjs';
 
@@ -11,6 +12,7 @@ const ensure=(value,status=503)=>{
 // A request-scoped snapshot. Only accessible footage contributes features or poster URLs.
 // The global and playable lanes share the full profile but use different candidate sets.
 export function createDiscovery({client,visibility,history,manual,load,engagement=()=>[],shown=()=>[]}){
+  const sceneInputs=createSceneInputs(load,candidate);
   function watchHistory(owner,jobs){
     const grants=new Map(jobs.map(j=>[j.id,j]));
     const now=Date.now();
@@ -125,20 +127,7 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
   }
 
   async function rankClips(jobs,mode,films,recent,preferences,movieOrder,context=[],page,watches=[],preview=false){
-    const mapping=new Map(),models=new Set(),input=[];
-    const partCounts=new Map();
-    for(const job of jobs)if(job.demo)partCounts.set(filmKey(job),(partCounts.get(filmKey(job))??0)+1);
-    for (const original of jobs){
-      const film=films.get(original.sourceId);
-      const job=film?{...original,source:{...film,score:film.sourceScore}}:original;
-      const a=load(job.id);
-      models.add(a.engine);
-      for(const c of visibleScenes(job,a)){
-        const features=candidate(job,c,mode);
-        mapping.set(features.id,{job,c,features});
-        input.push(features);
-      }
-    }
+    const {mapping,models,input,partCounts}=sceneInputs(jobs,mode,films,client.state?.().indexedScenes);
     const empty={sources:[],selected:0,shortlist:0,finalists:0};
     if(!input.length)return {clips:[],model:'',engine:'',slate:empty,sources:new Map(),historyUsed:0,
       page:page?{total:0,hasMore:false,...(page.favoriteGenres?{supportedGroups:0,matchedLabels:[]}:{})}:undefined};
@@ -164,6 +153,8 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
       const sceneRank=(positions.get(key)??0)+1;
       positions.set(key,sceneRank);
       if(mode==='feed')ensure(sources.has(key));
+      // The catalog only uses the lead scene and its ordinal for each tile.
+      if(preview)return {id:c.id,jobId:job.id,title:c.title,src:src+'.mp4',poster:src+'.jpg',sceneRank};
       return {id:c.id,start:c.start,end:c.end,...(job.demo&&partCounts.get(key)>1?{multipart:true}:{}),...(job.sourceStartSec!=null?{sourceStartSec:job.sourceStartSec}:{}),quality:c.quality,appeal:appeal??c.appeal,sourceScore:features.sourceScore,
         ...(genreMatch?{genreMatch:true}:{}),...(visualPromotion?{visualPromotion:true}:{}),
         selected,disliked,affinity,seen,...(typeof exploration==='boolean'?{exploration}:{}),shared:!!job.shared,filmKey:key,jobId:job.id,jobTitle:job.title,movieId:features.movieId,
