@@ -103,7 +103,9 @@ def main():
                 or parsed.query or parsed.fragment or parsed.path not in ("", "/")):
             p.error("Use an HTTPS origin without paths or credentials")
     items = json.loads((ROOT.parent / "official-scenes.json").read_text())
-    evidence = json.loads((ROOT / "evidence.json").read_text())
+    evidence = []
+    for part in ("evidence.json", "condensed.json"):
+        evidence.extend(json.loads((ROOT / part).read_text(encoding="utf-8")))
     names = json.loads((ROOT / "titles-ru.json").read_text())
     require(set(names) == {x["movieId"] for x in items}, "Title index does not cover movie IDs")
     require(all(isinstance(t, str) and t == t.strip() and t and len(t) <= 240
