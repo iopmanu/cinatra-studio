@@ -40,7 +40,11 @@ export function createCinema(db,{releases,titles,visibility,discovery,clock=Date
     const result=await paginate(owner,null,params,async({limit,excludedIds})=>{
       const prior=new Set(excludedIds);
       const recent=ids(owner);
-      const eligible=releases.eligible(visibility.hidden(owner));
+      const allowed=releases.eligible(visibility.hidden(owner));
+      // An inline suggestion should add a film that cannot already appear
+      // in local playback. Apply this constraint before ranking and paging.
+      const local=surface==='feed'?new Set(visibility.library(owner,true).map(job=>job.sourceId)):null;
+      const eligible=local?allowed.filter(id=>!local.has(id)):allowed;
       const choices=eligible.filter(id=>!prior.has('movie:'+id)&&!recent.has(id));
       const previous=eligible.filter(id=>prior.has('movie:'+id)).length;
       const {items,signals,total,catalogSize,retrieval}=await discovery.directory(owner,choices,limit);
@@ -58,7 +62,8 @@ export function createCinema(db,{releases,titles,visibility,discovery,clock=Date
       // Exclude earlier impressions outside this cursor chain only. Cards already
       // in this traversal count towards its total, even after their acknowledgement.
       const scope={catalog:catalogSize??retrieval?.catalogSize??null,films:releases.filmCount,scenes:releases.sceneCount,
-        hidden:releases.filmCount-eligible.length,seen:eligible.length-previous-choices.length};
+        hidden:releases.filmCount-allowed.length,seen:eligible.length-previous-choices.length,
+        ...(local?{local:allowed.length-eligible.length}:{})};
       return {clips,scope,profileSize:signals.length,librarySize:eligible.length,hiddenFilms:visibility.hidden(owner),
         page:{total:total+previous,hasMore:total>clips.length}};
     },'cinema:'+surface);
@@ -78,15 +83,16 @@ export function createCinema(db,{releases,titles,visibility,discovery,clock=Date
     const now=clock();
     q('DELETE FROM cinema_receipts WHERE (shown IS NULL AND issued<=?) OR shown<=?').run(now-receiptTTL,now-day);
   }
-  function restore(owner,key,reissue=false,previousDisplay){
+  function restore(owner,key,reissue=false,previousDisplay,surface='cinema'){
+    if(!['feed','cinema'].includes(surface))fail(400,'Неизвестный раздел.');
     if(!key.startsWith('movie:'))return;
     const id=key.slice(6);
-    const scenes=reissue?activity.previous(owner,id,previousDisplay,releases.get(id)):[];
+    const scenes=reissue?activity.previous(owner,id,previousDisplay,releases.get(id),surface):[];
     // Invalidate outstanding confirmations, even from another tab. An immediate
     // undo can put the card back on screen, so it needs its own fresh receipt.
     q('DELETE FROM cinema_receipts WHERE owner=? AND movie=?').run(owner,id);
     if(scenes.length){
-      const display=issueCard(owner,id,'cinema',scenes);
+      const display=issueCard(owner,id,surface,scenes);
       trim.run(owner);
       return display;
     }

@@ -9,7 +9,7 @@ import {randomUUID} from 'node:crypto';
 import {session} from './session.mjs';
 import {resolve,join,extname} from 'node:path';
 import {createDiscovery} from './discovery.mjs';
-import {createVisibility,allows} from './visibility.mjs';
+import {createVisibility,allows,filmKey} from './visibility.mjs';
 import {prepareDraft,compileLexicon} from './draft.mjs';
 import {speechEnabled,transcribe} from './speech.mjs';
 import {renderPromo} from './promo.mjs';
@@ -398,17 +398,19 @@ const server=createServer(async(req,res)=>{
       return reply({ok:true});
     }
     if(route==='/api/feed/restore'&&method==='POST'){
-      const {filmKey:key,showCard,displays,previousDisplay}=await json(req);
+      const {filmKey:key,showCard,displays,previousDisplay,surface}=await json(req);
       let display,replacements=[];
       db.exec('BEGIN IMMEDIATE');
       try{
         if(visibility.restore(owner,key)){
           replacements=views.restore(owner,key,displays);
-          display=cinema.restore(owner,key,showCard===true,previousDisplay);
+          display=cinema.restore(owner,key,showCard===true,previousDisplay,surface);
         }
         db.exec('COMMIT');
       }catch(e){db.exec('ROLLBACK');throw e}
-      return reply({ok:true,display,replacements});
+      // An external-only title has no local clip to search for on later pages.
+      const local=visibility.library(owner,true).some(job=>filmKey(job)===key);
+      return reply({ok:true,display,replacements,local});
     }
     const publication=/^\/api\/jobs\/([a-z0-9-]+)\/publication$/.exec(route);
     if(publication&&['POST','DELETE'].includes(method)){

@@ -2,6 +2,7 @@ import {categories} from '../genres.js';
 import {trackFeed} from './engagement.js';
 import {createDelivery} from './delivery.js';
 import {tastePicker} from './taste.js';
+import {movieSuggestions} from './movie-suggestions.js';
 
 const $ = selector => document.querySelector(selector);
 const feed = $('#feed');
@@ -66,6 +67,11 @@ changes?.addEventListener('message', event => {
 });
 document.addEventListener('visibilitychange', syncTabs);
 document.addEventListener('close', syncTabs, true);
+const suggestions = !filterJob && !modern && !favorites ? movieSuggestions({
+  api, delivery, hide: hideSuggestion,
+  blocked: () => busy || changing || targetClip || document.querySelector('dialog[open]'),
+  hidden: id => hiddenFilms.has('movie:' + id)
+}) : null;
 const filmKey = clip => clip.filmKey || (clip.movieId ? 'movie:' + clip.movieId : 'file:' + clip.jobId);
 const plural = new Intl.PluralRules('ru');
 const total = (n, forms) => n + ' ' + forms[plural.select(n)];
@@ -382,7 +388,7 @@ function renderCard(card, compare) {
     const toggle = document.createElement('a');
     toggle.href = feedHref(!modern, favorites);
     toggle.className = 'collection-toggle';
-    toggle.textContent = modern ? 'XXI век ×' : 'Кино XXI века';
+    toggle.textContent = modern ? 'XXI век ×' : 'XXI век';
     toggle.setAttribute('aria-label', modern ? 'Снять фильтр XXI века' : 'Смотреть кино XXI века');
     toggle.title = modern ? 'Вернуться в общую ленту' : 'Смотреть современные фильмы в Studio';
     find('.source').append(toggle);
@@ -402,6 +408,10 @@ function renderCard(card, compare) {
   const score = Number.isFinite(clip.score) ? 'Оценка ленты ' + Math.round(100 * clip.score) + ' из 100. ' : '';
   const source = clip.movieId ? ' · MovieLens № ' + clip.movieId : '';
   const why = find('.why');
+  const notes = document.createElement('p');
+  notes.className = 'short-screen-caption';
+  notes.textContent = find('.caption').textContent;
+  why.append(notes);
   function reason(rank, text) {
     const row = document.createElement('p');
     if (rank) {
@@ -426,7 +436,8 @@ function renderCard(card, compare) {
   if (clip.shared) find('.studio').hidden = true;
   else find('.studio').href = studioURL(clip.jobId) + '&clip=' + encodeURIComponent(clip.id);
   find('.similar').href = '/find.html?' + new URLSearchParams({like:clip.jobId,clip:clip.id});
-  find('.scope span').textContent = filterJob ? 'Все видео' : 'Только этот фильм';
+  find('.scope span').textContent = filterJob ? 'Все видео' : 'Сцены фильма';
+  find('.scope').title = filterJob ? 'Вернуться в общую ленту' : 'Только сцены этого фильма';
   if (!filterJob) find('.scope').href = '/feed/?job=' + encodeURIComponent(clip.jobId) + (clip.multipart ? '&film=1' : '');
   attribution(find('.credit'), clip);
   reactions(card, clip);
@@ -518,6 +529,7 @@ function updateNav() {
       $('nav .studio').href = $('.brand').href;
     }
   }
+  suggestions?.activate(card);
   const remaining = card ? feed.childElementCount - 1 - Number(card.dataset.index) : 0;
   // Scrolling back from the boundary supersedes any queued forward steps.
   if (remaining) queuedSteps = 0;
@@ -595,6 +607,7 @@ function state(title, message = '', loading = false) {
 }
 
 function clearFeed() {
+  suggestions?.reset();
   engagement.activate(null);
   nearby.disconnect();
   playing.disconnect();
@@ -614,10 +627,18 @@ function shownClips() {
 
 function updateSummary(clips) {
   const movies = new Set(clips.map(filmKey)).size;
+  // A 12-card first page is not the library. Use the complete visible slate
+  // while it matches this page. On a local hide, wait for the next server total.
+  const exact = canContinue() && Number.isSafeInteger(pageTotal) && pageTotal >= clips.length &&
+    (filterJob || (pageTotal === funnel?.scenes && Number.isSafeInteger(funnel.films) &&
+      funnel.films >= movies && funnel.films <= pageTotal));
+  const filmCount = exact ? (filterJob ? 1 : funnel.films) : movies;
   for (const size of document.querySelectorAll('.feed-size')) {
     size.hidden = false;
-    size.textContent = (canContinue() ? 'Загружено ' : '') + total(movies, { one: 'фильм', few: 'фильма', many: 'фильмов' }) +
-      ' · ' + total(clips.length, { one: 'клип', few: 'клипа', many: 'клипов' });
+    size.textContent = (!exact && canContinue() ? 'Загружено ' : '') +
+      total(filmCount, { one: 'фильм', few: 'фильма', many: 'фильмов' }) +
+      ' · ' + total(exact ? pageTotal : clips.length, { one: 'клип', few: 'клипа', many: 'клипов' });
+    size.title = exact ? 'Локальные видео в этой ленте. Загружено клипов — ' + clips.length : '';
   }
   $('#loaded-clips').textContent = 'Из них в ленте уже ' +
     total(clips.length, { one: 'клип', few: 'клипа', many: 'клипов' }) + '.';
@@ -776,9 +797,10 @@ function focusCurrent() {
 
 function setChanging(value) {
   changing = value;
-  for (const button of document.querySelectorAll('#refresh,#history,#stats,#restore-empty,#undo,.reactions button')) {
+  for (const button of document.querySelectorAll('#refresh,#history,#stats,#restore-empty,#undo,.reactions button,.hide-suggestion')) {
     button.disabled = value;
   }
+  suggestions?.sync();
   if (!value) queueMicrotask(syncTabs);
 }
 
@@ -823,6 +845,21 @@ async function hideFilm(clip, keyboard) {
   if (keyboard) $('#undo').focus({ preventScroll: true });
 }
 
+async function hideSuggestion(movie, keyboard) {
+  if (changing || busy) return false;
+  setChanging(true);
+  const id = 'movie:' + movie.id;
+  const saved = await delivery.hideMovie(movie.id).catch(() => false);
+  if (saved) {
+    hiddenFilms.set(id, movie.title);
+    changes?.postMessage(profile);
+    toast('«' + movie.title + '» скрыт на 7 дней', () => restoreFilm(id));
+    if (keyboard) $('#undo').focus({preventScroll: true});
+  } else toast('Не удалось скрыть фильм. Попробуйте ещё раз.');
+  setChanging(false);
+  return saved;
+}
+
 async function restoreFilm(id, anchor) {
   if (busy || changing) return;
   $('#history-dialog').close();
@@ -830,15 +867,20 @@ async function restoreFilm(id, anchor) {
   setChanging(true);
   updateNav();
   toast('Возвращаем фильм…');
+  let hasLocal = true, replacement;
+  const suggestion = id.startsWith('movie:') && suggestions?.display(id.slice(6));
   try {
     await Promise.all([pending, delivery.flush()]);
     const displays = allClips.filter(clip => filmKey(clip) === id).map(clip => clip.display || clip.delivery);
     const response = await api('/api/feed/restore', {
       method: 'POST', keepalive: true,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filmKey: id, displays: displays.length <= 256 ? displays : [] }),
+      body: JSON.stringify({ filmKey: id, displays: displays.length <= 256 ? displays : [],
+        ...(suggestion ? {showCard: true, surface: 'feed', previousDisplay: suggestion} : {}) }),
     });
-    const {replacements} = await response.json();
+    const {replacements, local, display} = await response.json();
+    replacement = display;
+    hasLocal = local !== false;
     const fresh = new Map(replacements?.map(({previous,current}) => [previous,current]));
     // A stale or revoked card must be resolved by the server. Never resurrect
     // an old grant or silently count the same impression twice.
@@ -860,6 +902,12 @@ async function restoreFilm(id, anchor) {
   setChanging(false);
   changes?.postMessage(profile);
   hiddenFilms.delete(id);
+  if (!filterJob && !hasLocal && id.startsWith('movie:')) {
+    suggestions?.restore(id.slice(6), replacement);
+    toast('Фильм снова доступен в «Кино».');
+    updateNav();
+    return;
+  }
   pageTotal = null;
   const cached = allClips.find(clip => filmKey(clip) === id);
   if (cached) {
@@ -875,6 +923,7 @@ async function reload(reset = false, restored = null) {
   // A refresh deliberately excludes a shown clip. Resolve explicit deep links only once.
   const requestedClip = filterJob && !reset && !visibleCard && query.get('clip');
   cancelPage();
+  suggestions?.pause();
   pagination.hidden = true;
   busy = feed.inert = $('#refresh').disabled = $('#history').disabled = $('#stats').disabled = $('#restore-empty').disabled = true;
   feed.setAttribute('aria-busy', 'true');

@@ -31,10 +31,10 @@ export function createCinemaActivity(db,{clock,day,receiptTTL,show}){
   }
   // Only restore the order if it belonged to this exact profile, movie and
   // surface, and the public scene set is still identical after a restart.
-  function previous(owner,id,display,scenes){
+  function previous(owner,id,display,scenes,surface){
     if(typeof display!=='string'||!/^[-\w]{32}$/.test(display))return scenes;
     const row=prepare(`SELECT a.videos FROM cinema_activity a JOIN cinema_receipts r USING(token)
-      WHERE r.owner=? AND r.movie=? AND r.token=? AND a.surface='cinema'`).get(owner,id,display);
+      WHERE r.owner=? AND r.movie=? AND r.token=? AND a.surface=?`).get(owner,id,display,surface);
     if(!row)return scenes;
     const byId=new Map(scenes.map((s,i)=>[s.videoId,{...s,plainRank:i+1}]));
     const ordered=JSON.parse(row.videos).map(v=>byId.get(v));

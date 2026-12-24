@@ -229,7 +229,11 @@ test('restoring a changed order reissues the matching projection without keeping
 
 test('inline suggestions have separate metrics and cursors but suppress the same movie',async t=>{
   const {service,page}=activityFixture(t);
-  const {items:[card],page:meta}=await page(viewer,'&surface=feed');
+  const {items:[card],page:meta,scope}=await page(viewer,'&surface=feed');
+  assert.equal(card.id,'2'); // the first film is available in local playback
+  assert.equal(meta.total,3);
+  assert.equal(scope.local,1);
+  assert.equal(scope.hidden,0);
   await assert.rejects(page(viewer,'&surface=something'),invalid(400));
   await assert.rejects(page(viewer,'&surface=feed&surface=feed'),invalid(400));
   await assert.rejects(page(viewer,'&cursor='+meta.nextCursor),invalid(410));
@@ -242,7 +246,8 @@ test('inline suggestions have separate metrics and cursors but suppress the same
   assert.equal(feed.cards,1);
   assert.equal(feed.details,1);
   assert.equal(feed.opened,0);
-  assert.deepEqual(ids(await page()),['2','3']);
+  assert.deepEqual(ids(await page()),['1','3']);
+  assert.deepEqual(ids(await page(viewer,'&surface=feed&cursor='+meta.nextCursor)),['4']);
 });
 
 test('older receipts remain usable for impressions without invented choices after a migration',async t=>{
