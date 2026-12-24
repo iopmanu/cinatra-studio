@@ -18,7 +18,7 @@
 
 **[Лента, карточки и публикация](FEED.md) · [Черновик с ИИ и поиск реплик](DRAFT.md) · [Как собрать промо, найти похожее кино и провести пилот](PRODUCT.md) · [Запуск Docker Compose](deploy/README.md) · [Настройка MovieLens](SOURCE.md) · [Анализ видео](FEATURES.md) · [План развития](ROADMAP.md)**
 
-[Нагрузка и глубина ленты](evaluation/CAPACITY.md) · [Работа с длинным фильмом](LONG_VIDEO.md)
+[Нагрузка и глубина ленты](evaluation/CAPACITY.md) · [Тайминги Java и поведение под нагрузкой](evaluation/GROUPS.md) · [Работа с длинным фильмом](LONG_VIDEO.md)
 
 ## Как увидеть результат за минуту
 

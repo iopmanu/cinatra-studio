@@ -8,9 +8,12 @@ import {readManifest} from '../manifest.mjs';
 
 const read=path=>JSON.parse(readFileSync(path,'utf8'));
 const [mode,library,demo,...options]=process.argv.slice(2);
-const strict=options.includes('--same-groups');
+const exact=options.includes('--same-replies');
+const compare=options.includes('--compare-replies');
+const strict=exact||compare||options.includes('--same-groups');
+assert(!(exact&&compare));
 const short=options.includes('--three-likes');
-const hosts=options.filter(arg=>!['--same-groups','--three-likes'].includes(arg));
+const hosts=options.filter(arg=>!['--same-groups','--three-likes','--same-replies','--compare-replies'].includes(arg));
 assert(['local','official'].includes(mode)&&hosts.length>0);
 const source=read(0),rows=Array.isArray(source)?source:source.cases;
 const cases=short?rows.map(r=>({...r,votes:r.votes.filter(v=>v.weight>0).slice(0,3)})).filter(r=>r.votes.length===3):rows;
@@ -60,17 +63,32 @@ async function order(client,votes,targets){
   }
   const {movieOrder}=await client.discover({mode:'personal',votes,events:[],eligible});
   const preferences=votes.map(v=>({...v,genres:metadata.get(v.id)?.genres??[]}));
-  const {items}=await client.scenes('feed',candidates,[],preferences,{movieOrder});
+  const reply=await client.scenes('feed',candidates,[],preferences,{movieOrder});
+  const {items}=reply;
   assert.equal(new Set(items.map(r=>r.id)).size,candidates.length);
-  if(strict)return {ids:items.map(r=>mapping.get(r.id)),keys:items.map(r=>r.id),picks:items.map(r=>r.exploration?r.id:null)};
+  if(strict)return {reply:exact||compare?reply:null,ids:items.map(r=>mapping.get(r.id)),keys:items.map(r=>r.id),picks:items.map(r=>r.exploration?r.id:null)};
   return items.map(r=>mapping.get(r.id));
 }
-let compared=0,slots=0,swaps=0,pins=0;
+let compared=0,slots=0,swaps=0,pins=0,maxAffinityDelta=0,changedAffinity=0;
 const groups=new Map(candidates.map(c=>[c.id,c.movieId?'movie:'+c.movieId:'file:'+(c.groupId||c.sourceId)]));
 function check(results){
   if(!strict)return results;
   const [first,...rest]=results;
   for(const row of rest){
+    if(compare){
+      // Older JVMs traverse sets of labels in random order. Permit only
+      // floating-point summation noise in the double affinity, nowhere else.
+      row.reply.items.forEach((item,i)=>{
+        const expected=first.reply.items[i];
+        assert.equal(item.id,expected.id);
+        const delta=Math.abs(item.affinity-expected.affinity);
+        assert(delta<=1e-12);
+        maxAffinityDelta=Math.max(delta,maxAffinityDelta);
+        changedAffinity+=Number(delta!==0);
+        item.affinity=expected.affinity;
+      });
+    }
+    if(exact||compare)assert.deepEqual(row.reply,first.reply);
     assert.deepEqual(row.picks,first.picks);
     assert.deepEqual(row.keys.map(k=>groups.get(k)),first.keys.map(k=>groups.get(k)));
     assert.deepEqual(new Set(row.keys),new Set(first.keys));
@@ -109,4 +127,4 @@ async function run(){
 }
 await Promise.all(Array.from({length:3},run));
 console.log(JSON.stringify({mode,profiles:cases.length,eligible:eligible.length,scenes:candidates.length,totals,
-  ...(strict?{orderAudit:{includingCold:compared,slots,pins,swaps}}:{}),...(short?{history:'three-likes'}:{})}));
+  ...(strict?{orderAudit:{includingCold:compared,slots,pins,swaps,...(exact?{exact:true}:compare?{maxAffinityDelta,changedAffinity}:{})}}:{}),...(short?{history:'three-likes'}:{})}));
