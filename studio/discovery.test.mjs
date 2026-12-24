@@ -119,3 +119,34 @@ test('discovery projects only the events for the currently published subset',asy
   };
   await service.feed('viewer');
 });
+
+test('restricted directory uses the same profile and verifies publication after ranking without unrelated lists',async()=>{
+  for(const supported of [true,false]){
+    const {service,client,revoked}=setup([demo,share],{hidden:['movie:4'],manual:[{id:'7',weight:1}]});
+    const signals=[{id:'7',weight:1,origin:'manual'}];
+    client.state=()=>({profileOnly:supported});
+    client.discover=async payload=>{
+      assert.equal(payload.mode,supported?'profile':'personal');
+      assert.deepEqual(payload.votes,[{id:'7',weight:1}]);
+      assert.deepEqual(payload.eligible,[]);
+      return {items:signals};
+    };
+    client.lookupMovies=async()=>assert.fail('metadata lookup is unnecessary');
+    client.movies=async payload=>{
+      assert.deepEqual(payload.signals,signals);
+      assert.equal(payload.mode,'personal');
+      assert.deepEqual(payload.eligibleIds,['8','9']);
+      assert.deepEqual(payload.blockedIds,['4']);
+      assert.equal(payload.limit,1);
+      return {items:[{id:'9'}],total:2};
+    };
+    assert.deepEqual(await service.directory('viewer',['8','9'],1),{items:[{id:'9'}],total:2,signals});
+    const rank=client.movies;
+    client.movies=async payload=>{
+      const result=await rank(payload);
+      revoked.add(share.id);
+      return result;
+    };
+    await assert.rejects(service.directory('viewer',['8','9'],1),{status:409});
+  }
+});

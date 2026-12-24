@@ -21,7 +21,7 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
         skipped,ageSec:Math.max(0,Math.floor((now-at)/1000))}];
     });
   }
-  async function snapshot(owner,{personal=true,mixed=false,focus=null,paging,collection=null,wholeFilm=false}={}){
+  async function snapshot(owner,{personal=true,mixed=false,focus=null,paging,collection=null,wholeFilm=false,profileOnly=false}={}){
     const events=history(owner),votes=manual(owner);
     const recent=personal?events:[];
     const opinions=personal?votes:[];
@@ -52,9 +52,12 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     const fetchPage=({query='',genre='',offset=0,limit=60,onlyClips=false,channel,directory}={})=>client.movies({
       query,genre,offset,limit,mode,signals,channel,...(query?{}:blocks),eligibleIds:directory??(onlyClips?eligible:undefined)});
     const {head:global,playable,movieOrder,items:signals}=await client.discover({
-      mode,votes:votes.map(({id,weight})=>({id,weight})),events:actions,eligible,...blocks,...(watches.length?{watches}:{})
+      mode:profileOnly&&client.state?.().profileOnly?'profile':mode,
+      votes:votes.map(({id,weight})=>({id,weight})),events:actions,eligible:profileOnly?[]:eligible,
+      ...blocks,...(watches.length?{watches}:{})
     });
     checkGrants();
+    if(profileOnly)return {page:fetchPage,signals,checkGrants,checkHidden};
     const metadata=client.lookupMovies([...eligible,...signals.map(s=>s.id)]);
     async function page(filters){
       if(!filters.directory&&!filters.query&&!filters.genre&&!filters.channel&&filters.offset===0){
@@ -235,8 +238,8 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     return {model,engine,clips,historyCount:0,opinionCount:0,hiddenFilms:[],filmKey:filmKey(job)};
   }
   async function directory(owner,ids,limit){
-    const view=await snapshot(owner,{mixed:true});
-    const [result]=await Promise.all([view.page({directory:ids,limit,offset:0}),view.metadata]);
+    const view=await snapshot(owner,{mixed:true,profileOnly:true});
+    const result=await view.page({directory:ids,limit,offset:0});
     view.checkGrants();
     view.checkHidden();
     return {...result,signals:view.signals};

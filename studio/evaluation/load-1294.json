@@ -1,0 +1,1328 @@
+{
+  "runtime": {
+    "cpu": 4,
+    "ramGiB": 16,
+    "java": 26,
+    "node": "24.22.3",
+    "heapMiB": 1550,
+    "items": 1294,
+    "files": 115,
+    "films": 85,
+    "sourceTitles": 62711
+  },
+  "tests": {
+    "discovery_full": [
+      {
+        "run": "direct1",
+        "votes": 3,
+        "warmup": 65,
+        "kind": "discover",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 700,
+        "status": {
+          "ok": 700
+        },
+        "successfulRps": 147.21,
+        "okMs": {
+          "p50": 22.94,
+          "p95": 37.75,
+          "p99": 132.09,
+          "max": 199.94
+        },
+        "reqBytes": 723,
+        "resBytes": 61882
+      },
+      {
+        "run": "direct1",
+        "votes": 3,
+        "warmup": 65,
+        "kind": "discover",
+        "clients": 12,
+        "rate": null,
+        "scheduled": 700,
+        "status": {
+          "ok": 700
+        },
+        "successfulRps": 174.58,
+        "okMs": {
+          "p50": 63.33,
+          "p95": 108.11,
+          "p99": 163.03,
+          "max": 207.49
+        },
+        "reqBytes": 723,
+        "resBytes": 61187
+      },
+      {
+        "run": "direct2",
+        "votes": 3,
+        "warmup": 65,
+        "kind": "discover",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 700,
+        "status": {
+          "ok": 700
+        },
+        "successfulRps": 164.81,
+        "okMs": {
+          "p50": 23.24,
+          "p95": 33.93,
+          "p99": 49.43,
+          "max": 63.25
+        },
+        "reqBytes": 723,
+        "resBytes": 61882
+      },
+      {
+        "run": "direct2",
+        "votes": 3,
+        "warmup": 65,
+        "kind": "discover",
+        "clients": 12,
+        "rate": null,
+        "scheduled": 700,
+        "status": {
+          "ok": 700
+        },
+        "successfulRps": 171.4,
+        "okMs": {
+          "p50": 63.83,
+          "p95": 105.39,
+          "p99": 147.66,
+          "max": 233.22
+        },
+        "reqBytes": 723,
+        "resBytes": 61187
+      },
+      {
+        "run": "direct3",
+        "votes": 3,
+        "warmup": 65,
+        "kind": "discover",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 700,
+        "status": {
+          "ok": 700
+        },
+        "successfulRps": 170.9,
+        "okMs": {
+          "p50": 19.67,
+          "p95": 33.67,
+          "p99": 44.45,
+          "max": 116.36
+        },
+        "reqBytes": 723,
+        "resBytes": 61882
+      },
+      {
+        "run": "direct3",
+        "votes": 3,
+        "warmup": 65,
+        "kind": "discover",
+        "clients": 12,
+        "rate": null,
+        "scheduled": 700,
+        "status": {
+          "ok": 700
+        },
+        "successfulRps": 181.1,
+        "okMs": {
+          "p50": 63.38,
+          "p95": 86.82,
+          "p99": 105.3,
+          "max": 133.95
+        },
+        "reqBytes": 723,
+        "resBytes": 61187
+      }
+    ],
+    "discovery_index": [
+      {
+        "run": "direct1",
+        "votes": 3,
+        "warmup": 65,
+        "kind": "discover",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 700,
+        "status": {
+          "ok": 700
+        },
+        "successfulRps": 213.07,
+        "okMs": {
+          "p50": 16.34,
+          "p95": 28.7,
+          "p99": 46.43,
+          "max": 107.05
+        },
+        "reqBytes": 723,
+        "resBytes": 61882
+      },
+      {
+        "run": "direct1",
+        "votes": 3,
+        "warmup": 65,
+        "kind": "discover",
+        "clients": 12,
+        "rate": null,
+        "scheduled": 700,
+        "status": {
+          "ok": 700
+        },
+        "successfulRps": 242.18,
+        "okMs": {
+          "p50": 46.89,
+          "p95": 63.72,
+          "p99": 106.22,
+          "max": 116.75
+        },
+        "reqBytes": 723,
+        "resBytes": 61187
+      },
+      {
+        "run": "direct2",
+        "votes": 3,
+        "warmup": 65,
+        "kind": "discover",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 700,
+        "status": {
+          "ok": 700
+        },
+        "successfulRps": 222.05,
+        "okMs": {
+          "p50": 16.12,
+          "p95": 24.65,
+          "p99": 45.06,
+          "max": 109.32
+        },
+        "reqBytes": 723,
+        "resBytes": 61882
+      },
+      {
+        "run": "direct2",
+        "votes": 3,
+        "warmup": 65,
+        "kind": "discover",
+        "clients": 12,
+        "rate": null,
+        "scheduled": 700,
+        "status": {
+          "ok": 700
+        },
+        "successfulRps": 230.84,
+        "okMs": {
+          "p50": 48.83,
+          "p95": 70.27,
+          "p99": 94.55,
+          "max": 116.89
+        },
+        "reqBytes": 723,
+        "resBytes": 61187
+      },
+      {
+        "run": "direct3",
+        "votes": 3,
+        "warmup": 65,
+        "kind": "discover",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 700,
+        "status": {
+          "ok": 700
+        },
+        "successfulRps": 209.53,
+        "okMs": {
+          "p50": 17.85,
+          "p95": 25.39,
+          "p99": 35.89,
+          "max": 42.17
+        },
+        "reqBytes": 723,
+        "resBytes": 61882
+      },
+      {
+        "run": "direct3",
+        "votes": 3,
+        "warmup": 65,
+        "kind": "discover",
+        "clients": 12,
+        "rate": null,
+        "scheduled": 700,
+        "status": {
+          "ok": 700
+        },
+        "successfulRps": 227.99,
+        "okMs": {
+          "p50": 47.75,
+          "p95": 76.47,
+          "p99": 133.39,
+          "max": 156.73
+        },
+        "reqBytes": 723,
+        "resBytes": 61187
+      }
+    ],
+    "directory_full": [
+      {
+        "run": "apps1",
+        "votes": 3,
+        "warmup": 25,
+        "kind": "cinema",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 200,
+        "status": {
+          "ok": 200
+        },
+        "successfulRps": 89.28,
+        "okMs": {
+          "p50": 40.9,
+          "p95": 56.2,
+          "p99": 173.88,
+          "max": 186.18
+        },
+        "reqBytes": 0,
+        "resBytes": 7165
+      },
+      {
+        "run": "apps1",
+        "votes": 3,
+        "warmup": 25,
+        "kind": "cinema",
+        "clients": 10,
+        "rate": null,
+        "scheduled": 200,
+        "status": {
+          "ok": 200
+        },
+        "successfulRps": 106.98,
+        "okMs": {
+          "p50": 92.26,
+          "p95": 110.98,
+          "p99": 125.52,
+          "max": 137.38
+        },
+        "reqBytes": 0,
+        "resBytes": 6952
+      },
+      {
+        "run": "apps1",
+        "votes": 3,
+        "warmup": 25,
+        "kind": "cinema",
+        "clients": 24,
+        "rate": null,
+        "scheduled": 200,
+        "status": {
+          "ok": 200
+        },
+        "successfulRps": 95.52,
+        "okMs": {
+          "p50": 240.82,
+          "p95": 301.57,
+          "p99": 314.59,
+          "max": 355.82
+        },
+        "reqBytes": 0,
+        "resBytes": 6735
+      },
+      {
+        "run": "apps2",
+        "votes": 3,
+        "warmup": 25,
+        "kind": "cinema",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 200,
+        "status": {
+          "ok": 200
+        },
+        "successfulRps": 80.09,
+        "okMs": {
+          "p50": 41.45,
+          "p95": 90.38,
+          "p99": 140.06,
+          "max": 161.14
+        },
+        "reqBytes": 0,
+        "resBytes": 7165
+      },
+      {
+        "run": "apps2",
+        "votes": 3,
+        "warmup": 25,
+        "kind": "cinema",
+        "clients": 10,
+        "rate": null,
+        "scheduled": 200,
+        "status": {
+          "ok": 200
+        },
+        "successfulRps": 97.47,
+        "okMs": {
+          "p50": 96.96,
+          "p95": 138.34,
+          "p99": 158.58,
+          "max": 168.48
+        },
+        "reqBytes": 0,
+        "resBytes": 6952
+      },
+      {
+        "run": "apps2",
+        "votes": 3,
+        "warmup": 25,
+        "kind": "cinema",
+        "clients": 24,
+        "rate": null,
+        "scheduled": 200,
+        "status": {
+          "ok": 200
+        },
+        "successfulRps": 109.98,
+        "okMs": {
+          "p50": 210.51,
+          "p95": 270.67,
+          "p99": 284.69,
+          "max": 292.49
+        },
+        "reqBytes": 0,
+        "resBytes": 6735
+      },
+      {
+        "run": "apps3",
+        "votes": 3,
+        "warmup": 25,
+        "kind": "cinema",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 200,
+        "status": {
+          "ok": 200
+        },
+        "successfulRps": 96.1,
+        "okMs": {
+          "p50": 38.77,
+          "p95": 60.75,
+          "p99": 111.72,
+          "max": 121.92
+        },
+        "reqBytes": 0,
+        "resBytes": 7165
+      },
+      {
+        "run": "apps3",
+        "votes": 3,
+        "warmup": 25,
+        "kind": "cinema",
+        "clients": 10,
+        "rate": null,
+        "scheduled": 200,
+        "status": {
+          "ok": 200
+        },
+        "successfulRps": 99.33,
+        "okMs": {
+          "p50": 96.77,
+          "p95": 132.81,
+          "p99": 156.98,
+          "max": 158.75
+        },
+        "reqBytes": 0,
+        "resBytes": 6952
+      },
+      {
+        "run": "apps3",
+        "votes": 3,
+        "warmup": 25,
+        "kind": "cinema",
+        "clients": 24,
+        "rate": null,
+        "scheduled": 200,
+        "status": {
+          "ok": 200
+        },
+        "successfulRps": 90.45,
+        "okMs": {
+          "p50": 234.33,
+          "p95": 426.82,
+          "p99": 450.72,
+          "max": 491.8
+        },
+        "reqBytes": 0,
+        "resBytes": 6735
+      }
+    ],
+    "directory_profile": [
+      {
+        "run": "apps1",
+        "votes": 3,
+        "warmup": 25,
+        "kind": "cinema",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 200,
+        "status": {
+          "ok": 200
+        },
+        "successfulRps": 155.09,
+        "okMs": {
+          "p50": 24.04,
+          "p95": 36.28,
+          "p99": 66.06,
+          "max": 75.76
+        },
+        "reqBytes": 0,
+        "resBytes": 7165
+      },
+      {
+        "run": "apps1",
+        "votes": 3,
+        "warmup": 25,
+        "kind": "cinema",
+        "clients": 10,
+        "rate": null,
+        "scheduled": 200,
+        "status": {
+          "ok": 200
+        },
+        "successfulRps": 166.54,
+        "okMs": {
+          "p50": 54.95,
+          "p95": 86.74,
+          "p99": 96.05,
+          "max": 101.5
+        },
+        "reqBytes": 0,
+        "resBytes": 6952
+      },
+      {
+        "run": "apps1",
+        "votes": 3,
+        "warmup": 25,
+        "kind": "cinema",
+        "clients": 24,
+        "rate": null,
+        "scheduled": 200,
+        "status": {
+          "ok": 200
+        },
+        "successfulRps": 144.47,
+        "okMs": {
+          "p50": 136.8,
+          "p95": 290.97,
+          "p99": 311.91,
+          "max": 321.17
+        },
+        "reqBytes": 0,
+        "resBytes": 6735
+      },
+      {
+        "run": "apps2",
+        "votes": 3,
+        "warmup": 25,
+        "kind": "cinema",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 200,
+        "status": {
+          "ok": 200
+        },
+        "successfulRps": 175.38,
+        "okMs": {
+          "p50": 22.02,
+          "p95": 31.03,
+          "p99": 36.39,
+          "max": 43.55
+        },
+        "reqBytes": 0,
+        "resBytes": 7165
+      },
+      {
+        "run": "apps2",
+        "votes": 3,
+        "warmup": 25,
+        "kind": "cinema",
+        "clients": 10,
+        "rate": null,
+        "scheduled": 200,
+        "status": {
+          "ok": 200
+        },
+        "successfulRps": 182.31,
+        "okMs": {
+          "p50": 53.05,
+          "p95": 74.85,
+          "p99": 81.64,
+          "max": 87.16
+        },
+        "reqBytes": 0,
+        "resBytes": 6952
+      },
+      {
+        "run": "apps2",
+        "votes": 3,
+        "warmup": 25,
+        "kind": "cinema",
+        "clients": 24,
+        "rate": null,
+        "scheduled": 200,
+        "status": {
+          "ok": 200
+        },
+        "successfulRps": 101.08,
+        "okMs": {
+          "p50": 132.93,
+          "p95": 485.8,
+          "p99": 526.67,
+          "max": 544.24
+        },
+        "reqBytes": 0,
+        "resBytes": 6735
+      },
+      {
+        "run": "apps3",
+        "votes": 3,
+        "warmup": 25,
+        "kind": "cinema",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 200,
+        "status": {
+          "ok": 200
+        },
+        "successfulRps": 160.97,
+        "okMs": {
+          "p50": 22.88,
+          "p95": 33.25,
+          "p99": 96.19,
+          "max": 109.49
+        },
+        "reqBytes": 0,
+        "resBytes": 7165
+      },
+      {
+        "run": "apps3",
+        "votes": 3,
+        "warmup": 25,
+        "kind": "cinema",
+        "clients": 10,
+        "rate": null,
+        "scheduled": 200,
+        "status": {
+          "ok": 200
+        },
+        "successfulRps": 204.37,
+        "okMs": {
+          "p50": 47.6,
+          "p95": 60.39,
+          "p99": 64.7,
+          "max": 67.53
+        },
+        "reqBytes": 0,
+        "resBytes": 6952
+      },
+      {
+        "run": "apps3",
+        "votes": 3,
+        "warmup": 25,
+        "kind": "cinema",
+        "clients": 24,
+        "rate": null,
+        "scheduled": 200,
+        "status": {
+          "ok": 200
+        },
+        "successfulRps": 176.95,
+        "okMs": {
+          "p50": 125.5,
+          "p95": 154.15,
+          "p99": 213.6,
+          "max": 223.72
+        },
+        "reqBytes": 0,
+        "resBytes": 6735
+      }
+    ],
+    "full_stack": [
+      {
+        "run": "apps1",
+        "votes": 3,
+        "warmup": 30,
+        "kind": "feed",
+        "clients": 10,
+        "rate": null,
+        "scheduled": 240,
+        "status": {
+          "ok": 240
+        },
+        "successfulRps": 75.55,
+        "okMs": {
+          "p50": 125.52,
+          "p95": 166.07,
+          "p99": 258.31,
+          "max": 293.15
+        },
+        "reqBytes": 0,
+        "resBytes": 20870
+      },
+      {
+        "run": "apps1",
+        "votes": 3,
+        "warmup": 30,
+        "kind": "feed",
+        "clients": 24,
+        "rate": null,
+        "scheduled": 240,
+        "status": {
+          "ok": 240
+        },
+        "successfulRps": 84.4,
+        "okMs": {
+          "p50": 274.64,
+          "p95": 315.51,
+          "p99": 440.65,
+          "max": 476.8
+        },
+        "reqBytes": 0,
+        "resBytes": 20870
+      },
+      {
+        "run": "apps1",
+        "votes": 3,
+        "warmup": 30,
+        "kind": "movies",
+        "clients": 10,
+        "rate": null,
+        "scheduled": 240,
+        "status": {
+          "ok": 240
+        },
+        "successfulRps": 81.09,
+        "okMs": {
+          "p50": 116.17,
+          "p95": 161.05,
+          "p99": 181.95,
+          "max": 186.56
+        },
+        "reqBytes": 0,
+        "resBytes": 99861
+      },
+      {
+        "run": "apps1",
+        "votes": 3,
+        "warmup": 30,
+        "kind": "movies",
+        "clients": 24,
+        "rate": null,
+        "scheduled": 240,
+        "status": {
+          "ok": 240
+        },
+        "successfulRps": 82.65,
+        "okMs": {
+          "p50": 281.23,
+          "p95": 337.53,
+          "p99": 365.17,
+          "max": 367.42
+        },
+        "reqBytes": 0,
+        "resBytes": 99690
+      },
+      {
+        "run": "apps1",
+        "votes": 3,
+        "warmup": 30,
+        "kind": "mixed",
+        "clients": 10,
+        "rate": null,
+        "scheduled": 240,
+        "status": {
+          "ok": 240
+        },
+        "successfulRps": 100.66,
+        "okMs": {
+          "p50": 102.37,
+          "p95": 143.23,
+          "p99": 157.01,
+          "max": 170.1
+        },
+        "reqBytes": 0,
+        "resBytes": 63753
+      },
+      {
+        "run": "apps1",
+        "votes": 3,
+        "warmup": 30,
+        "kind": "mixed",
+        "clients": 24,
+        "rate": null,
+        "scheduled": 240,
+        "status": {
+          "ok": 240
+        },
+        "successfulRps": 101.12,
+        "okMs": {
+          "p50": 252.79,
+          "p95": 311.74,
+          "p99": 334.1,
+          "max": 359.03
+        },
+        "reqBytes": 0,
+        "resBytes": 63727
+      },
+      {
+        "run": "apps2",
+        "votes": 3,
+        "warmup": 30,
+        "kind": "feed",
+        "clients": 10,
+        "rate": null,
+        "scheduled": 240,
+        "status": {
+          "ok": 240
+        },
+        "successfulRps": 89.25,
+        "okMs": {
+          "p50": 107.59,
+          "p95": 140.34,
+          "p99": 149.07,
+          "max": 156.37
+        },
+        "reqBytes": 0,
+        "resBytes": 20870
+      },
+      {
+        "run": "apps2",
+        "votes": 3,
+        "warmup": 30,
+        "kind": "feed",
+        "clients": 24,
+        "rate": null,
+        "scheduled": 240,
+        "status": {
+          "ok": 240
+        },
+        "successfulRps": 83.18,
+        "okMs": {
+          "p50": 280.12,
+          "p95": 337.2,
+          "p99": 354.8,
+          "max": 362
+        },
+        "reqBytes": 0,
+        "resBytes": 20870
+      },
+      {
+        "run": "apps2",
+        "votes": 3,
+        "warmup": 30,
+        "kind": "movies",
+        "clients": 10,
+        "rate": null,
+        "scheduled": 240,
+        "status": {
+          "ok": 240
+        },
+        "successfulRps": 90.71,
+        "okMs": {
+          "p50": 105.77,
+          "p95": 142.52,
+          "p99": 162.25,
+          "max": 170.6
+        },
+        "reqBytes": 0,
+        "resBytes": 99861
+      },
+      {
+        "run": "apps2",
+        "votes": 3,
+        "warmup": 30,
+        "kind": "movies",
+        "clients": 24,
+        "rate": null,
+        "scheduled": 240,
+        "status": {
+          "ok": 240
+        },
+        "successfulRps": 77.73,
+        "okMs": {
+          "p50": 288.63,
+          "p95": 382.27,
+          "p99": 416.47,
+          "max": 452.2
+        },
+        "reqBytes": 0,
+        "resBytes": 99690
+      },
+      {
+        "run": "apps2",
+        "votes": 3,
+        "warmup": 30,
+        "kind": "mixed",
+        "clients": 10,
+        "rate": null,
+        "scheduled": 240,
+        "status": {
+          "ok": 240
+        },
+        "successfulRps": 106.46,
+        "okMs": {
+          "p50": 98.76,
+          "p95": 125.99,
+          "p99": 136.41,
+          "max": 140.84
+        },
+        "reqBytes": 0,
+        "resBytes": 63753
+      },
+      {
+        "run": "apps2",
+        "votes": 3,
+        "warmup": 30,
+        "kind": "mixed",
+        "clients": 24,
+        "rate": null,
+        "scheduled": 240,
+        "status": {
+          "ok": 240
+        },
+        "successfulRps": 102.95,
+        "okMs": {
+          "p50": 244.25,
+          "p95": 309.9,
+          "p99": 319.93,
+          "max": 329.26
+        },
+        "reqBytes": 0,
+        "resBytes": 63727
+      },
+      {
+        "run": "apps3",
+        "votes": 3,
+        "warmup": 30,
+        "kind": "feed",
+        "clients": 10,
+        "rate": null,
+        "scheduled": 240,
+        "status": {
+          "ok": 240
+        },
+        "successfulRps": 86.64,
+        "okMs": {
+          "p50": 111.31,
+          "p95": 147.22,
+          "p99": 175.76,
+          "max": 187.51
+        },
+        "reqBytes": 0,
+        "resBytes": 20870
+      },
+      {
+        "run": "apps3",
+        "votes": 3,
+        "warmup": 30,
+        "kind": "feed",
+        "clients": 24,
+        "rate": null,
+        "scheduled": 240,
+        "status": {
+          "ok": 240
+        },
+        "successfulRps": 88.46,
+        "okMs": {
+          "p50": 267.5,
+          "p95": 370.19,
+          "p99": 380.46,
+          "max": 399.61
+        },
+        "reqBytes": 0,
+        "resBytes": 20870
+      },
+      {
+        "run": "apps3",
+        "votes": 3,
+        "warmup": 30,
+        "kind": "movies",
+        "clients": 10,
+        "rate": null,
+        "scheduled": 240,
+        "status": {
+          "ok": 240
+        },
+        "successfulRps": 63.58,
+        "okMs": {
+          "p50": 126.42,
+          "p95": 321.1,
+          "p99": 425.05,
+          "max": 445.14
+        },
+        "reqBytes": 0,
+        "resBytes": 99861
+      },
+      {
+        "run": "apps3",
+        "votes": 3,
+        "warmup": 30,
+        "kind": "movies",
+        "clients": 24,
+        "rate": null,
+        "scheduled": 240,
+        "status": {
+          "ok": 240
+        },
+        "successfulRps": 61.84,
+        "okMs": {
+          "p50": 286.64,
+          "p95": 742.83,
+          "p99": 779.23,
+          "max": 817.32
+        },
+        "reqBytes": 0,
+        "resBytes": 99690
+      },
+      {
+        "run": "apps3",
+        "votes": 3,
+        "warmup": 30,
+        "kind": "mixed",
+        "clients": 10,
+        "rate": null,
+        "scheduled": 240,
+        "status": {
+          "ok": 240
+        },
+        "successfulRps": 103.71,
+        "okMs": {
+          "p50": 96.3,
+          "p95": 163.73,
+          "p99": 178.83,
+          "max": 200.06
+        },
+        "reqBytes": 0,
+        "resBytes": 63753
+      },
+      {
+        "run": "apps3",
+        "votes": 3,
+        "warmup": 30,
+        "kind": "mixed",
+        "clients": 24,
+        "rate": null,
+        "scheduled": 240,
+        "status": {
+          "ok": 240
+        },
+        "successfulRps": 110.52,
+        "okMs": {
+          "p50": 219.89,
+          "p95": 302.64,
+          "p99": 309.53,
+          "max": 310.99
+        },
+        "reqBytes": 0,
+        "resBytes": 63727
+      },
+      {
+        "run": "deep",
+        "votes": 3,
+        "warmup": 24,
+        "kind": "next",
+        "clients": 24,
+        "rate": null,
+        "scheduled": 2592,
+        "status": {
+          "ok": 2592
+        },
+        "successfulRps": 84.13,
+        "okMs": {
+          "p50": 281.77,
+          "p95": 364.37,
+          "p99": 416.7,
+          "max": 482.88
+        },
+        "reqBytes": 0,
+        "resBytes": 21034
+      },
+      {
+        "run": "direct1",
+        "votes": 3,
+        "warmup": 36,
+        "kind": "rank",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 300,
+        "status": {
+          "ok": 300
+        },
+        "successfulRps": 255.24,
+        "okMs": {
+          "p50": 13.44,
+          "p95": 26.65,
+          "p99": 34.22,
+          "max": 39.35
+        },
+        "reqBytes": 6404,
+        "resBytes": 14696
+      },
+      {
+        "run": "direct1",
+        "votes": 3,
+        "warmup": 36,
+        "kind": "discover",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 300,
+        "status": {
+          "ok": 300
+        },
+        "successfulRps": 221.31,
+        "okMs": {
+          "p50": 17.44,
+          "p95": 25.16,
+          "p99": 31.11,
+          "max": 35.44
+        },
+        "reqBytes": 723,
+        "resBytes": 61882
+      },
+      {
+        "run": "direct2",
+        "votes": 3,
+        "warmup": 36,
+        "kind": "rank",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 300,
+        "status": {
+          "ok": 300
+        },
+        "successfulRps": 309.75,
+        "okMs": {
+          "p50": 12.17,
+          "p95": 18.74,
+          "p99": 23.84,
+          "max": 26.13
+        },
+        "reqBytes": 6404,
+        "resBytes": 14696
+      },
+      {
+        "run": "direct2",
+        "votes": 3,
+        "warmup": 36,
+        "kind": "discover",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 300,
+        "status": {
+          "ok": 300
+        },
+        "successfulRps": 228.53,
+        "okMs": {
+          "p50": 14.9,
+          "p95": 25.11,
+          "p99": 42.43,
+          "max": 54.26
+        },
+        "reqBytes": 723,
+        "resBytes": 61882
+      },
+      {
+        "run": "direct3",
+        "votes": 3,
+        "warmup": 36,
+        "kind": "rank",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 300,
+        "status": {
+          "ok": 300
+        },
+        "successfulRps": 328,
+        "okMs": {
+          "p50": 11.59,
+          "p95": 16.9,
+          "p99": 22.55,
+          "max": 28.42
+        },
+        "reqBytes": 6404,
+        "resBytes": 14696
+      },
+      {
+        "run": "direct3",
+        "votes": 3,
+        "warmup": 36,
+        "kind": "discover",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 300,
+        "status": {
+          "ok": 300
+        },
+        "successfulRps": 219.15,
+        "okMs": {
+          "p50": 16.4,
+          "p95": 28.23,
+          "p99": 52.02,
+          "max": 79.03
+        },
+        "reqBytes": 723,
+        "resBytes": 61882
+      },
+      {
+        "run": "rate100",
+        "votes": 3,
+        "warmup": 50,
+        "kind": "mixed",
+        "clients": 24,
+        "rate": 100,
+        "scheduled": 2000,
+        "status": {
+          "ok": 1941,
+          "overCapacity": 59
+        },
+        "successfulRps": 96.38,
+        "okMs": {
+          "p50": 160.3,
+          "p95": 297.64,
+          "p99": 369.78,
+          "max": 403.2
+        },
+        "reqBytes": 0,
+        "resBytes": 63625
+      },
+      {
+        "run": "rate40",
+        "votes": 3,
+        "warmup": 50,
+        "kind": "mixed",
+        "clients": 24,
+        "rate": 40,
+        "scheduled": 800,
+        "status": {
+          "ok": 800
+        },
+        "successfulRps": 39.98,
+        "okMs": {
+          "p50": 31.47,
+          "p95": 71.53,
+          "p99": 151.99,
+          "max": 277.19
+        },
+        "reqBytes": 0,
+        "resBytes": 63668
+      },
+      {
+        "run": "rate70",
+        "votes": 3,
+        "warmup": 50,
+        "kind": "mixed",
+        "clients": 24,
+        "rate": 70,
+        "scheduled": 1400,
+        "status": {
+          "ok": 1400
+        },
+        "successfulRps": 69.94,
+        "okMs": {
+          "p50": 40.64,
+          "p95": 199.81,
+          "p99": 331.65,
+          "max": 378.96
+        },
+        "reqBytes": 0,
+        "resBytes": 63694
+      },
+      {
+        "run": "thick",
+        "votes": 20,
+        "warmup": 30,
+        "kind": "mixed",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 220,
+        "status": {
+          "ok": 220
+        },
+        "successfulRps": 86.79,
+        "okMs": {
+          "p50": 45.3,
+          "p95": 68.97,
+          "p99": 132.46,
+          "max": 148.5
+        },
+        "reqBytes": 0,
+        "resBytes": 66604
+      },
+      {
+        "run": "thick",
+        "votes": 20,
+        "warmup": 30,
+        "kind": "mixed",
+        "clients": 10,
+        "rate": null,
+        "scheduled": 220,
+        "status": {
+          "ok": 220
+        },
+        "successfulRps": 96.56,
+        "okMs": {
+          "p50": 109.1,
+          "p95": 139.77,
+          "p99": 151.26,
+          "max": 155.34
+        },
+        "reqBytes": 0,
+        "resBytes": 66549
+      },
+      {
+        "run": "thick",
+        "votes": 20,
+        "warmup": 30,
+        "kind": "feed",
+        "clients": 4,
+        "rate": null,
+        "scheduled": 220,
+        "status": {
+          "ok": 220
+        },
+        "successfulRps": 73.91,
+        "okMs": {
+          "p50": 50.69,
+          "p95": 69.47,
+          "p99": 116.53,
+          "max": 179.39
+        },
+        "reqBytes": 0,
+        "resBytes": 20990
+      },
+      {
+        "run": "thick",
+        "votes": 20,
+        "warmup": 30,
+        "kind": "feed",
+        "clients": 10,
+        "rate": null,
+        "scheduled": 220,
+        "status": {
+          "ok": 220
+        },
+        "successfulRps": 83.68,
+        "okMs": {
+          "p50": 110.7,
+          "p95": 178.36,
+          "p99": 205.52,
+          "max": 223.94
+        },
+        "reqBytes": 0,
+        "resBytes": 20963
+      }
+    ]
+  }
+}

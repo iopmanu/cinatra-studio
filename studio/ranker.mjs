@@ -105,7 +105,7 @@ export function candidate(job,c,mode) {
 
 export function createRanker(url,request=fetch){
   const transport=createRankTransport(url,request);
-  let handle,active=false,allowPreview=false;
+  let handle,active=false,allowPreview=false,profileOnly=false;
   function mountLibrary(jobs,load){
     handle=publicSnapshot(jobs,load,candidate).handle;
     active=false;
@@ -113,11 +113,12 @@ export function createRanker(url,request=fetch){
   async function health(){
     const result=await transport.health();
     allowPreview=result.scenePreview===true;
+    profileOnly=result.profileOnly===true;
     active=!!handle&&result.ready&&result.sceneIndex?.revision===handle.revision&&result.sceneIndex?.size===handle.size;
     return result;
   }
   function state(){
-    return {...transport.state(),...(handle?{indexedScenes:active?handle.size:0}:{})};
+    return {...transport.state(),...(profileOnly?{profileOnly:true}:{}),...(handle?{indexedScenes:active?handle.size:0}:{})};
   }
   function invoke(path,payload,validate){
     const engine={'/v2/movies':'cinatra-core/movies-v2','/v2/draft':'cinatra-core/draft-v1',
@@ -144,7 +145,9 @@ export function createRanker(url,request=fetch){
             s.origin==='clips'&&!votes.has(s.id)&&observed.has(s.id)&&Math.abs(s.weight)<1));
         seen.add(s.id);
       }
-      requireReply([...votes.keys()].every(id=>seen.has(id))&&r.playable.total===r.movieOrder.length);
+      requireReply([...votes.keys()].every(id=>seen.has(id)));
+      if(payload.mode==='profile')return requireReply(!r.movieOrder.length&&r.head==null&&r.playable==null);
+      requireReply(r.playable.total===r.movieOrder.length);
       for(const lane of [r.head,r.playable]){
         requireReply(lane.engine==='cinatra-core/movies-v2'&&typeof lane.available==='boolean'&&
           Array.isArray(lane.genres)&&Array.isArray(lane.items)&&Number.isSafeInteger(lane.total)&&
