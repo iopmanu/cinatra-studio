@@ -163,3 +163,15 @@ docker compose -f compose.yaml -f scene-shard.yaml -f affinity.yaml up -d --buil
 ```
 
 Для запуска без графовых признаков уберите `-f affinity.yaml` и пересоздайте контейнер ранжировщика. Сначала обновите ранжировщик, затем Studio. Внутри сети Compose поле `movies.affinityRows` ответа `http://ranker:8791/health` содержит число загруженных строк. [Контрольный замер](../evaluation/AFFINITY.md) даёт проверенные показатели и границы применения.
+
+## Соседи по истории оценок
+
+Дополнительный источник для общего каталога подключается отдельным файлом. После [подготовки индекса](https://github.com/iopmanu/cinatra/blob/cinatra/clip-ranking/offline-processing/catalog/NEIGHBORS.md) дайте процессу ранжирования доступ на чтение только к файлу `current/neighbors.bin`. Оставьте исходные оценки, контрольную выборку и промежуточные модели вне контейнера.
+
+```sh
+export CINATRA_NEIGHBORS=/data/cinatra/neighbors.bin
+docker compose -f compose.yaml -f scene-shard.yaml -f affinity.yaml -f neighbors.yaml config --quiet
+docker compose -f compose.yaml -f scene-shard.yaml -f affinity.yaml -f neighbors.yaml up -d --build
+```
+
+Пример включает индексы сцен и модели по истории из предыдущего раздела. Файл монтируется только в `ranker` для чтения. При смене файла пересоздайте контейнер. Ошибка формата или контрольной суммы препятствует запуску. Чтобы временно отключить новый источник, уберите `-f neighbors.yaml` и пересоздайте `ranker`. [Проверка качества и ограничений](../evaluation/RETURNING.md).

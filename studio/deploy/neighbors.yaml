@@ -1,0 +1,12 @@
+# Optional local, checksummed pair index. Do not mount private training rows.
+services:
+  ranker:
+    environment:
+      CINATRA_NEIGHBORS: /neighbors.bin
+    volumes:
+      - type: bind
+        source: ${CINATRA_NEIGHBORS:?Set CINATRA_NEIGHBORS to the compiled NBR1 file}
+        target: /neighbors.bin
+        read_only: true
+        bind:
+          create_host_path: false
