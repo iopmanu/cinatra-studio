@@ -1,0 +1,12 @@
+# Optional read-only features and models. Build the entire directory with --build-affinity-shard.
+services:
+  ranker:
+    environment:
+      CINATRA_AFFINITY_SHARD: /affinity
+    volumes:
+      - type: bind
+        source: ${CINATRA_AFFINITY_SHARD:?Set CINATRA_AFFINITY_SHARD to the compiled affinity directory}
+        target: /affinity
+        read_only: true
+        bind:
+          create_host_path: false

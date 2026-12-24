@@ -109,7 +109,8 @@ export function trackFeed(feed, available, write, show) {
   function bind(card, clip) {
     deliveries.set(card, clip.display || clip.delivery);
     if (!clip.display) return;
-    const tracker = createMeter(clip.display, clip.end - clip.start);
+    // Remounting a virtualized player must retain the same observation and coverage.
+    const tracker = meters.get(card) || createMeter(clip.display, clip.end - clip.start);
     meters.set(card, tracker);
     const element = card.querySelector('video');
     for (const event of ['seeking', 'seeked', 'waiting', 'ratechange', 'emptied']) {

@@ -25,8 +25,10 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     const events=history(owner),votes=manual(owner);
     const recent=personal?events:[];
     const opinions=personal?votes:[];
-    let hiddenFilms=mixed?visibility.hidden(owner):[];
+    let hiddenFilms=visibility.hidden(owner);
     const hidden=new Set(hiddenFilms.map(f=>f.filmKey));
+    const blockedIds=[...hidden].filter(k=>k.startsWith('movie:')).map(k=>k.slice(6));
+    const blocks=blockedIds.length?{blockedIds}:{};
     let jobs=visibility.library(owner,mixed);
     if(focus)jobs=[...jobs.filter(j=>j.id!==focus.id),focus];
     const watches=watchHistory(owner,jobs);
@@ -34,6 +36,11 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     const actions=observations(events,grants);
     // Hidden films may contribute a past reaction, so retain their grants too.
     const checkGrants=()=>ensure([...grants.values()].every(j=>visibility.current(j,owner)),409);
+    const checkHidden=()=>{
+      hiddenFilms=visibility.hidden(owner);
+      const current=new Set(hiddenFilms.map(f=>f.filmKey));
+      ensure(current.size===hidden.size&&[...hidden].every(key=>current.has(key)),409);
+    };
     jobs=jobs.filter(j=>!hidden.has(filmKey(j)));
     const hasModern=jobs.some(j=>j.demo&&j.collection==='modern');
     if(wholeFilm)jobs=jobs.filter(j=>j.demo&&filmKey(j)===filmKey(focus));
@@ -43,9 +50,9 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     for(const job of jobs)if(job.demo&&!series.has(filmKey(job)))series.set(filmKey(job),job.id);
     const mode=personal?'personal':'popular';
     const fetchPage=({query='',genre='',offset=0,limit=60,onlyClips=false,channel,directory}={})=>client.movies({
-      query,genre,offset,limit,mode,signals,channel,eligibleIds:directory??(onlyClips?eligible:undefined)});
+      query,genre,offset,limit,mode,signals,channel,...(query?{}:blocks),eligibleIds:directory??(onlyClips?eligible:undefined)});
     const {head:global,playable,movieOrder,items:signals}=await client.discover({
-      mode,votes:votes.map(({id,weight})=>({id,weight})),events:actions,eligible,...(watches.length?{watches}:{})
+      mode,votes:votes.map(({id,weight})=>({id,weight})),events:actions,eligible,...blocks,...(watches.length?{watches}:{})
     });
     checkGrants();
     const metadata=client.lookupMovies([...eligible,...signals.map(s=>s.id)]);
@@ -70,7 +77,7 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
       const shownIds=new Set(suppress?shown(owner):[]);
       for(const id of paging?.excludedIds??[])shownIds.delete(id);
       const window=paging?{...paging,blockedGroups:[...hidden].slice(0,MAX_EXCLUSIONS),focus:wholeFilm?null:focus?.id??null,shownIds}:undefined;
-      const ranked=await rankClips(jobs,'feed',films,recent,preferences,movieOrder,[],window,personal?watches:[]);
+      const ranked=await rankClips(jobs,'feed',films,recent,preferences,movieOrder,[],window,personal?watches:[],!mixed);
       if(suppress&&!paging){
         const before=ranked.clips.length;
         ranked.clips=ranked.clips.filter(c=>!shownIds.has(c.jobId+':'+c.id));
@@ -78,9 +85,7 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
       }
       checkGrants();
       if(mixed){
-        hiddenFilms=visibility.hidden(owner);
-        const nowHidden=new Set(hiddenFilms.map(f=>f.filmKey));
-        ensure(nowHidden.size===hidden.size&&[...hidden].every(key=>nowHidden.has(key)),409);
+        checkHidden();
         if(suppress){
           const latest=new Set(shown(owner));
           ensure(!ranked.clips.some(c=>latest.has(c.jobId+':'+c.id)),409);
@@ -101,16 +106,16 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
       }).sort((a,b)=>a.sourceRank-b.sourceRank ||
         (paging?0:(first.get(a.jobId)?.sceneRank??Infinity)-(first.get(b.jobId)?.sceneRank??Infinity)));
       const personalized=personal&&(preferences.length>0||ranked.historyUsed>0||signals.length>0);
-      const videoRanking={sources:showcase.length,films:slate.sources.length,scenes:ranked.page?.total??clips.length,
+      const videoRanking={sources:showcase.length,films:slate.sources.length,scenes:ranked.page?.total??ranked.available??clips.length,
         shortlist:slate.shortlist,finalists:slate.finalists,selected:slate.selected,personalized};
       return {clips,model,engine,showcase,videoRanking,...(hasModern?{hasModern:true}:{}),...(paging?{page:ranked.page}:{}),
         ...(ranked.suppressed?{suppressed:ranked.suppressed}:{}),
         funnel:{...all.retrieval,...videoRanking},historyCount:recent.length,opinionCount:opinions.length,hiddenFilms};
     }
-    return {page,rank,metadata,signals,checkGrants};
+    return {page,rank,metadata,signals,checkGrants,checkHidden};
   }
 
-  async function rankClips(jobs,mode,films,recent,preferences,movieOrder,context=[],page,watches=[]){
+  async function rankClips(jobs,mode,films,recent,preferences,movieOrder,context=[],page,watches=[],preview=false){
     const mapping=new Map(),models=new Set(),input=[];
     const partCounts=new Map();
     for(const job of jobs)if(job.demo)partCounts.set(filmKey(job),(partCounts.get(filmKey(job))??0)+1);
@@ -133,7 +138,7 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
       ensure(shownIds.length<=MAX_EXCLUSIONS);
       page={...page,shownIds};
     }
-    const result=await client.scenes(mode,input,recent,preferences,{movieOrder,context,page,...(watches.length?{watches}:{})});
+    const result=await client.scenes(mode,input,recent,preferences,{movieOrder,context,page,...(preview?{preview:true}:{}),...(watches.length?{watches}:{})});
     const slate=result.slate??empty;
     const sources=new Map(slate.sources.map((s,i)=>[s.key,{sourceRank:i+1,sourceReason:s.reason}]));
     const positions=new Map();
@@ -153,9 +158,10 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
       return {id:c.id,start:c.start,end:c.end,...(job.demo&&partCounts.get(key)>1?{multipart:true}:{}),...(job.sourceStartSec!=null?{sourceStartSec:job.sourceStartSec}:{}),quality:c.quality,appeal:appeal??c.appeal,sourceScore:features.sourceScore,
         selected,disliked,affinity,seen,...(typeof exploration==='boolean'?{exploration}:{}),shared:!!job.shared,filmKey:key,jobId:job.id,jobTitle:job.title,movieId:features.movieId,
         credit:job.credit||null,url:job.url||null,title:c.title,reason:c.reason,features:c.features,
+        ...(job.demo&&job.id!=='demo'&&job.description?{synopsis:job.description}:{}),
         score,rankReason:reason,src:src+'.mp4',poster:src+'.jpg',sceneRank,...sources.get(key)};
     });
-    return {model:[...models].join(', '),engine:result.engine,clips,slate,sources,page:result.page,
+    return {model:[...models].join(', '),engine:result.engine,clips,slate,sources,page:result.page,available:result.available,
       suppressed:page?.shownIds.length??0,
       historyUsed:recent.filter(e=>mapping.has(e.jobId+':'+e.clipId)).length+watches.filter(e=>mapping.has(e.id)).length};
   }
@@ -166,6 +172,7 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     const [data,ranked,metadata]=await Promise.all([view.page(filters),view.rank(),view.metadata]);
     // A filtered catalog request may finish after the scene ranking.
     view.checkGrants();
+    view.checkHidden();
     const {showcase,videoRanking}=ranked;
     const available=new Set(showcase.map(j=>j.sourceId).filter(Boolean));
     const byId=new Map(metadata.map(m=>[m.id,m]));
@@ -227,5 +234,12 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     ensure(visibility.current(job,owner),409);
     return {model,engine,clips,historyCount:0,opinionCount:0,hiddenFilms:[],filmKey:filmKey(job)};
   }
-  return {catalog,feed,gallery,editor};
+  async function directory(owner,ids,limit){
+    const view=await snapshot(owner,{mixed:true});
+    const [result]=await Promise.all([view.page({directory:ids,limit,offset:0}),view.metadata]);
+    view.checkGrants();
+    view.checkHidden();
+    return {...result,signals:view.signals};
+  }
+  return {catalog,feed,gallery,editor,directory};
 }

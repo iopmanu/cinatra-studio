@@ -198,7 +198,7 @@ function reactions(card, clip) {
   function paint() {
     yes.setAttribute('aria-pressed', String(Boolean(clip.selected)));
     yes.title = clip.selected ? 'Снять отметку «Интересно»' : 'Чаще показывать похожие сцены';
-    card.querySelector('.context').textContent = context(clip);
+    if (card.contains(yes)) card.querySelector('.context').textContent = context(clip);
   }
   async function choose(type) {
     yes.disabled = no.disabled = true;
@@ -289,6 +289,7 @@ const nearby = new IntersectionObserver(entries => {
   for (const { target: card, isIntersecting } of entries) {
     const img = card.querySelector('.ambient-bg');
     const video = card.querySelector('video');
+    if (!video || !img) continue;
     if (isIntersecting && card.dataset.poster) {
       img.onerror = () => { img.hidden = true; };
       img.hidden = false;
@@ -307,15 +308,35 @@ const playing = new IntersectionObserver(entries => {
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseOthers(); });
 window.addEventListener('pageshow', event => { if (event.persisted) reload(); });
 
-function renderCard(clip, index, count, compare) {
-  const card = template.content.firstElementChild.cloneNode(true);
+// Keep a stable scroll target per delivered scene, but allocate a real player,
+// controls and observers only for a small window around the viewport.
+const mounted = new Set();
+const slots = new WeakMap();
+let ordered = [];
+let counterTotal;
+
+function slot(clip, index) {
+  const card = template.content.firstElementChild.cloneNode(false);
+  card.dataset.job = clip.jobId;
+  card.dataset.id = clip.id;
+  card.dataset.film = filmKey(clip);
+  slots.set(card, clip);
+  card.dataset.index = index;
+  card.setAttribute('aria-label', (clip.jobTitle || 'Видео') + ' · Место ' + (index + 1));
+  return card;
+}
+
+function renderCard(card, compare) {
+  if (!card || mounted.has(card)) return;
+  const clip = slots.get(card);
+  if (!clip) return;
+  const index = Number(card.dataset.index), count = ordered.length;
+  const contents = template.content.firstElementChild.cloneNode(true);
+  card.replaceChildren(...contents.childNodes);
   const find = selector => card.querySelector(selector);
   const number = clip.id.match(/^c(\d+)$/)?.[1];
   const title = number ? 'Сцена ' + number : clip.title || 'Фрагмент';
   const movie = clip.jobTitle || 'Без названия';
-  card.dataset.job = clip.jobId;
-  card.dataset.id = clip.id;
-  card.dataset.film = filmKey(clip);
   if (clip.movieId) {
     const link = document.createElement('a');
     link.textContent = movie;
@@ -349,10 +370,11 @@ function renderCard(clip, index, count, compare) {
     toggle.href = modern ? '/feed/' : '/feed/?collection=modern';
     toggle.className = 'collection-toggle';
     toggle.textContent = modern ? 'XXI век ×' : 'Кино XXI века';
+    toggle.setAttribute('aria-label', modern ? 'Снять фильтр XXI века' : 'Смотреть кино XXI века');
     toggle.title = modern ? 'Вернуться в общую ленту' : 'Смотреть современные фильмы в Studio';
     find('.source').append(toggle);
   }
-  find('.caption').textContent = clip.reason || clip.title || '';
+  find('.caption').textContent = clip.synopsis || clip.reason || clip.title || '';
   const score = Number.isFinite(clip.score) ? 'Оценка ленты ' + Math.round(100 * clip.score) + ' из 100. ' : '';
   const source = clip.movieId ? ' · MovieLens № ' + clip.movieId : '';
   const why = find('.why');
@@ -369,6 +391,7 @@ function renderCard(clip, index, count, compare) {
   if (funnel && Number.isSafeInteger(clip.sourceRank) && clip.sourceRank > 0) {
     reason('Место фильма · ' + clip.sourceRank, clip.sourceReason || '');
   }
+  if (clip.synopsis && clip.reason) reason('Признаки сцены', clip.reason);
   const sceneRank = funnel && Number.isSafeInteger(clip.sceneRank) && clip.sceneRank > 0;
   reason(sceneRank ? 'Место среди сцен фильма · ' + clip.sceneRank : '',
     score + (clip.rankReason || 'Порядок меняется при обновлении ленты.') + source);
@@ -384,7 +407,34 @@ function renderCard(clip, index, count, compare) {
   reactions(card, clip);
   player(card, clip);
   engagement.bind(card, clip);
-  return card;
+  nearby.observe(card);
+  playing.observe(find('video'));
+  mounted.add(card);
+}
+
+function releaseCard(card) {
+  if (!mounted.delete(card)) return;
+  nearby.unobserve(card);
+  playing.unobserve(card.querySelector('video'));
+  card.release?.();
+  delete card.release;
+  card.replaceChildren();
+}
+
+function windowAround(card, compare = false) {
+  const count = ordered.length;
+  const index = Number(card?.dataset.index || 0);
+  const start = Math.max(0, index - 5), end = Math.min(count, index + 6);
+  // Keep the first page and the last position as instant navigation anchors.
+  const head = Math.min(count, count <= 36 ? count : 12);
+  for (const node of mounted) {
+    const i = Number(node.dataset.index);
+    if (i >= head && i !== count - 1 && (i < start || i >= end) &&
+        !node.contains(document.activeElement)) releaseCard(node);
+  }
+  for (let i = 0; i < head; i++) renderCard(ordered[i], compare);
+  for (let i = Math.max(head, start); i < end; i++) renderCard(ordered[i], compare);
+  renderCard(ordered[count - 1], compare);
 }
 
 function setCounter(card, index, count) {
@@ -430,7 +480,9 @@ function updateNav() {
     (visibleCard?.isConnected ? visibleCard : feed.firstElementChild);
   if (card !== visibleCard) {
     visibleCard?.removeAttribute('aria-current');
+    renderCard(card);
     engagement.activate(card);
+    windowAround(card);
     visibleCard = card;
     if (card) {
       card.setAttribute('aria-current', 'true');
@@ -452,6 +504,7 @@ function updateNav() {
 }
 
 function jump(card) {
+  renderCard(card);
   const top = feed.scrollTop + card.getBoundingClientRect().top - feed.getBoundingClientRect().top;
   // Smooth scrolling can coalesce successive key presses into a single step.
   feed.scrollTo({ top, behavior: 'instant' });
@@ -488,6 +541,7 @@ loadButton.onclick = () => {
 $('#prev').onclick = () => step(-1);
 $('#next').onclick = () => step(1);
 feed.addEventListener('scroll', updateNav, { passive: true });
+feed.addEventListener('scrollend', updateNav);
 // A viewer who starts interacting takes precedence over a deep link which
 // is still looking for a scene on a later page.
 for (const event of ['pointerdown', 'wheel', 'keydown']) {
@@ -519,7 +573,8 @@ function clearFeed() {
   engagement.activate(null);
   nearby.disconnect();
   playing.disconnect();
-  for (const card of feed.children) card.release?.();
+  for (const card of mounted) releaseCard(card);
+  ordered = [];
   visibleCard = null;
   feed.replaceChildren();
   $('nav').hidden = true;
@@ -570,31 +625,46 @@ function showEmpty() {
   button.onclick = single ? () => restoreFilm(filterFilm) : showHistory;
 }
 
-// Hiding or restoring a film preserves relative order. Remove just that film's
-// media nodes or insert the missing cards, keeping all other decoders untouched.
+// Appending a page never rebuilds prior media or reattaches their observers.
+// Reconcile by key on hides, undos and server-side changes to older pages.
 function syncLocalCards(clips, append) {
-  for (const node of [...feed.children]) {
-    if (!hiddenFilms.has(node.dataset.film)) continue;
-    nearby.unobserve(node);
-    playing.unobserve(node.querySelector('video'));
-    node.release?.();
-    node.remove();
+  const count = clips.length, total = cursor ? pageTotal : count;
+  if (append && ordered.length <= count && ordered.every((card, i) => slots.get(card) === clips[i])) {
+    const batch = clips.slice(ordered.length).map((clip, i) => slot(clip, ordered.length + i));
+    ordered.push(...batch);
+    feed.append(...batch);
+    if (total !== counterTotal) for (const node of mounted) setCounter(node, Number(node.dataset.index), count);
+    return ordered;
   }
-  return clips.map((clip, i) => {
-    const node = feed.children[i];
-    if (node?.dataset.job === clip.jobId && node.dataset.id === clip.id) {
-      setCounter(node, i, clips.length);
+  const retained = new Map(ordered.map(node => [slots.get(node), node]));
+  const cards = clips.map((clip, i) => {
+    const node = retained.get(clip) || slot(clip, i);
+    retained.delete(clip);
+    if (Number(node.dataset.index) !== i) {
+      node.dataset.index = i;
+      node.setAttribute('aria-label', (clip.jobTitle || 'Видео') + ' · Место ' + (i + 1));
+    }
+    if (mounted.has(node)) {
+      setCounter(node, i, count);
       if (!append) {
         const change = node.querySelector('.change');
         change.textContent = '';
         change.removeAttribute('aria-label');
       }
-      return node;
     }
-    const created = renderCard(clip, i, clips.length, false);
-    feed.insertBefore(created, node || null);
-    return created;
+    return node;
   });
+  for (const node of retained.values()) {
+    releaseCard(node);
+    node.remove();
+  }
+  // Removing a film leaves relative order intact. Never detach a retained video.
+  let next = feed.firstElementChild;
+  for (const node of cards) {
+    if (node === next) next = next.nextElementSibling;
+    else feed.insertBefore(node, next);
+  }
+  return cards;
 }
 
 // Keep the last server order in memory while applying local hides. An undo or
@@ -602,12 +672,15 @@ function syncLocalCards(clips, append) {
 function mount(clips, target, mode = 'local') {
   let cards;
   if (mode === 'refresh' || !clips.length) {
-    cards = clips.map((clip, i) => renderCard(clip, i, clips.length, true));
+    cards = clips.map((clip, i) => slot(clip, i));
     clearFeed();
     feed.replaceChildren(...cards);
   } else {
     cards = syncLocalCards(clips, mode === 'append');
   }
+  ordered = cards;
+  counterTotal = cursor ? pageTotal : clips.length;
+  windowAround(visibleCard, mode === 'refresh');
   updateSummary(clips);
   positions = new Map(clips.map((clip, i) => [key(clip), i + 1]));
   empty.hidden = Boolean(cards.length);
@@ -618,10 +691,6 @@ function mount(clips, target, mode = 'local') {
     return;
   }
   $('nav').hidden = false;
-  for (const node of cards) {
-    nearby.observe(node);
-    playing.observe(node.querySelector('video'));
-  }
   if (mode === 'append' && !target && visibleCard?.isConnected) updateNav();
   else jump(cards[positions.get(target) - 1] || cards[0]);
 }

@@ -8,7 +8,7 @@ import {candidate,createRanker} from '../ranker.mjs';
 const [library,demo,...instances]=process.argv.slice(2);
 if(!library || !demo || !instances.length)throw Error('Supply SHOWCASE DEMO RANK_URL [RANK_URL ...]');
 const read=(path)=>JSON.parse(readFileSync(path,'utf8'));
-const jobs=[{id:'demo'},...read(join(library,'manifest.json')).filter(m=>!m.studioOnly)];
+const jobs=[{id:'demo'},...read(join(library,'manifest.json')).filter(m=>!m.studioOnly)].map(j=>({...j,demo:true}));
 const videos=jobs.map(j=>[j,read(join(j.id==='demo'?demo:join(library,j.id),'analysis.json')).clips]);
 const eligible=[...new Set(jobs.flatMap(j=>j.sourceId?[j.sourceId]:[]))];
 const profiles={

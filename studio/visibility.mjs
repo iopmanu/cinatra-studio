@@ -6,7 +6,7 @@ const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
 
 // The owner's project and the viewer-facing selection have different capabilities.
 // A share never grants access to the project, source metadata or the unselected media.
-export function createVisibility(db,examples,{delayMs=60000,clock=Date.now}={}){
+export function createVisibility(db,examples,{delayMs=60000,clock=Date.now,publicTitles={}}={}){
   if(!Number.isSafeInteger(delayMs)||delayMs<1000||delayMs>=DAY)throw new Error('Invalid publication delay');
   const q=sql=>db.prepare(sql);
   const upgrade=!q("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hidden_films'").get();
@@ -92,7 +92,8 @@ export function createVisibility(db,examples,{delayMs=60000,clock=Date.now}={}){
     // Never store or disclose a private filename in another viewer's history.
     const titles=new Map(library(owner).map(j=>[filmKey(j),j.title]));
     return q('SELECT filmKey FROM hidden_films WHERE owner=? AND at>? ORDER BY at DESC,rowid DESC')
-      .all(owner,clock()-7*DAY).map(({filmKey})=>({filmKey,title:titles.get(filmKey)??'Недоступное видео'}));
+      .all(owner,clock()-7*DAY).map(({filmKey})=>({filmKey,title:titles.get(filmKey)??
+        (filmKey.startsWith('movie:')?publicTitles[filmKey.slice(6)]:null)??'Недоступное видео'}));
   }
   function hide(owner,jobId,clipId,key,at){
     q('INSERT OR REPLACE INTO hidden_films VALUES(?,?,?,?,?)').run(owner,key,jobId,clipId,at);
@@ -106,6 +107,24 @@ export function createVisibility(db,examples,{delayMs=60000,clock=Date.now}={}){
     q('DELETE FROM hidden_films WHERE owner=? AND filmKey=?').run(owner,key);
     return true;
   }
+  function receive(owner,requestId,at) {
+    if(typeof requestId!=='string'||!/^[a-f0-9]{32}$/.test(requestId))fail(400,'Некорректное действие.');
+    return q('INSERT OR IGNORE INTO feed_receipts VALUES(?,?,?)').run(owner,requestId,at).changes===1;
+  }
+  function hideTitle(owner,id,requestId){
+    if(typeof id!=='string'||! /^(?:[1-9]\d{0,9})$/.test(id)||!Object.hasOwn(publicTitles,id))
+      fail(400,'Неизвестный фильм.');
+    const at=clock(),key='movie:'+id;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const change=receive(owner,requestId,at);
+      // Do not replace a reaction to a local clip. Restore must still clear it.
+      if(change)q(`INSERT INTO hidden_films VALUES(?,?,NULL,NULL,?)
+        ON CONFLICT(owner,filmKey) DO UPDATE SET at=excluded.at`).run(owner,key,at);
+      db.exec('COMMIT');
+      return change;
+    } catch(error) { db.exec('ROLLBACK');throw error; }
+  }
   function record(owner,job,clipId,type,requestId){
     const key=filmKey(job),at=clock();
     db.exec('BEGIN IMMEDIATE');
@@ -113,9 +132,7 @@ export function createVisibility(db,examples,{delayMs=60000,clock=Date.now}={}){
       // A page may be reloaded while a keepalive request is still in flight.
       // A late replay must not undo a more recent reset or restore.
       if(type==='dislike'&&requestId!=null){
-        if(typeof requestId!=='string'||!/^[a-f0-9]{32}$/.test(requestId))fail(400,'Некорректное действие.');
-        const receipt=q('INSERT OR IGNORE INTO feed_receipts VALUES(?,?,?)').run(owner,requestId,at);
-        if(!receipt.changes){db.exec('COMMIT');return false}
+        if(!receive(owner,requestId,at)){db.exec('COMMIT');return false}
       }
       if(type==='dislike'||type==='undislike')restore(owner,key);
       if(type==='dislike')hide(owner,job.id,clipId,key,at);
@@ -148,5 +165,5 @@ export function createVisibility(db,examples,{delayMs=60000,clock=Date.now}={}){
       }
     }
   }
-  return {getJob,listJobs,viewerJob,library,current,changePublication,hidden,restore,record,reset,drop,expire};
+  return {getJob,listJobs,viewerJob,library,current,changePublication,hidden,hideTitle,restore,record,reset,drop,expire};
 }

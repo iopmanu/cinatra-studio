@@ -32,7 +32,7 @@ test('source pages keep Java ranks, history, genre, playable scope and both unfi
   client.lookupMovies=async()=>[{id:'2',title:'Jumanji'}];
   client.scenes=async()=>({items:[{id:'demo:c1'}],slate:{sources:[{key:'movie:1'}]}});
   const service=createDiscovery({client,history:()=>[],manual:()=>[{id:'2',weight:1}],
-    visibility:{library:()=>[{id:'demo',demo:true,status:'ready',sourceId:'1'}],current:()=>true},
+    visibility:{hidden:()=>[],library:()=>[{id:'demo',demo:true,status:'ready',sourceId:'1'}],current:()=>true},
     load:()=>({clips:[{id:'c1'}]})});
   for(const onlyClips of [false,true]){
     calls.length=0;

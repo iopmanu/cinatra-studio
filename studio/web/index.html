@@ -47,8 +47,9 @@
     <div class="container bar">
       <div class="brand"><i></i>CINATRA</div>
       <nav aria-label="Режим работы">
-        <button id="editor" aria-pressed="true"><svg><use href="#film"/></svg>Отбор сцен</button>
-        <button id="feed" aria-pressed="false"><svg><use href="#stars"/></svg>Для меня</button>
+        <button id="editor" aria-pressed="true"><svg><use href="#film"/></svg>Студия</button>
+        <a id="vertical" href="/feed/"><svg><use href="#play"/></svg>Лента</a>
+        <a id="cinema" href="/feed/cinema.html"><svg><use href="#stars"/></svg>Кино</a>
         <a id="catalog" href="/movies/"><svg><use href="#film"/></svg>MovieLens</a>
       </nav>
       <button id="add" class="button"><svg><use href="#upload"/></svg>Загрузить видео</button>
@@ -80,10 +81,10 @@
         </div>
         <div class="actions">
           <button id="createDraft" class="button primary" aria-haspopup="dialog" hidden><svg><use href="#stars"/></svg>Черновик с ИИ</button>
-          <a id="vertical" class="button" href="/feed/"><svg><use href="#play"/></svg>Общая лента</a>
+          <button id="feed" class="button" aria-pressed="false" title="Пересортировать сцены открытого видео по вашей истории"><svg><use href="#stars"/></svg><span>По моему вкусу</span></button>
           <button id="library" class="button"><svg><use href="#film"/></svg>Мои видео</button>
           <button class="text" id="history" hidden>Сбросить историю</button>
-          <button class="button" id="rerank" hidden><svg><use href="#refresh"/></svg>Обновить ленту</button>
+          <button class="button" id="rerank" hidden><svg><use href="#refresh"/></svg>Обновить порядок</button>
         </div>
       </div>
       <div id="draftUndoBar" hidden>

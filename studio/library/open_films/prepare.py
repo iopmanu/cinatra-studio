@@ -23,6 +23,13 @@ def save(path, obj):
     temp.replace(path)
 
 
+def source_name(key, recipe):
+    extension = recipe.get("format", "mp4")
+    if extension not in ("webm", "mp4"):
+        raise ValueError("Unsupported silent source container")
+    return f"{key}.{extension}"
+
+
 def verify_video(file, digest):
     with file.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
@@ -32,7 +39,13 @@ def verify_video(file, digest):
         "stream=codec_type:format=duration", "-of", "json", file]))
     if [s["codec_type"] for s in data["streams"]] != ["video"]:
         raise ValueError(f"Expected one video track and no audio: {file}")
-    return float(data["format"]["duration"])
+    if "duration" in data["format"]:
+        return float(data["format"]["duration"])
+    # Concatenated WebM DASH segments can lack a duration in the header.
+    packets = json.loads(subprocess.check_output([
+        "ffprobe", "-v", "error", "-protocol_whitelist", "file", "-show_entries",
+        "packet=pts_time,duration_time", "-of", "json", file]))["packets"]
+    return max(float(p["pts_time"]) + float(p["duration_time"]) for p in packets)
 
 
 def analyze(source, target, window, row, origin):
@@ -95,7 +108,7 @@ def build(sources, catalog, output, selected):
             continue
         if movie.get("sourceId") and ids.get(movie["sourceId"]) != movie["imdb"]:
             raise ValueError(f"Wrong MovieLens identity for {name}")
-        source = sources / (name + ".mp4")
+        source = sources / source_name(name, movie)
         if not selected and "origin" in movie and not source.exists():
             print(f"Skipping optional local source {name}")
             continue

@@ -1,0 +1,84 @@
+// External film cards have their own exposure history. A visible poster is not
+// a local playback, a completed view, an opinion or a publication grant.
+import {randomBytes} from 'node:crypto';
+import {createFeedPages} from './pages.mjs';
+
+const day=86_400_000, receiptTTL=3_600_000;
+const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
+
+export function createCinema(db,{releases,titles,visibility,discovery,clock=Date.now}){
+  const paginate=createFeedPages({clock});
+  db.exec(`CREATE TABLE IF NOT EXISTS cinema_receipts(
+    token TEXT PRIMARY KEY,owner TEXT,movie TEXT,issued INTEGER,shown INTEGER);
+    CREATE INDEX IF NOT EXISTS cinema_owner ON cinema_receipts(owner,issued);
+    CREATE INDEX IF NOT EXISTS cinema_shown ON cinema_receipts(owner,shown);`);
+  const q=sql=>db.prepare(sql);
+  const seen=q('SELECT DISTINCT movie FROM cinema_receipts WHERE owner=? AND shown>?');
+  const insert=q('INSERT INTO cinema_receipts(token,owner,movie,issued) VALUES(?,?,?,?)');
+  const confirm=q('UPDATE cinema_receipts SET shown=coalesce(shown,?) WHERE token=? AND owner=? AND issued>?');
+  const trim=q(`DELETE FROM cinema_receipts WHERE rowid IN (
+    SELECT rowid FROM cinema_receipts WHERE owner=? AND shown IS NULL ORDER BY issued DESC,rowid DESC LIMIT -1 OFFSET 512)`);
+  const ids=owner=>new Set(seen.all(owner,clock()-day).map(r=>r.movie));
+  function issueCard(owner,id){
+    const display=randomBytes(24).toString('base64url');
+    insert.run(display,owner,id,clock());
+    return display;
+  }
+  function show(owner,token){
+    if(typeof token!=='string'||! /^[A-Za-z0-9_-]{32}$/.test(token))fail(400,'Неверная карточка фильма.');
+    const now=clock();
+    if(!confirm.run(now,token,owner,now-receiptTTL).changes)fail(410,'Карточка фильма устарела.');
+  }
+  async function page(owner,params,issue=true){
+    if(!params.has('limit'))fail(400,'Укажите размер страницы.');
+    const result=await paginate(owner,null,params,async({limit,excludedIds})=>{
+      const prior=new Set(excludedIds);
+      const recent=ids(owner);
+      const eligible=releases.eligible(visibility.hidden(owner));
+      const choices=eligible.filter(id=>!prior.has('movie:'+id)&&!recent.has(id));
+      const previous=eligible.filter(id=>prior.has('movie:'+id)).length;
+      const {items,signals,total}=await discovery.directory(owner,choices,limit);
+      const current=ids(owner);
+      const blocked=new Set(visibility.hidden(owner).map(f=>f.filmKey));
+      const known=new Map(signals.filter(s=>s.origin==='manual').map(s=>[s.id,s.weight]));
+      const clips=items.map(({id,title,ruTitle,genres,year,reason,channels})=>{
+        if(current.has(id)||blocked.has('movie:'+id))fail(409,'Список фильмов изменился.');
+        const scenes=releases.get(id);
+        if(!scenes.length||!choices.includes(id))fail(503,'Не удалось получить официальный источник.');
+        return {id,jobId:'movie',title:titles[id]||ruTitle||title,original:title,year,genres,reason,
+          personalized:channels?.includes('history')===true,vote:known.get(id)||0,scenes};
+      });
+      return {clips,profileSize:signals.length,librarySize:eligible.length,hiddenFilms:visibility.hidden(owner),
+        page:{total:total+previous,hasMore:total>clips.length}};
+    },'cinema');
+    const items=result.clips.map(({jobId,...item})=>item);
+    if(issue&&items.length){
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        for(const card of items)card.display=issueCard(owner,card.id);
+        trim.run(owner);
+        db.exec('COMMIT');
+      } catch(error) { db.exec('ROLLBACK');throw error; }
+    }
+    return {items,page:result.page,profileSize:result.profileSize,librarySize:result.librarySize,
+      hiddenFilms:result.hiddenFilms};
+  }
+  function expire(){
+    const now=clock();
+    q('DELETE FROM cinema_receipts WHERE (shown IS NULL AND issued<=?) OR shown<=?').run(now-receiptTTL,now-day);
+  }
+  function restore(owner,key,reissue=false){
+    if(!key.startsWith('movie:'))return;
+    const id=key.slice(6);
+    // Invalidate outstanding confirmations, even from another tab. An immediate
+    // undo can put the card back on screen, so it needs its own fresh receipt.
+    q('DELETE FROM cinema_receipts WHERE owner=? AND movie=?').run(owner,id);
+    if(reissue&&releases.get(id).length){
+      const display=issueCard(owner,id);
+      trim.run(owner);
+      return display;
+    }
+  }
+  function reset(owner){q('DELETE FROM cinema_receipts WHERE owner=?').run(owner)}
+  return {show,page,expire,restore,reset};
+}

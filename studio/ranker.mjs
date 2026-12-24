@@ -95,6 +95,7 @@ export function candidate(job,c,mode) {
   const vector=key=>mode==='feed'?packedVector(c[key]):'';
   const row={id:job.id+':'+c.id,sourceId:job.id,movieId:job.source?.id||job.sourceId||null,
     ...(job.groupId?{groupId:job.groupId}:{}),
+    ...(job.demo && job.collection?{collection:job.collection}:{}),
     genres:job.source?.genres??[],sourceScore:job.source?.score??.5,start:c.start,end:c.end,
     ...reviewSignals(c),image:vector('imageEmbedding'),
     video:vector('videoEmbedding'),text:vector('textEmbedding')};
@@ -104,13 +105,14 @@ export function candidate(job,c,mode) {
 
 export function createRanker(url,request=fetch){
   const transport=createRankTransport(url,request);
-  let handle,active=false;
+  let handle,active=false,allowPreview=false;
   function mountLibrary(jobs,load){
     handle=publicSnapshot(jobs,load,candidate).handle;
     active=false;
   }
   async function health(){
     const result=await transport.health();
+    allowPreview=result.scenePreview===true;
     active=!!handle&&result.ready&&result.sceneIndex?.revision===handle.revision&&result.sceneIndex?.size===handle.size;
     return result;
   }
@@ -149,7 +151,7 @@ export function createRanker(url,request=fetch){
           lane.items.length<=Math.min(60,lane.total));
         const ids=new Set();
         for(const m of lane.items){
-          requireReply(validId(m.id)&&!ids.has(m.id)&&typeof m.title==='string'&&Array.isArray(m.genres)&&
+          requireReply(validId(m.id)&&!payload.blockedIds?.includes(m.id)&&!ids.has(m.id)&&typeof m.title==='string'&&Array.isArray(m.genres)&&
             unit(m.sourceScore)&&(lane===r.head||r.movieOrder.includes(m.id)));
           ids.add(m.id);
         }
@@ -176,17 +178,17 @@ export function createRanker(url,request=fetch){
     });
     return {policy,pool,items};
   }
-  async function movies({query='',limit=24,offset=0,genre='',signals=[],lookup=[],mode='personal',similarTo=null,eligibleIds,channel}={}){
+  async function movies({query='',limit=24,offset=0,genre='',signals=[],lookup=[],mode='personal',similarTo=null,eligibleIds,channel,blockedIds}={}){
     const constrained=Array.isArray(eligibleIds);
     const params=similarTo?{similarTo,limit}
-      : {query,limit,offset,genre,eligibleIds,channel,signals:signals.map(({id,weight})=>({id,weight})),lookup,mode};
+      : {query,limit,offset,genre,eligibleIds,channel,blockedIds,signals:signals.map(({id,weight})=>({id,weight})),lookup,mode};
     const data=await invoke('/v2/movies',params,r=>{
       requireReply(typeof r.available==='boolean'&&Array.isArray(r.genres)&&Number.isInteger(r.total)
         &&r.items.length<=Math.max(params.limit,params.lookup?.length??0));
       if(similarTo)requireReply(r.similarTo===similarTo);
       const seen=new Set();
       for(const m of r.items){
-        requireReply(validId(m.id)&&(!constrained||eligibleIds.includes(m.id))&&m.id!==similarTo&&!seen.has(m.id)&&typeof m.title==='string'
+        requireReply(validId(m.id)&&!blockedIds?.includes(m.id)&&(!constrained||eligibleIds.includes(m.id))&&m.id!==similarTo&&!seen.has(m.id)&&typeof m.title==='string'
           &&Array.isArray(m.genres)&&unit(m.sourceScore));
         if(channel)requireReply(Array.isArray(m.channels)&&m.channels.includes(channel));
         seen.add(m.id);
@@ -215,7 +217,7 @@ export function createRanker(url,request=fetch){
     const [m]=await lookupMovies([id]);
     return m?{id:m.id,title:m.title,ruTitle:m.ruTitle,year:m.year,genres:m.genres,score:m.sourceScore,ratingsCount:m.ratingsCount}:null;
   }
-  async function scenes(mode,candidates,rows,preferences,{movieOrder,context=[],page,watches=[]}={}){
+  async function scenes(mode,candidates,rows,preferences,{movieOrder,context=[],page,watches=[],preview=false}={}){
     const pending=new Set(candidates.map(c=>c.id)),now=Date.now();
     const references=new Set(context.map(c=>c.id));
     const events=rows.map(e=>({id:e.jobId+':'+e.clipId,type:e.type,
@@ -223,7 +225,9 @@ export function createRanker(url,request=fetch){
     if(page)requireReply(mode==='feed'&&Array.isArray(movieOrder));
     const window=page?scenePage(page):undefined;
     const visible=watches.filter(e=>pending.has(e.id)||references.has(e.id));
-    const input={mode,candidates,events,preferences,movieOrder,context,page:window,
+    const reduced=preview&&allowPreview;
+    if(reduced)requireReply(mode==='feed'&&Array.isArray(movieOrder)&&!window);
+    const input={mode,candidates,events,preferences,movieOrder,context,page:window,...(reduced?{preview:true}:{}),
       ...(visible.length?{watches:visible}:{})};
     const selection=active&&mode==='feed'&&projectSelection(handle,candidates,originals);
     const validate=r=>{
@@ -231,6 +235,13 @@ export function createRanker(url,request=fetch){
         requireReply(Array.isArray(r.slate?.sources)&&r.slate.sources.every(s=>
           typeof s.key==='string'&&typeof s.reason==='string')&&
           ['shortlist','finalists','selected'].every(k=>Number.isSafeInteger(r.slate[k])&&r.slate[k]>=0));
+      }
+      if(reduced){
+        const sources=new Map(candidates.map(c=>[c.id,c.sourceId]));
+        const expected=new Set(sources.values());
+        requireReply(Number.isSafeInteger(r.available)&&r.available>=r.items.length&&r.available<=candidates.length);
+        for(const row of r.items)requireReply(expected.delete(sources.get(row.id)));
+        requireReply(expected.size===0);
       }
       if(window)checkScenePage(r,window,candidates,pending);
       else requireReply(r.items.length>0);

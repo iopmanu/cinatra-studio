@@ -85,6 +85,18 @@ with sync_playwright() as p:
     load()
     original = cards()
     summary(original)
+    if len(original) > 36:
+        assert page.locator('#feed video').count() <= 25
+        middle = len(original) // 2
+        page.locator('#feed .card').nth(middle).evaluate("el => el.scrollIntoView({block:'start',behavior:'instant'})")
+        expect(page.locator('.card[aria-current=true] video')).to_have_count(1)
+        expect(page.locator('.card').nth(middle)).to_have_attribute('aria-current','true')
+        assert current() == original[middle]
+        page.keyboard.press('ArrowDown')
+        assert current() == original[middle+1]
+        page.locator('#feed .card').first.evaluate("el => el.scrollIntoView({block:'start',behavior:'instant'})")
+        expect(page.locator('.card').first).to_have_attribute('aria-current','true')
+        checks.append('bounded player count and keyboard navigation after a jump to the middle')
     assert len({r[0] for r in original}) >= 3, 'Use the multi-film demo library'
     # Include a film whose scenes are not contiguous. Check the exact nearest
     # neighbour and the original scroll position after an immediate undo.
@@ -159,8 +171,14 @@ with sync_playwright() as p:
     load(url)
     expect(page.locator('#restore-empty')).to_have_text('Вернуть фильм')
     page.click('#restore-empty')
-    expect(page.locator('.card')).to_have_count(len(subset))
-    summary(subset)
+    # A full pass through the main feed can already have shown a scene from
+    # this file. Explicit restore clears that film's 24-hour suppression.
+    expect(page.locator('.card').first).to_be_attached()
+    load_all()
+    restored = cards()
+    assert set(map(tuple, subset)) <= set(map(tuple, restored))
+    assert set(map(tuple, restored)) == {tuple(row) for row in original if row[1] == local[1]}
+    summary(restored)
     checks.append('filtered file-only feed, persistent empty state, back and restore')
 
     # Run to zero, without assuming a fixed number of demo movies.

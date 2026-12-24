@@ -1,3 +1,4 @@
+import {decorate} from './covers.js';
 'use strict';
 
 const $ = id => document.getElementById(id);
@@ -261,19 +262,6 @@ function renderShowcase() {
   chooseSpotlight(jobs.find(job => job.jobId === spotlight) || jobs[0], jobs, false);
 }
 
-// Each movie keeps its own motif across recommendations, history and search.
-const palettes = [
-  ['#723835', '#ce6042', '#ffdf9b', '#301328'], ['#10364d', '#30789b', '#bddce7', '#0e1d33'],
-  ['#2b2153', '#745498', '#f5cdd9', '#160f36'], ['#522732', '#b63d48', '#fda882', '#220e22'],
-  ['#133e39', '#448d76', '#e6f3b4', '#0d2524'], ['#654416', '#c5913b', '#ffe5a5', '#2c1417'],
-  ['#343d56', '#717b94', '#f5eada', '#131827'], ['#6c3752', '#be617c', '#ffe5b9', '#2d1528'],
-  ['#2c3844', '#7a858f', '#e5ecdf', '#091623'], ['#24404e', '#53747a', '#f1b482', '#111e2f']
-];
-const patterns = ['sunset', 'cosmos', 'noir', 'cinema', 'arch', 'scape', 'eclipse', 'blade'];
-const featuredCovers = {
-  318: ['arch', 9], 356: ['sunset', 0], 296: ['blade', 3], 2571: ['noir', 4],
-  260: ['cosmos', 2], 593: ['eclipse', 5], 2959: ['cinema', 7], 527: ['scape', 8]
-};
 function cover(movie, small = false) {
   const node = element('span', small ? 'mini' : 'poster');
   const job = footage(movie);
@@ -281,14 +269,7 @@ function cover(movie, small = false) {
   if (job) {
     node.append(imageFor(job));
   } else {
-    const [pattern, palette] = featuredCovers[movie.id] || [patterns[(seed >>> 12) % patterns.length], (seed >>> 16) % palettes.length];
-    const art = symbol('art-' + pattern);
-    art.setAttribute('viewBox', '0 0 240 190');
-    art.setAttribute('preserveAspectRatio', 'xMidYMid slice');
-    art.classList.add('art');
-    const colors = palettes[palette];
-    ['--base', '--mid', '--glow', '--ink'].forEach((key, i) => node.style.setProperty(key, colors[i]));
-    node.append(art);
+    decorate(node, movie.id);
   }
   if (small) return node;
   if (state.official && movie.officialPreview) node.append(still(movie.officialPreview));
@@ -1008,11 +989,12 @@ const channelLabels = {
   ease: 'Сходство оценок (EASE)', collaborative: 'Общая аудитория', genre: 'Близкие жанры',
   neighbors: 'Зрители с похожим вкусом', returning: 'Выбор постоянных зрителей',
   titles: 'Название и аудитория',
+  history: 'По вашим оценкам',
   extended: 'Расширенный каталог',
   extension: 'Ещё по вкусу',
   focus: 'Любимый жанр',
   forecast: 'Прогноз высоких оценок',
-  recent: 'Новинки в MovieLens', popular: 'Популярное', discovery: 'Новые открытия', playable: 'С клипами'
+  recent: 'Новинки в MovieLens', popular: 'Популярное', discovery: 'Новые открытия', get playable() { return state.official ? 'Официальные сцены' : 'С клипами' }
 };
 const channelHints = {
   ease: 'Оценки этих фильмов связаны с вашими предпочтениями по данным MovieLens.',
@@ -1020,9 +1002,10 @@ const channelHints = {
   genre: 'Жанры этих фильмов близки к тем, которые вы выбирали.',
   popular: 'Фильмы, которые часто оценивали зрители MovieLens.',
   discovery: 'Менее известные фильмы с хорошими оценками и близкими вам жанрами.',
-  playable: 'К этим фильмам есть доступные клипы.',
+  get playable() { return state.official ? 'У этих фильмов есть сцены на официальных каналах YouTube.' : 'К этим фильмам есть доступные клипы.' },
   titles: 'Ищем похожие названия и проверяем, что оба фильма оценивали одни и те же зрители.',
   extension: 'Эти фильмы понравились зрителям с похожим вкусом и дополняют основные подборки без повторов. Учитываем размер аудитории, год выхода и оценки вернувшихся зрителей.',
+  history: 'Модель сравнила вашу историю с оценками других зрителей и признаками фильмов. В этой выборке есть данные для такой оценки.',
   extended: 'Дополнительные фильмы из MovieLens 25M. При подборе учитываем жанры и оценки в этом наборе.',
   focus: 'Любимый жанр определяем, когда несколько ваших положительных отметок указывают на один и тот же жанр.',
   forecast: 'По прошлым оценкам модель предсказывает, какие фильмы вам понравятся. Балл модели — только прогноз.',

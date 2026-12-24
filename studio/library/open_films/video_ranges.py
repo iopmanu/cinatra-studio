@@ -1,4 +1,4 @@
-"""Read only MP4 metadata and AVC samples from two pinned Blender Studio playlists."""
+"""Read only MP4 metadata and AVC samples from pinned Blender Studio playlists."""
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import re
@@ -9,6 +9,8 @@ from urllib.request import Request, urlopen
 
 BASE = "https://video.blender.org/object-storage/streaming_playlists/hls/"
 FILES = {
+    "hero": ("3eb93cab-79a2-4fd5-a636-d42e5c59ddea/ad8738c4-f7bd-430a-ac57-479d4c1897cd-480", 21601471,
+             "03f12fef7d8fd4e815e59d39a53163879e0c9333cc02ee40fcbea4768dbde801"),
     "charge": ("04da454b-9893-4184-98f3-248d00625efe/3a70cab5-c349-43ff-94b3-2b489d0d2eea-720", 54578863,
                "369ad0064a017512ae2dfa10cf42477aa110f77b4b6d17277969679f24c29b72"),
     "wing": ("bd0084a5-1d26-4816-ab5e-1bad9e2fb990/7913154e-e36a-4da1-acda-9b5b5ebb023a-480", 23026612,

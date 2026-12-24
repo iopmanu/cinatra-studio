@@ -16,6 +16,7 @@ import {createOrderPreview} from './learned.mjs';
 import {createEngagement} from './engagement.mjs';
 import {indexReleases} from './official.mjs';
 import {readManifest} from './manifest.mjs';
+import {createCinema} from './cinema.mjs';
 import {createFeedPages} from './pages.mjs';
 import {eventTypes,activeSelections,MAX_MOVIE_SIGNALS,movieChannel} from './catalog.mjs';
 
@@ -77,9 +78,13 @@ if(env.STUDIO_SCENE_SHARD==='1'){
   client.mountLibrary([...examples().values()].filter(j=>!j.studioOnly),load);
   await client.health();
 }
-const visibility=createVisibility(db,examples,{delayMs:Number(env.PUBLICATION_DELAY_MS||60000)});
+const publicTitles=JSON.parse(readFileSync(join(base,'library/official/titles-ru.json'),'utf8'));
+const visibility=createVisibility(db,examples,{delayMs:Number(env.PUBLICATION_DELAY_MS||60000),publicTitles});
 const {getJob,listJobs,viewerJob}=visibility;
 const views=createEngagement(db,{viewerJob,load});
+const releases=indexReleases(JSON.parse(readFileSync(join(base,'library/official-scenes.json'),'utf8')));
+const discovery=createDiscovery({client,visibility,history,manual,load,engagement:views.history,shown:views.shown});
+const cinema=createCinema(db,{releases,titles:publicTitles,visibility,discovery});
 function purge(id) {
   analyses.delete(id);
   visibility.drop(id);
@@ -91,6 +96,7 @@ function purge(id) {
 function expire(){
   visibility.expire();
   views.expire();
+  cinema.expire();
   const now=Date.now();
   for(const {id} of query('SELECT id FROM jobs WHERE at<?').all(now-day))purge(id);
   query('DELETE FROM events WHERE at<?').run(now-7*day);
@@ -157,8 +163,6 @@ function manual(owner){
   return query('SELECT movie AS id,weight FROM opinions WHERE owner=? AND at>? ORDER BY at DESC,rowid DESC LIMIT ?')
     .all(owner,Date.now()-7*day,MAX_MOVIE_SIGNALS);
 }
-const releases=indexReleases(JSON.parse(readFileSync(join(base,'library/official-scenes.json'),'utf8')));
-const discovery=createDiscovery({client,visibility,history,manual,load,engagement:views.history,shown:views.shown});
 const feedPages=createFeedPages();
 function feed(owner,params,job=null){
   const collection=params.get('collection');
@@ -244,7 +248,7 @@ const server=createServer(async(req,res)=>{
     res.setHeader('cache-control','private, no-store');
     res.setHeader('x-content-type-options','nosniff');
     res.setHeader('referrer-policy','no-referrer');
-    res.setHeader('content-security-policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:"+(route.startsWith('/movies/')?' https://i.ytimg.com':'')+"; media-src 'self' blob:; object-src 'none'; base-uri 'none'");
+    res.setHeader('content-security-policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:"+(route.startsWith('/movies/')||route==='/feed/cinema.html'?' https://i.ytimg.com':'')+"; media-src 'self' blob:; object-src 'none'; base-uri 'none'");
     const method=req.method, read=method==='GET'||method==='HEAD';
     if(!read)ensure(req.headers['sec-fetch-site']!=='cross-site',403,'Недопустимый источник.');
     if(read && route==='/api/live')return reply({status:'ok'});
@@ -294,12 +298,28 @@ const server=createServer(async(req,res)=>{
         query('DELETE FROM opinions WHERE owner=?').run(owner);
         visibility.reset(owner);
         views.reset(owner);
+        cinema.reset(owner);
         query('DELETE FROM events WHERE owner=?').run(owner);
         db.exec('COMMIT');
       }catch(e){db.exec('ROLLBACK');throw e}
       return reply({ok:true});
     }
     if(route==='/api/jobs' && read)return reply({jobs:listJobs(owner)});
+    if(route==='/api/feed/cinema'&&read){
+      const loadPage=()=>cinema.page(owner,url.searchParams,method==='GET');
+      try{return reply(await loadPage())}
+      catch(error){if(error.status!==409)throw error;return reply(await loadPage())}
+    }
+    if(route==='/api/feed/cinema/shown'&&method==='POST'){
+      const {display}=await json(req,512);
+      cinema.show(owner,display);
+      return reply({ok:true});
+    }
+    if(route==='/api/feed/cinema/hide'&&method==='POST'){
+      const {id,requestId}=await json(req,512);
+      visibility.hideTitle(owner,id,requestId);
+      return reply({ok:true});
+    }
     if(route==='/api/feed'&&read){
       const result=await feed(owner,url.searchParams);
       if(result.page&&method==='GET')views.issue(owner,result.clips);
@@ -316,13 +336,17 @@ const server=createServer(async(req,res)=>{
       return reply({ok:true});
     }
     if(route==='/api/feed/restore'&&method==='POST'){
-      const {filmKey:key}=await json(req);
+      const {filmKey:key,showCard}=await json(req);
+      let display;
       db.exec('BEGIN IMMEDIATE');
       try{
-        if(visibility.restore(owner,key))views.restore(owner,key);
+        if(visibility.restore(owner,key)){
+          views.restore(owner,key);
+          display=cinema.restore(owner,key,showCard===true);
+        }
         db.exec('COMMIT');
       }catch(e){db.exec('ROLLBACK');throw e}
-      return reply({ok:true});
+      return reply({ok:true,display});
     }
     const publication=/^\/api\/jobs\/([a-z0-9-]+)\/publication$/.exec(route);
     if(publication&&['POST','DELETE'].includes(method)){
@@ -374,6 +398,7 @@ const server=createServer(async(req,res)=>{
       try{
         visibility.reset(owner);
         views.reset(owner);
+        cinema.reset(owner);
         query('DELETE FROM events WHERE owner=?').run(owner);
         db.exec('COMMIT');
       }catch(e){db.exec('ROLLBACK');throw e}

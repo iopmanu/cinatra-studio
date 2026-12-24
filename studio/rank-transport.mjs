@@ -140,7 +140,8 @@ export function createRankTransport(url, request = fetch, {
         && engines.discovery === 'cinatra-core/discovery-v1'
         && engines.briefLexicon === 'cinatra-core/brief-lexicon-v1'
         && ['/v2/movies', '/v2/clips', '/v2/discovery', '/v2/draft', '/v2/brief-lexicon'].every(available);
-      return {ready, ...(data?.sceneIndex?.revision?{sceneIndex:data.sceneIndex}:{}), orderPreview: ready && data?.movies?.learned === true
+      return {ready, ...(ready&&data?.scenePreview===true?{scenePreview:true}:{}),
+        ...(data?.sceneIndex?.revision?{sceneIndex:data.sceneIndex}:{}), orderPreview: ready && data?.movies?.learned === true
         && engines.exampleProfiles === 'cinatra-core/example-profiles-v1'
         && available('/v2/example-profiles') && available('/v2/movies/learned')};
     } catch {

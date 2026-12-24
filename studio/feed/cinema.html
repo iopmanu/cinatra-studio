@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0e1012">
+  <meta http-equiv="x-dns-prefetch-control" content="off">
+  <title>CINATRA · Сцены из кино</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./cinema.css">
+  <script type="module" src="./cinema.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l14-8Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6H7m11 0v11"/></symbol>
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M12 20.5 4.2 13a5.6 5.6 0 0 1 7.8-8 5.6 5.6 0 0 1 7.8 8Z"/></symbol>
+    <symbol id="minus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 16.5 0M20 15a8.5 8.5 0 0 1-16.5 0"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6"/></symbol>
+  </svg>
+  <header>
+    <div class="shell bar">
+      <a href="/" class="brand" aria-label="CINATRA, в студию"><i></i><span>CINATRA</span></a>
+      <nav aria-label="Разделы"><a href="/">Студия</a><a href="/feed/">Лента</a><a href="/feed/cinema.html" aria-current="page">Кино</a><a href="/movies/">MovieLens</a></nav>
+      <a class="search" href="/movies/?official=1" aria-label="Найти фильм с официальными сценами"><svg><use href="#search"/></svg><span>Найти фильм</span></a>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="intro">
+      <div>
+        <h1>Сцены из кино</h1>
+        <p id="summary">Подбираем фильмы…</p>
+      </div>
+      <div class="tools">
+        <button id="hidden" hidden aria-haspopup="dialog">Скрытые</button>
+        <button id="reload" aria-label="Обновить подборку" title="Обновить подборку"><svg><use href="#refresh"/></svg><span>Обновить</span></button>
+      </div>
+    </div>
+    <section id="current" hidden aria-label="Выбранный фильм" tabindex="-1"></section>
+    <section id="suggestions" hidden>
+      <div class="row"><h2>Дальше в подборке</h2><span id="count"></span></div>
+      <div id="grid"></div>
+      <button id="more" hidden>Ещё фильмы</button>
+    </section>
+    <p id="status" role="status" aria-live="polite"></p>
+    <a class="all" href="/movies/?official=1">Весь каталог официальных сцен <svg><use href="#chevron"/></svg></a>
+    <footer>Просмотр открывается на канале правообладателя. Доступность зависит от региона. <a href="/feed/">Смотреть клипы в Студии</a></footer>
+    <noscript>Для персональной подборки включите JavaScript.</noscript>
+  </main>
+  <dialog id="shelf" aria-labelledby="hidden-title">
+    <div class="row"><h2 id="hidden-title">Скрыто на 7 дней</h2><form method="dialog"><button aria-label="Закрыть">×</button></form></div>
+    <div id="list"></div>
+  </dialog>
+  <div id="toast" hidden><span role="status"></span><button id="undo" hidden>Отменить</button></div>
+</body>
+</html>

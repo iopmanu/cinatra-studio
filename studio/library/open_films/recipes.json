@@ -256,5 +256,94 @@
         "Старик спасается от робота и пытается донести заряд до дома."
       ]
     ]
+  },
+  "hero": {
+    "title": "Герой",
+    "url": "https://video.blender.org/videos/watch/3eb93cab-79a2-4fd5-a636-d42e5c59ddea",
+    "credit": "HERO (2018) · Daniel M. Lara · © Blender Foundation | Blender Open Movies · CC BY https://creativecommons.org/licenses/by/4.0/",
+    "sha256": "8c3c50b3c44f997b10bd6a821f141c883be57c49180e338bbdf75be9f626ee40",
+    "exclude": [],
+    "windows": [
+      [
+        9,
+        71,
+        "На городской площади включают огромную машину. Дуэлянты выходят на арену под взглядами публики."
+      ],
+      [
+        71,
+        141,
+        "Во время дуэли гаснет свет. Вспышки освещают соперников, а за стенами города открывается другой мир."
+      ]
+    ]
+  },
+  "glass": {
+    "title": "Стакан наполовину",
+    "url": "https://commons.wikimedia.org/wiki/File:Glass_Half_-_Blender_Open_Movie-full_movie.webm",
+    "credit": "Glass Half (2015) · Beorn Leonard · © Blender Foundation · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ ·",
+    "sha256": "6ebd20b0e6d48ee009cb1689d873d12f8a7c11acbb4cceeee58b47f2d1eb4e4f",
+    "exclude": [],
+    "windows": [
+      [
+        7,
+        91,
+        "Два посетителя галереи видят совсем разные вещи на одной картине. Рамы с портретами оживают."
+      ],
+      [
+        91,
+        168,
+        "Спор о живописи разрастается до целой стены картин. Пустая рама на стене меняет впечатление от выставки."
+      ]
+    ],
+    "format": "webm"
+  },
+  "dillama": {
+    "title": "Каминандес 2 · Гран Диллама",
+    "url": "https://commons.wikimedia.org/wiki/File:Caminandes_-_Gran_Dillama_-_Blender_Foundation%27s_new_Open_Movie.webm",
+    "credit": "Gran Dillama (2013) · Pablo Vazquez · Blender Foundation | caminandes.com · CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/ · Фрагменты распространяются на тех же условиях.",
+    "sha256": "227e42b5956e45221d860db6380a338fb36f9dde63e29196f3f37814e010aa81",
+    "exclude": [],
+    "windows": [
+      [
+        5,
+        118,
+        "В горах Патагонии лама пытается добраться до растения по другую сторону электрической ограды."
+      ]
+    ]
+  },
+  "cosmos": {
+    "title": "Космическая прачечная",
+    "url": "https://commons.wikimedia.org/wiki/File:Cosmos_Laundromat_-_First_Cycle_-_Official_Blender_Foundation_release.webm",
+    "credit": "Cosmos Laundromat — First Cycle (2015) · Mathieu Auvray · Blender Foundation | gooseberry.blender.org · CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/ · Фрагменты распространяются на тех же условиях.",
+    "sha256": "4b55a2e093c724901e0fa508e1015f06fe6aeac0ec08dad77730038ea7e67c62",
+    "exclude": [],
+    "windows": [
+      [
+        48,
+        88,
+        "В лучах заката на зелёном острове посреди океана виднеется одинокая овца."
+      ],
+      [
+        211,
+        316,
+        "Рыжеволосый пришелец знакомится с Фрэнком и показывает ему необычное устройство."
+      ],
+      [
+        352,
+        435,
+        "Ветер усиливается, над островом сгущаются тучи. Гость оставляет Фрэнку жёлтый таймер."
+      ],
+      [
+        455,
+        553,
+        "Стадо встречает надвигающуюся бурю. Цветная воронка накрывает остров и уносит Фрэнка."
+      ],
+      [
+        553,
+        599,
+        "На смену ярким краскам джунглей приходят бесконечные ряды стиральных машин."
+      ]
+    ],
+    "sourceId": "162462",
+    "imdb": "4957236"
   }
 }

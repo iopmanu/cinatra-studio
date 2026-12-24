@@ -22,3 +22,7 @@
 !library/
 library/*
 !library/official-scenes.json
+
+!library/official/
+library/official/*
+!library/official/titles-ru.json

@@ -79,3 +79,23 @@ test('replaced shard causes exactly one inline replay and other errors never rep
   await assert.rejects(client.scenes('feed',[pub],[],[]),{status:503});
   assert.equal(calls.length,3);
 });
+
+test('preview projection requires negotiation, one representative per source and the original count',async()=>{
+  const rows=[candidate(source,clip,'feed'),candidate(source,{...clip,id:'c02'},'feed'),
+    candidate({...source,id:'other'},clip,'feed')];
+  const item=c=>({id:c.id,score:.5,affinity:0,seen:0,selected:false,disliked:false,reason:'test'});
+  const slate={sources:[],shortlist:0,finalists:0,selected:0};
+  for(const mode of ['legacy','enabled','omitted','duplicate','overflow']){
+    const client=createRanker('http://test',async(url,{body})=>{
+      if(url.endsWith('/health'))return Response.json({ok:true,engines,scenePreview:mode!=='legacy'});
+      assert.equal(JSON.parse(body).preview,mode==='legacy'?undefined:true);
+      const previews=mode==='legacy'?rows:mode==='omitted'?[rows[0]]:mode==='duplicate'?rows:[rows[0],rows[2]];
+      return Response.json({engine:engines.clips,items:previews.map(item),slate,
+        ...(mode==='legacy'?{}:{available:mode==='overflow'?4:3})});
+    });
+    await client.health();
+    const load=()=>client.scenes('feed',rows,[],[],{movieOrder:[],preview:true});
+    if(['omitted','duplicate','overflow'].includes(mode))await assert.rejects(load);
+    else assert.equal((await load()).items.length,mode==='legacy'?3:2);
+  }
+});

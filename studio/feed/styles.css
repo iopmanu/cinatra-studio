@@ -421,3 +421,12 @@ dialog .notice { color: var(--light) }
 .source { flex-wrap: wrap }
 .collection-toggle { margin-left: auto; white-space: nowrap; color: var(--lime); font-size: 12px; line-height: 1.4; padding: 5px 10px; border: 1px solid #d0fa7240; border-radius: 16px; background: #d0fa7209 }
 .collection-toggle:hover { background: #d0fa7219 }
+
+.links .popular { color: var(--lime); font-weight: 600 }
+.links .popular:hover { text-decoration: underline }
+@media (min-width: 741px) and (max-width: 1150px) { .links {flex-wrap:wrap; font-size:13px} }
+@media (min-width: 741px) and (max-width: 840px) {
+  #refresh span { display: none }
+  .bar { padding-inline: 16px; gap: 10px }
+  .tabs { gap: 11px }
+}

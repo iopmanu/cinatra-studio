@@ -16,10 +16,12 @@ export function createDelivery(api, profile) {
     try { localStorage.removeItem(key); } catch { /* Storage may be disabled. */ }
   }
   async function transmit(key, item) {
-    const shown = item.kind === 'shown';
-    const path = shown ? '/api/feed/shown' : '/api/events';
+    const shown = item.kind === 'shown' || item.kind === 'cinema-shown';
+    const path = item.kind === 'cinema-shown' ? '/api/feed/cinema/shown' :
+      item.kind === 'cinema-hide' ? '/api/feed/cinema/hide' : shown ? '/api/feed/shown' : '/api/events';
     // A retry must not be able to target arbitrary endpoints or event types.
-    const body = shown ? {display: item.display} : {jobId: item.jobId, clipId: item.clipId,
+    const body = shown ? {display: item.display} : item.kind === 'cinema-hide'
+      ? {id: item.movie, requestId: item.requestId} : {jobId: item.jobId, clipId: item.clipId,
       type: 'dislike', display: item.display, requestId: item.requestId};
     try {
       await api(path, {method: 'POST', keepalive: true, signal: AbortSignal.timeout(5000),
@@ -58,7 +60,7 @@ export function createDelivery(api, profile) {
       try { item = JSON.parse(localStorage.getItem(key)); } catch { discard(key); continue; }
       if (!item || !/^[a-f0-9]{24}$/.test(item.profile) || !Number.isFinite(item.at) ||
           item.at < Date.now() - ageLimit || item.at > Date.now() + ageLimit ||
-          !['shown', 'dislike'].includes(item.kind)) {
+          !['shown', 'dislike', 'cinema-hide', 'cinema-shown'].includes(item.kind)) {
         discard(key);
         continue;
       }
@@ -69,6 +71,8 @@ export function createDelivery(api, profile) {
   }
 
   return {
+    showMovie: display => submit({kind:'cinema-shown', display}).catch(() => false),
+    hideMovie: movie => submit({kind:'cinema-hide', movie, requestId:requestId()}),
     show: display => submit({kind: 'shown', display}).catch(() => false),
     hide: ({jobId, id, display}) => submit({kind: 'dislike', requestId: requestId(), jobId, clipId: id, display}),
     flush

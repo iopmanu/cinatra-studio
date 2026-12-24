@@ -325,10 +325,12 @@ function renderJob() {
   $('sorting').hidden = personal;
   pressed($('editor'), !personal);
   pressed($('feed'), personal);
+  $('feed').querySelector('span').textContent = personal ? 'К отбору сцен' : 'По моему вкусу';
+  $('feed').title = personal ? 'Открыть монтаж и выбор сцен' : 'Пересортировать сцены открытого видео по вашей истории';
   let notice = '';
   if (training) notice = 'Здесь показаны готовые результаты для примера. Новые файлы и действия не отправляются на сервер.';
   if (personalized) notice = data.historyCount || data.opinionCount
-    ? 'Учитываем просмотры, выбор сцен и оценки фильмов. «Обновить ленту» пересчитает порядок фильмов и сцен.'
+    ? 'Учитываем просмотры, выбор сцен и оценки фильмов. «Обновить порядок» пересчитает порядок фильмов и сцен.'
     : 'Пока мало данных о ваших вкусах. Откройте несколько сцен или оцените фильмы в MovieLens и обновите ленту.';
   else if (personal) notice = data.historyCount || data.opinionCount
     ? 'Учитываем просмотры и оценки. Обновите ленту после просмотра. Порядок меняется внутри этого фильма.'
@@ -521,8 +523,8 @@ async function start(useDemo = false) {
 }
 $('back').onclick = () => start(true);
 $('retry').onclick = () => start();
-$('catalog').hidden = $('linkMovie').hidden = $('feed').hidden = training;
-$('feed').onclick = () => { if (job) loadProject(job,'feed'); };
+$('cinema').hidden = $('vertical').hidden = $('catalog').hidden = $('linkMovie').hidden = $('feed').hidden = training;
+$('feed').onclick = () => { if (job) loadProject(job,mode === 'feed' ? 'editor' : 'feed'); };
 $('editor').onclick = () => { if (job) loadProject(job); };
 $('rerank').onclick = () => loadProject(job,'feed');
 $('history').onclick = () => confirmAction(

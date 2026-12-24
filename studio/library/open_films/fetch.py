@@ -10,7 +10,7 @@ from urllib.request import Request, urlopen
 from urllib.parse import urljoin
 from xml.etree import ElementTree as ET
 
-from prepare import HERE, read, verify_video
+from prepare import HERE, read, source_name, verify_video
 import video_ranges
 
 
@@ -27,6 +27,43 @@ OFFLINE = {
     "spring": ("spring-285-366.webm", "17d180da6a98d43e2319e6c8f0544088f6b16ec1acf1d9525c67e6a499dd7f2a"),
     "llama": ("llama-38-110.webm", "694beb59eed9fc734eaf87a3ed783c1ce530e581a5ce9f1d3b3b6c64c8c27153")
 }
+
+
+# Public VP9 DASH manifests. The representation must belong to the video
+# adaptation set. The approved initialization and media paths exclude audio.
+COMMONS = "https://upload.wikimedia.org/wikipedia/commons/transcoded/"
+DASH = {
+    "glass": ("0/02", "Glass_Half_-_Blender_Open_Movie-full_movie.webm",
+              "3x1080p.vp9.mpd", "2e15e864b75519133eeeb43ec7f69673ff96ceed45860b7c84c68207c441c1e5", 49),
+    "cosmos": ("3/36", "Cosmos_Laundromat_-_First_Cycle_-_Official_Blender_Foundation_release.webm",
+              "3x1080p.vp9.fmp4.mpd", "e6652af7e7083ddb42d8852c86eef0c5d05e845d1ab69b8466a7b49e755e803e", 183),
+    "dillama": ("7/7c", "Caminandes_-_Gran_Dillama_-_Blender_Foundation%27s_new_Open_Movie.webm",
+              "3x1080p.vp9.fmp4.mpd", "68a8364dbc1e1c62cc992410178c881938cabd1e123ff51b8422997251847037", 37),
+}
+
+
+def commons_segments(key):
+    directory, name, variant, expected, count = DASH[key]
+    url = f"{COMMONS}{directory}/{name}/{name}.{variant}"
+    document = retrieve(url, 128_000)
+    if hashlib.sha256(document).hexdigest() != expected:
+        raise ValueError(f"Unexpected DASH manifest revision for {key}")
+    root = ET.fromstring(document)
+    videos = root.findall(".//{*}AdaptationSet[@contentType='video']/{*}Representation[@id='2']")
+    if len(videos) != 1 or root.find(".//{*}ContentProtection") is not None:
+        raise ValueError("Expected one clear video representation")
+    video = videos[0]
+    template = video.find("{*}SegmentTemplate")
+    container = "webm" if variant == "3x1080p.vp9.mpd" else "mp4"
+    suffix = variant.removesuffix("mpd") + container
+    if (video.get("mimeType") != "video/" + container or not video.get("codecs", "").startswith("vp09.")
+            or template is None or template.get("startNumber") != "1"
+            or template.get("initialization") != "init-$RepresentationID$." + suffix
+            or template.get("media") != "chunk-$RepresentationID$-$Number%05d$." + suffix
+            or sum(1 + int(t.get("r", 0)) for t in template.findall(".//{*}S")) != count):
+        raise ValueError("Unexpected DASH video representation")
+    return [urljoin(url, "init-2." + suffix)] + [
+        urljoin(url, f"chunk-2-{i:05d}.{suffix}") for i in range(1, count + 1)]
 
 
 def retrieve(url, size):
@@ -95,7 +132,7 @@ def local_window(key, recipe, cache, output):
 
 
 def download(key, recipe, sources, cache):
-    target = sources / (key + ".mp4")
+    target = sources / source_name(key, recipe)
     if target.exists():
         verify_video(target, recipe["sha256"])
         return
@@ -111,7 +148,7 @@ def download(key, recipe, sources, cache):
                 if key in video_ranges.FILES:
                     video_ranges.download(key, out)
                 else:
-                    chain = video_urls(key)
+                    chain = commons_segments(key) if key in DASH else video_urls(key)
                     with ThreadPoolExecutor(max_workers=3) as pool:
                         limit = 130_000_000 if len(chain) == 1 else 7_000_000
                         for part in pool.map(lambda url: retrieve(url, limit), chain):
@@ -132,4 +169,4 @@ if __name__ == "__main__":
         if film not in recipes:
             parser.error("Unknown recipe")
         download(film, recipes[film], args.sources, args.local_cache)
-        print(film, "verified" if (args.sources / (film + ".mp4")).is_file() else "absent")
+        print(film, "verified" if (args.sources / source_name(film, recipes[film])).is_file() else "absent")

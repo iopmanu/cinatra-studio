@@ -6,7 +6,7 @@ export const MAX_MOVIE_SIGNALS=320;
 
 // Only actual candidate sources can narrow the catalog. "catalog" is a fallback label.
 const movieChannels=new Set(['ease','collaborative','genre','popular','discovery','neighbors',
-  'returning','recent','forecast','focus','titles','playable','extension','extended']);
+  'returning','recent','forecast','focus','titles','playable','extension','extended','history']);
 export function movieChannel(params){
   const channels=params.getAll('channel');
   if(!channels.length)return undefined;
