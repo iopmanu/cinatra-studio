@@ -1,0 +1,952 @@
+{
+  "control": "daa30b184f1668e551516d8b4b188b99a31f250e",
+  "experimental": "96580eebd39882136d89c97badad335de58083b1",
+  "catalog": {
+    "scenes": 1294,
+    "filmsWithMovieLens": 77,
+    "snapshot": "a308a7fd5e79c917f25e981f3a204d3113979adb703988f31655e3d42702f794"
+  },
+  "gallerySmoke": {
+    "movie": "80834",
+    "scenes": 124,
+    "profiles": {
+      "animation": {
+        "changed": 57,
+        "newIn10": 0,
+        "firstBefore": 1
+      },
+      "horror": {
+        "changed": 45,
+        "newIn10": 1,
+        "firstBefore": 2
+      },
+      "western": {
+        "changed": 80,
+        "newIn10": 1,
+        "firstBefore": 3
+      },
+      "own": {
+        "changed": 0,
+        "newIn10": 0,
+        "firstBefore": 1
+      },
+      "viewed": {
+        "changed": 105,
+        "newIn10": 1,
+        "firstBefore": 3
+      },
+      "selected": {
+        "changed": 121,
+        "newIn10": 8,
+        "firstBefore": 92
+      },
+      "other": {
+        "changed": 114,
+        "newIn10": 2,
+        "firstBefore": 7
+      }
+    }
+  },
+  "genreOptIn": {
+    "cases": 384,
+    "all": [
+      {
+        "candidate": 4.6745,
+        "source": 4.4115,
+        "any10": 0.9635,
+        "hits": 4.1406,
+        "normalized": 0.6745,
+        "quality": 0.8949,
+        "genres": 10.4036,
+        "works": 30,
+        "active": 1.388
+      },
+      {
+        "candidate": 4.6745,
+        "source": 4.8438,
+        "any10": 1,
+        "hits": 5.0234,
+        "normalized": 0.8479,
+        "quality": 0.8804,
+        "genres": 10.3255,
+        "works": 30,
+        "active": 1.3568
+      }
+    ],
+    "byGenre": {
+      "Action": {
+        "available": 5,
+        "results": [
+          {
+            "candidate": 3.9583,
+            "source": 4.1667,
+            "any10": 1,
+            "hits": 4,
+            "normalized": 0.8,
+            "quality": 0.9238,
+            "genres": 10.5833,
+            "works": 30,
+            "active": 1.5
+          },
+          {
+            "candidate": 3.9583,
+            "source": 4.5,
+            "any10": 1,
+            "hits": 4.5,
+            "normalized": 0.9,
+            "quality": 0.911,
+            "genres": 10.5417,
+            "works": 30,
+            "active": 1.4167
+          }
+        ]
+      },
+      "Adventure": {
+        "available": 11,
+        "results": [
+          {
+            "candidate": 6.7083,
+            "source": 6.0417,
+            "any10": 1,
+            "hits": 5.25,
+            "normalized": 0.525,
+            "quality": 0.9182,
+            "genres": 11.0833,
+            "works": 30,
+            "active": 1.2917
+          },
+          {
+            "candidate": 6.7083,
+            "source": 6.875,
+            "any10": 1,
+            "hits": 6.5,
+            "normalized": 0.65,
+            "quality": 0.8965,
+            "genres": 11,
+            "works": 30,
+            "active": 1.0833
+          }
+        ]
+      },
+      "Animation": {
+        "available": 8,
+        "results": [
+          {
+            "candidate": 4.0417,
+            "source": 4.0833,
+            "any10": 1,
+            "hits": 5.2083,
+            "normalized": 0.651,
+            "quality": 0.9213,
+            "genres": 9.625,
+            "works": 30,
+            "active": 3.0833
+          },
+          {
+            "candidate": 4.0417,
+            "source": 5.0833,
+            "any10": 1,
+            "hits": 6.25,
+            "normalized": 0.7813,
+            "quality": 0.9048,
+            "genres": 9.2917,
+            "works": 30,
+            "active": 3.2083
+          }
+        ]
+      },
+      "Children": {
+        "available": 3,
+        "results": [
+          {
+            "candidate": 2,
+            "source": 1.4167,
+            "any10": 0.7083,
+            "hits": 0.9167,
+            "normalized": 0.3056,
+            "quality": 0.8899,
+            "genres": 10.375,
+            "works": 30,
+            "active": 1.5833
+          },
+          {
+            "candidate": 2,
+            "source": 2.0833,
+            "any10": 1,
+            "hits": 2.375,
+            "normalized": 0.7917,
+            "quality": 0.8603,
+            "genres": 9.9167,
+            "works": 30,
+            "active": 1.625
+          }
+        ]
+      },
+      "Comedy": {
+        "available": 40,
+        "results": [
+          {
+            "candidate": 8.9583,
+            "source": 9.9583,
+            "any10": 1,
+            "hits": 9.7917,
+            "normalized": 0.9792,
+            "quality": 0.9011,
+            "genres": 7.9583,
+            "works": 30,
+            "active": 1.0417
+          },
+          {
+            "candidate": 8.9583,
+            "source": 9.9167,
+            "any10": 1,
+            "hits": 9.7917,
+            "normalized": 0.9792,
+            "quality": 0.8982,
+            "genres": 8.0417,
+            "works": 30,
+            "active": 1.0417
+          }
+        ]
+      },
+      "Crime": {
+        "available": 4,
+        "results": [
+          {
+            "candidate": 2.875,
+            "source": 2.875,
+            "any10": 1,
+            "hits": 2.1667,
+            "normalized": 0.5417,
+            "quality": 0.8827,
+            "genres": 10.875,
+            "works": 30,
+            "active": 1
+          },
+          {
+            "candidate": 2.875,
+            "source": 3.3333,
+            "any10": 1,
+            "hits": 3.7917,
+            "normalized": 0.9479,
+            "quality": 0.8687,
+            "genres": 11.5417,
+            "works": 30,
+            "active": 1
+          }
+        ]
+      },
+      "Documentary": {
+        "available": 2,
+        "results": [
+          {
+            "candidate": 2,
+            "source": 2,
+            "any10": 1,
+            "hits": 2,
+            "normalized": 1,
+            "quality": 0.9016,
+            "genres": 10.0833,
+            "works": 30,
+            "active": 1.5
+          },
+          {
+            "candidate": 2,
+            "source": 2,
+            "any10": 1,
+            "hits": 2,
+            "normalized": 1,
+            "quality": 0.9047,
+            "genres": 10.0833,
+            "works": 30,
+            "active": 1.5
+          }
+        ]
+      },
+      "Drama": {
+        "available": 17,
+        "results": [
+          {
+            "candidate": 8.7083,
+            "source": 6.7083,
+            "any10": 1,
+            "hits": 6.5833,
+            "normalized": 0.6583,
+            "quality": 0.8736,
+            "genres": 9.7917,
+            "works": 30,
+            "active": 1.125
+          },
+          {
+            "candidate": 8.7083,
+            "source": 7.0417,
+            "any10": 1,
+            "hits": 7.8333,
+            "normalized": 0.7833,
+            "quality": 0.8569,
+            "genres": 9.7083,
+            "works": 30,
+            "active": 1.125
+          }
+        ]
+      },
+      "Fantasy": {
+        "available": 11,
+        "results": [
+          {
+            "candidate": 6.25,
+            "source": 5.625,
+            "any10": 1,
+            "hits": 5.1667,
+            "normalized": 0.5167,
+            "quality": 0.9027,
+            "genres": 10.5,
+            "works": 30,
+            "active": 1.4167
+          },
+          {
+            "candidate": 6.25,
+            "source": 6.3333,
+            "any10": 1,
+            "hits": 6.875,
+            "normalized": 0.6875,
+            "quality": 0.8873,
+            "genres": 10.6667,
+            "works": 30,
+            "active": 1.2917
+          }
+        ]
+      },
+      "Horror": {
+        "available": 15,
+        "results": [
+          {
+            "candidate": 7.75,
+            "source": 6.125,
+            "any10": 1,
+            "hits": 5.6667,
+            "normalized": 0.5667,
+            "quality": 0.8507,
+            "genres": 11.0417,
+            "works": 30,
+            "active": 1.0417
+          },
+          {
+            "candidate": 7.75,
+            "source": 6.6667,
+            "any10": 1,
+            "hits": 7.125,
+            "normalized": 0.7125,
+            "quality": 0.8278,
+            "genres": 10.0833,
+            "works": 30,
+            "active": 1
+          }
+        ]
+      },
+      "Mystery": {
+        "available": 2,
+        "results": [
+          {
+            "candidate": 2,
+            "source": 1.2083,
+            "any10": 1,
+            "hits": 1.0833,
+            "normalized": 0.5417,
+            "quality": 0.8694,
+            "genres": 11,
+            "works": 30,
+            "active": 1.2917
+          },
+          {
+            "candidate": 2,
+            "source": 1.625,
+            "any10": 1,
+            "hits": 1.75,
+            "normalized": 0.875,
+            "quality": 0.8409,
+            "genres": 11.125,
+            "works": 30,
+            "active": 1.25
+          }
+        ]
+      },
+      "Romance": {
+        "available": 11,
+        "results": [
+          {
+            "candidate": 7.0417,
+            "source": 8.2083,
+            "any10": 1,
+            "hits": 7.625,
+            "normalized": 0.7625,
+            "quality": 0.8944,
+            "genres": 10.0417,
+            "works": 30,
+            "active": 1.125
+          },
+          {
+            "candidate": 7.0417,
+            "source": 8.9167,
+            "any10": 1,
+            "hits": 8.0833,
+            "normalized": 0.8083,
+            "quality": 0.8926,
+            "genres": 10.0417,
+            "works": 30,
+            "active": 1.0833
+          }
+        ]
+      },
+      "Sci-Fi": {
+        "available": 12,
+        "results": [
+          {
+            "candidate": 5.75,
+            "source": 5.5417,
+            "any10": 1,
+            "hits": 4.9167,
+            "normalized": 0.4917,
+            "quality": 0.9273,
+            "genres": 10.8333,
+            "works": 30,
+            "active": 1.6667
+          },
+          {
+            "candidate": 5.75,
+            "source": 6.2917,
+            "any10": 1,
+            "hits": 6.5,
+            "normalized": 0.65,
+            "quality": 0.8945,
+            "genres": 10.9583,
+            "works": 30,
+            "active": 1.625
+          }
+        ]
+      },
+      "Thriller": {
+        "available": 2,
+        "results": [
+          {
+            "candidate": 2,
+            "source": 2,
+            "any10": 1,
+            "hits": 1.875,
+            "normalized": 0.9375,
+            "quality": 0.9038,
+            "genres": 11.7083,
+            "works": 30,
+            "active": 1.2917
+          },
+          {
+            "candidate": 2,
+            "source": 2,
+            "any10": 1,
+            "hits": 2,
+            "normalized": 1,
+            "quality": 0.8988,
+            "genres": 11.7917,
+            "works": 30,
+            "active": 1.25
+          }
+        ]
+      },
+      "War": {
+        "available": 3,
+        "results": [
+          {
+            "candidate": 2.875,
+            "source": 2.625,
+            "any10": 1,
+            "hits": 2.9167,
+            "normalized": 0.9722,
+            "quality": 0.8787,
+            "genres": 9.5833,
+            "works": 30,
+            "active": 1.0833
+          },
+          {
+            "candidate": 2.875,
+            "source": 2.8333,
+            "any10": 1,
+            "hits": 3,
+            "normalized": 1,
+            "quality": 0.8733,
+            "genres": 9.4167,
+            "works": 30,
+            "active": 1.0833
+          }
+        ]
+      },
+      "Western": {
+        "available": 2,
+        "results": [
+          {
+            "candidate": 1.875,
+            "source": 2,
+            "any10": 0.7083,
+            "hits": 1.0833,
+            "normalized": 0.5417,
+            "quality": 0.8787,
+            "genres": 11.375,
+            "works": 30,
+            "active": 1.1667
+          },
+          {
+            "candidate": 1.875,
+            "source": 2,
+            "any10": 1,
+            "hits": 2,
+            "normalized": 1,
+            "quality": 0.8694,
+            "genres": 11,
+            "works": 30,
+            "active": 1.125
+          }
+        ]
+      }
+    }
+  },
+  "galleryAlignment": {
+    "films": 77,
+    "cases": 4928,
+    "worstQualityLoss": [
+      0.0,
+      0.09996
+    ],
+    "metrics": {
+      "firstChanged": {
+        "means": [
+          0.0,
+          0.30601
+        ],
+        "difference95": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.25507,
+            0.35877
+          ]
+        ]
+      },
+      "changedTop3": {
+        "means": [
+          0.0,
+          0.44805
+        ],
+        "difference95": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.39001,
+            0.50589
+          ]
+        ]
+      },
+      "qualityTop3": {
+        "means": [
+          0.80538,
+          0.80336
+        ],
+        "difference95": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            -0.00322,
+            -0.00082
+          ]
+        ]
+      },
+      "qualityFirst": {
+        "means": [
+          0.82041,
+          0.81895
+        ],
+        "difference95": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            -0.00426,
+            0.00154
+          ]
+        ]
+      },
+      "siglipTop3": {
+        "means": [
+          0.50212,
+          0.52428
+        ],
+        "difference95": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0159,
+            0.02882
+          ]
+        ]
+      },
+      "dinoTop3": {
+        "means": [
+          0.4863,
+          0.49986
+        ],
+        "difference95": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.00715,
+            0.02007
+          ]
+        ]
+      }
+    }
+  },
+  "orderPreservation": {
+    "test": {
+      "mode": "local",
+      "profiles": 46,
+      "eligible": 77,
+      "scenes": 1294,
+      "totals": [
+        {
+          "correct": 35,
+          "neutral": 34,
+          "preferred10": 26,
+          "other10": 11,
+          "preferred24": 34,
+          "other24": 19,
+          "won": 0,
+          "lost": 0,
+          "wonVsNeutral": 3,
+          "lostVsNeutral": 2
+        },
+        {
+          "correct": 35,
+          "neutral": 34,
+          "preferred10": 26,
+          "other10": 11,
+          "preferred24": 34,
+          "other24": 19,
+          "won": 0,
+          "lost": 0,
+          "wonVsNeutral": 3,
+          "lostVsNeutral": 2
+        }
+      ],
+      "orderAudit": {
+        "includingCold": 47,
+        "slots": 60818,
+        "pins": 589,
+        "swaps": 28976
+      }
+    },
+    "validation": {
+      "mode": "local",
+      "profiles": 112,
+      "eligible": 77,
+      "scenes": 1294,
+      "totals": [
+        {
+          "correct": 85,
+          "neutral": 85,
+          "preferred10": 69,
+          "other10": 32,
+          "preferred24": 94,
+          "other24": 46,
+          "won": 0,
+          "lost": 0,
+          "wonVsNeutral": 9,
+          "lostVsNeutral": 9
+        },
+        {
+          "correct": 85,
+          "neutral": 85,
+          "preferred10": 69,
+          "other10": 32,
+          "preferred24": 94,
+          "other24": 46,
+          "won": 0,
+          "lost": 0,
+          "wonVsNeutral": 9,
+          "lostVsNeutral": 9
+        }
+      ],
+      "orderAudit": {
+        "includingCold": 113,
+        "slots": 146222,
+        "pins": 1351,
+        "swaps": 71021
+      }
+    },
+    "explore": {
+      "mode": "local",
+      "profiles": 604,
+      "eligible": 77,
+      "scenes": 1294,
+      "totals": [
+        {
+          "correct": 441,
+          "neutral": 413,
+          "preferred10": 387,
+          "other10": 197,
+          "preferred24": 445,
+          "other24": 253,
+          "won": 0,
+          "lost": 0,
+          "wonVsNeutral": 57,
+          "lostVsNeutral": 29
+        },
+        {
+          "correct": 441,
+          "neutral": 413,
+          "preferred10": 387,
+          "other10": 197,
+          "preferred24": 445,
+          "other24": 253,
+          "won": 0,
+          "lost": 0,
+          "wonVsNeutral": 57,
+          "lostVsNeutral": 29
+        }
+      ],
+      "orderAudit": {
+        "includingCold": 605,
+        "slots": 782870,
+        "pins": 7872,
+        "swaps": 386028
+      }
+    },
+    "challenge": {
+      "mode": "local",
+      "profiles": 598,
+      "eligible": 77,
+      "scenes": 1294,
+      "totals": [
+        {
+          "correct": 418,
+          "neutral": 404,
+          "preferred10": 372,
+          "other10": 203,
+          "preferred24": 435,
+          "other24": 260,
+          "won": 0,
+          "lost": 0,
+          "wonVsNeutral": 58,
+          "lostVsNeutral": 44
+        },
+        {
+          "correct": 418,
+          "neutral": 404,
+          "preferred10": 372,
+          "other10": 203,
+          "preferred24": 435,
+          "other24": 260,
+          "won": 0,
+          "lost": 0,
+          "wonVsNeutral": 58,
+          "lostVsNeutral": 44
+        }
+      ],
+      "orderAudit": {
+        "includingCold": 599,
+        "slots": 775106,
+        "pins": 7740,
+        "swaps": 378947
+      }
+    },
+    "intro": {
+      "mode": "local",
+      "profiles": 596,
+      "eligible": 77,
+      "scenes": 1294,
+      "totals": [
+        {
+          "correct": 407,
+          "neutral": 409,
+          "preferred10": 354,
+          "other10": 193,
+          "preferred24": 427,
+          "other24": 265,
+          "won": 0,
+          "lost": 0,
+          "wonVsNeutral": 43,
+          "lostVsNeutral": 45
+        },
+        {
+          "correct": 407,
+          "neutral": 409,
+          "preferred10": 354,
+          "other10": 193,
+          "preferred24": 427,
+          "other24": 265,
+          "won": 0,
+          "lost": 0,
+          "wonVsNeutral": 43,
+          "lostVsNeutral": 45
+        }
+      ],
+      "orderAudit": {
+        "includingCold": 597,
+        "slots": 772518,
+        "pins": 8608,
+        "swaps": 384348
+      },
+      "history": "three-likes"
+    }
+  },
+  "beforeChangingStageOrder": {
+    "explore": {
+      "mode": "local",
+      "profiles": 604,
+      "eligible": 77,
+      "scenes": 1294,
+      "totals": [
+        {
+          "correct": 441,
+          "neutral": 413,
+          "preferred10": 387,
+          "other10": 197,
+          "preferred24": 445,
+          "other24": 253,
+          "won": 0,
+          "lost": 0,
+          "wonVsNeutral": 57,
+          "lostVsNeutral": 29
+        },
+        {
+          "correct": 441,
+          "neutral": 413,
+          "preferred10": 381,
+          "other10": 198,
+          "preferred24": 443,
+          "other24": 254,
+          "won": 1,
+          "lost": 1,
+          "wonVsNeutral": 57,
+          "lostVsNeutral": 29
+        }
+      ]
+    },
+    "challenge": {
+      "mode": "local",
+      "profiles": 598,
+      "eligible": 77,
+      "scenes": 1294,
+      "totals": [
+        {
+          "correct": 418,
+          "neutral": 404,
+          "preferred10": 372,
+          "other10": 203,
+          "preferred24": 435,
+          "other24": 260,
+          "won": 0,
+          "lost": 0,
+          "wonVsNeutral": 58,
+          "lostVsNeutral": 44
+        },
+        {
+          "correct": 418,
+          "neutral": 404,
+          "preferred10": 373,
+          "other10": 204,
+          "preferred24": 435,
+          "other24": 260,
+          "won": 1,
+          "lost": 1,
+          "wonVsNeutral": 57,
+          "lostVsNeutral": 43
+        }
+      ]
+    },
+    "test": {
+      "mode": "local",
+      "profiles": 46,
+      "eligible": 77,
+      "scenes": 1294,
+      "totals": [
+        {
+          "correct": 35,
+          "neutral": 34,
+          "preferred10": 26,
+          "other10": 11,
+          "preferred24": 34,
+          "other24": 19,
+          "won": 0,
+          "lost": 0,
+          "wonVsNeutral": 3,
+          "lostVsNeutral": 2
+        },
+        {
+          "correct": 35,
+          "neutral": 34,
+          "preferred10": 26,
+          "other10": 11,
+          "preferred24": 34,
+          "other24": 19,
+          "won": 0,
+          "lost": 0,
+          "wonVsNeutral": 3,
+          "lostVsNeutral": 2
+        }
+      ]
+    }
+  },
+  "genreAlwaysOnThreeLikes": {
+    "mode": "local",
+    "profiles": 596,
+    "eligible": 77,
+    "scenes": 1294,
+    "totals": [
+      {
+        "correct": 407,
+        "neutral": 409,
+        "preferred10": 354,
+        "other10": 193,
+        "preferred24": 427,
+        "other24": 265,
+        "won": 0,
+        "lost": 0,
+        "wonVsNeutral": 43,
+        "lostVsNeutral": 45
+      },
+      {
+        "correct": 405,
+        "neutral": 409,
+        "preferred10": 353,
+        "other10": 199,
+        "preferred24": 429,
+        "other24": 268,
+        "won": 1,
+        "lost": 3,
+        "wonVsNeutral": 44,
+        "lostVsNeutral": 48
+      },
+      {
+        "correct": 404,
+        "neutral": 409,
+        "preferred10": 351,
+        "other10": 201,
+        "preferred24": 430,
+        "other24": 273,
+        "won": 3,
+        "lost": 6,
+        "wonVsNeutral": 46,
+        "lostVsNeutral": 51
+      }
+    ]
+  }
+}

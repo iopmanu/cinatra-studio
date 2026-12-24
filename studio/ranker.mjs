@@ -11,10 +11,11 @@ const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
 function requireReply(ok){if(!ok)throw failure()}
 const sceneId=id=>typeof id==='string'&&id.length<=256&&id.trim().length>0;
 const idList=ids=>Array.isArray(ids)&&ids.length<=MAX_EXCLUSIONS&&ids.every(sceneId)&&new Set(ids).size===ids.length;
-function scenePage({limit,excludedIds,blockedGroups,focus,shownIds=[]}){
+function scenePage({limit,excludedIds,blockedGroups,focus,shownIds=[],favoriteGenres=false}){
   requireReply(Number.isInteger(limit)&&limit>=1&&limit<=MAX_PAGE&&idList(excludedIds)&&
     idList(shownIds)&&idList(blockedGroups)&&(focus===null||sceneId(focus)));
-  return {limit,excludedIds,blockedGroups,focus,...(shownIds.length?{shownIds}:{})};
+  requireReply(typeof favoriteGenres==='boolean');
+  return {limit,excludedIds,blockedGroups,focus,...(shownIds.length?{shownIds}:{}),...(favoriteGenres?{favoriteGenres}:{})};
 }
 function checkScenePage(result,page,candidates,pending){
   const blocked=new Set(page.blockedGroups),excluded=new Set(page.excludedIds),groups=new Set();
@@ -34,6 +35,11 @@ function checkScenePage(result,page,candidates,pending){
   const {total,hasMore}=result.page??{},count=result.items.length;
   requireReply(Number.isSafeInteger(total)&&total>=count&&total<=eligible&&
     (eligible===0||total>0||shown.size>0)&&typeof hasMore==='boolean'&&count<=page.limit);
+  if(page.favoriteGenres){
+    const n=result.page.supportedGroups;
+    requireReply(Number.isSafeInteger(n)&&n>=0&&n<=groups.size&&idList(result.page.matchedLabels)
+      &&!!n===!!result.page.matchedLabels.length);
+  }
   if(hasMore)requireReply(count===page.limit&&total>count&&pending.size>count);
   else requireReply(total-count<=eligible-pending.size);
   requireReply(result.slate.sources.every(s=>groups.delete(s.key))&&!groups.size);
@@ -250,7 +256,9 @@ export function createRanker(url,request=fetch){
       else requireReply(r.items.length>0);
       for(const m of r.items)requireReply(pending.delete(m.id)&&unit(m.score)
         &&Number.isFinite(m.affinity)&&Math.abs(m.affinity)<=1&&Number.isInteger(m.seen)&&m.seen>=0
-        &&typeof m.reason==='string'&&typeof m.selected==='boolean'&&typeof m.disliked==='boolean');
+        &&typeof m.reason==='string'&&typeof m.selected==='boolean'&&typeof m.disliked==='boolean'
+        &&(m.genreMatch===undefined||typeof m.genreMatch==='boolean')
+        &&(m.visualPromotion===undefined||typeof m.visualPromotion==='boolean'));
     };
     if(selection){
       try{return await invoke('/v2/clips',{...input,...selection},validate)}

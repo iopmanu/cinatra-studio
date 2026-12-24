@@ -183,7 +183,10 @@ function feed(owner,params,job=null){
   const collection=params.get('collection');
   ensure(collection===null||(!job&&collection==='modern'&&params.getAll('collection').length===1),400,'Неизвестная подборка.');
   const wholeFilm=job?.demo===true&&params.get('film')==='1';
+  const taste=params.get('taste');
+  ensure(taste===null||(!job&&taste==='genres'&&params.has('limit')&&params.getAll('taste').length===1),400,'Неизвестный режим ленты.');
   return feedPages(owner,wholeFilm?null:job?.id??null,params,async page=>{
+    if(taste)page={...page,favoriteGenres:true};
     try{return await discovery.feed(owner,job,page,collection,wholeFilm)}
     catch(error){
       // A second tab can hide or display a card while the ranker is working.
@@ -191,7 +194,7 @@ function feed(owner,params,job=null){
       if(error.status!==409)throw error;
       return discovery.feed(owner,job,page,collection,wholeFilm);
     }
-  },wholeFilm?'film:'+job.id:collection);
+  },wholeFilm?'film:'+job.id:taste?[collection,taste]:collection);
 }
 async function discover(owner,params){
   const genre=cleanText(params.get('genre'),40),search=cleanText(params.get('q'),100);

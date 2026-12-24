@@ -56,10 +56,18 @@ test('cross-film context is limited to accessible media and excluded in neutral 
   const personal=await service.gallery('viewer','1',true);
   assert.ok(personal.clips.every(c=>c.jobId===demo.id));
   assert.deepEqual(requests[0].context.map(c=>c.id),['submission:c02']);
-  await service.gallery('viewer','1',false);
-  assert.deepEqual(requests[1].context,[]);
-  assert.deepEqual(requests[1].preferences,[]);
-  assert.deepEqual(requests[1].recent,[]);
+  assert.equal(personal.personalized,false);
+  assert.ok(personal.compared);
+  assert.deepEqual(personal.clips.map(c=>c.plainRank),[1,2]);
+  assert.equal(requests.length,2);
+  const neutral=await service.gallery('viewer','1',false);
+  assert.ok(neutral.clips.every(c=>!Object.hasOwn(c,'plainRank')));
+  assert.equal(requests.length,3);
+  for(const r of requests.slice(1)){
+    assert.deepEqual(r.context,[]);
+    assert.deepEqual(r.preferences,[]);
+    assert.deepEqual(r.recent,[]);
+  }
 });
 test('context scene IDs can influence ranking but are never valid outputs',async()=>{
   const ref={id:'b:c02'};
@@ -103,8 +111,8 @@ test('gallery rechecks grants for references after the final ranking call',async
   const rank=client.scenes;
   client.scenes=async(...args)=>{
     const result=await rank(...args);
-    assert.deepEqual(args[4].context.map(c=>c.id),['submission:c02']);
-    revoked.add(share.id);
+    if(args[3].length)assert.deepEqual(args[4].context.map(c=>c.id),['submission:c02']);
+    else revoked.add(share.id);
     return result;
   };
   await assert.rejects(service.gallery('viewer',demo.sourceId,true),{status:409});
@@ -149,4 +157,26 @@ test('restricted directory uses the same profile and verifies publication after 
     };
     await assert.rejects(service.directory('viewer',['8','9'],1),{status:409});
   }
+});
+
+test('gallery compares full IDs across files and detects reordered rows even at zero affinity',async()=>{
+  const {service,client}=setup([demo,{...demo,id:'part2'}],{manual:[{id:'2',weight:1}]});
+  const original=client.scenes;
+  client.scenes=async(...args)=>{
+    const result=await original(...args);
+    if(args[3].length)result.items.push(...result.items.splice(0,2));
+    return result;
+  };
+  const result=await service.gallery('viewer','1',true);
+  assert.equal(result.personalized,true);
+  assert.deepEqual(result.clips.map(c=>c.plainRank),[3,4,1,2]);
+  assert.equal(result.clips[0].jobId,'part2');
+});
+
+test('cold gallery ranks once and shows no made-up comparison',async()=>{
+  const {service,requests}=setup([demo]);
+  const result=await service.gallery('viewer','1',true);
+  assert.equal(requests.length,1);
+  assert.equal(result.personalized,false);
+  assert.ok(result.clips.every(c=>!Object.hasOwn(c,'plainRank')));
 });

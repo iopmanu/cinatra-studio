@@ -1,3 +1,4 @@
+import {categories} from '../genres.js';
 import {trackFeed} from './engagement.js';
 import {createDelivery} from './delivery.js';
 
@@ -9,7 +10,16 @@ const query = new URLSearchParams(location.search);
 const filterJob = query.get('job');
 const wholeFilm = filterJob && query.get('film') === '1';
 const modern = !filterJob && query.get('collection') === 'modern';
+const favorites = !filterJob && query.get('taste') === 'genres';
+function feedHref(recent, focus) {
+  const params = new URLSearchParams();
+  if (recent) params.set('collection', 'modern');
+  if (focus) params.set('taste', 'genres');
+  return '/feed/' + (params.size ? '?' + params : '');
+}
 let hasModern = false;
+let supportedGroups = 0;
+let favoredLabels = [];
 const pagination = $('#pagination');
 const loadButton = $('#loadMore');
 const key = clip => JSON.stringify([clip.jobId, clip.id]);
@@ -128,7 +138,7 @@ async function api(path, options = {}, expected = profile) {
 
 async function readPage(after, signal) {
   if (filterJob !== null && !/^[a-zA-Z0-9_-]+$/.test(filterJob)) throw new Error('404');
-  const path = filterJob ? '/api/jobs/' + encodeURIComponent(filterJob) + '/clips?mode=feed&limit=12' + (wholeFilm ? '&film=1' : '') : '/api/feed?limit=12' + (modern ? '&collection=modern' : '');
+  const path = filterJob ? '/api/jobs/' + encodeURIComponent(filterJob) + '/clips?mode=feed&limit=12' + (wholeFilm ? '&film=1' : '') : '/api/feed?limit=12' + (modern ? '&collection=modern' : '') + (favorites ? '&taste=genres' : '');
   const response = await api(path + (after ? '&cursor=' + encodeURIComponent(after) : ''), signal ?
     { signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) } : {});
   const data = await response.json();
@@ -187,6 +197,8 @@ function record({ jobId, id: clipId, display }, type) {
 function context(clip) {
   if (clip.selected) return 'Вы отметили эту сцену. Будем чаще предлагать похожие.';
   if (clip.seen) return 'Вы уже открывали эту сцену. Просмотренные клипы получают меньший приоритет.';
+  if (clip.genreMatch) return 'Повысили балл фильма за общий жанр трёх ваших последних лайков.';
+  if (clip.visualPromotion) return 'Эта сцена поднялась среди близких по баллу благодаря сходству кадров с вашими любимыми жанрами.';
   if (clip.affinity > .01) return 'Ваши просмотры и предпочтения повысили оценку сцены.';
   if (clip.affinity < -.01) return 'Сцена получила меньше баллов с учётом ваших отметок.';
   return 'Учитываем содержание сцены, качество кадра и сведения о фильме.';
@@ -367,12 +379,23 @@ function renderCard(card, compare) {
   find('.time').textContent = stamp(origin + clip.start) + ' – ' + stamp(origin + clip.end);
   if (modern || (hasModern && !filterJob)) {
     const toggle = document.createElement('a');
-    toggle.href = modern ? '/feed/' : '/feed/?collection=modern';
+    toggle.href = feedHref(!modern, favorites);
     toggle.className = 'collection-toggle';
     toggle.textContent = modern ? 'XXI век ×' : 'Кино XXI века';
     toggle.setAttribute('aria-label', modern ? 'Снять фильтр XXI века' : 'Смотреть кино XXI века');
     toggle.title = modern ? 'Вернуться в общую ленту' : 'Смотреть современные фильмы в Studio';
     find('.source').append(toggle);
+  }
+  if (!filterJob) {
+    const control = document.createElement('button');
+    control.className = 'taste-toggle';
+    control.textContent = !favorites ? 'Мой вкус' : !supportedGroups ? 'Жанры · нет совпадений'
+      : favoredLabels.length === 1 ? favoredLabels[0] + ' ✓' : 'Любимые жанры ✓';
+    control.setAttribute('aria-haspopup', 'dialog');
+    control.setAttribute('aria-label', 'Настроить любимые жанры');
+    control.setAttribute('aria-pressed', String(favorites));
+    control.onclick = showTaste;
+    find('.source').append(control);
   }
   find('.caption').textContent = clip.synopsis || clip.reason || clip.title || '';
   const score = Number.isFinite(clip.score) ? 'Оценка ленты ' + Math.round(100 * clip.score) + ' из 100. ' : '';
@@ -877,6 +900,10 @@ async function reload(reset = false, restored = null) {
     hiddenFilms.clear();
     mergePage(data);
     hasModern = data.hasModern === true;
+    supportedGroups = data.page?.supportedGroups ?? 0;
+    favoredLabels = (data.page?.matchedLabels ?? []).map(label => Object.hasOwn(categories,label) ? categories[label] : label);
+    $('#empty-taste').hidden = !favorites;
+    $('#empty-taste').href = feedHref(modern, false);
     funnel = !filterJob && data.funnel && typeof data.funnel === 'object' ? data.funnel : null;
     filterFilm = data.filmKey || (clips.length ? filmKey(clips[0]) : null);
     historyCount = count ?? 0;
@@ -964,6 +991,21 @@ function counts(node, rows) {
 
 // These counts are a snapshot of two related, but distinct, ranking passes.
 // A locally hidden film changes the visible count without rerunning retrieval.
+function showTaste() {
+  if (busy || changing) return;
+  pauseOthers();
+  const dialog = $('#taste-dialog');
+  $('#taste-status').textContent = favorites
+    ? supportedGroups
+      ? favoredLabels.join(' · ') + ' — ' + total(supportedGroups, {one:'фильм получил приоритет',few:'фильма получили приоритет',many:'фильмов получили приоритет'}) + ' в этой подборке. Уже показанные сцены остаются скрытыми.'
+      : 'Пока нет совпадений в этой подборке. Сохранили обычный порядок.'
+    : 'Сейчас лента учитывает ваши просмотры и оценки. Можно дать любимым жанрам больше веса.';
+  $('#apply-taste').href = feedHref(modern, !favorites);
+  $('#apply-taste').textContent = favorites ? 'Вернуть обычный порядок' : 'Больше любимых жанров';
+  dialog.showModal();
+}
+$('#close-taste').onclick = () => $('#taste-dialog').close();
+
 function showFunnel() {
   if (filterJob || busy || changing) return;
   pauseOthers();

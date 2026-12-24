@@ -1,4 +1,5 @@
 import {decorate} from './covers.js';
+import {categories} from '../genres.js';
 'use strict';
 
 const $ = id => document.getElementById(id);
@@ -28,13 +29,6 @@ const pressed = (node, value) => node.setAttribute('aria-pressed', String(value)
 const count = n => n.toLocaleString('ru-RU');
 const ru = new Intl.PluralRules('ru-RU');
 const plural = (n, one, few, many) => n + ' ' + ({one, few, many})[ru.select(n)];
-const categories = {
-  Drama: 'Драма', Comedy: 'Комедия', 'Sci-Fi': 'Фантастика', Thriller: 'Триллер', Action: 'Боевик',
-  Animation: 'Анимация', Adventure: 'Приключения', Romance: 'Мелодрама', Crime: 'Криминал',
-  Fantasy: 'Фэнтези', Documentary: 'Документальный', Children: 'Детский', Horror: 'Ужасы',
-  Musical: 'Мюзикл', Mystery: 'Детектив', War: 'Военный', 'Film-Noir': 'Нуар', Western: 'Вестерн',
-  IMAX: 'IMAX', '(no genres listed)': 'Без жанра'
-};
 const starters = [
   ['2571', 'Матрица'], ['4306', 'Шрек'], ['1721', 'Титаник'], ['109487', 'Интерстеллар'],
   ['296', 'Криминальное чтиво'], ['356', 'Форрест Гамп']
@@ -682,7 +676,15 @@ function sceneGallery(clips, view, personalized) {
     const time = sceneTime(clip.start+(clip.sourceStartSec||0)) + ' – ' + sceneTime(clip.end+(clip.sourceStartSec||0));
     info.replaceChildren(element('b', '', clip.title), element('span', '', time + ' · ' + (index+1) + ' из ' + clips.length));
     const seen = clip.seen ? ' · Уже смотрели' : '';
-    ranking.replaceChildren(element('b','',rankingMode(personalized) + ' · №' + (index+1) + seen));
+    const compared = Object.hasOwn(clip,'plainRank');
+    const mode = compared && !personalized ? 'Порядок не изменился' : rankingMode(personalized);
+    ranking.replaceChildren(element('b','',mode + ' · №' + (index+1) + seen));
+    if (compared && personalized) {
+      const earlier = clip.plainRank;
+      ranking.append(earlier == null ? ' · Новая в подборке'
+        : earlier === index+1 ? ' · На том же месте'
+        : ' ' + (earlier > index+1 ? '↑' : '↓') + ' · без истории №' + earlier);
+    }
     if (clip.rankReason) ranking.append(' · ' + clip.rankReason);
     const linksRow = links(clip, true);
     const job = state.showcase.find(j => j.jobId === clip.jobId);
@@ -1377,9 +1379,9 @@ function compareVideoOrder({items, current, pick, view = null}) {
   async function load(mode, signal) {
     if (scenes) {
       const suffix = mode === 'popular' ? '?mode=popular' : '';
-      const {clips, personalized} = await api('/api/movies/' + encodeURIComponent(view.movie.id)
+      const {clips, compared, personalized} = await api('/api/movies/' + encodeURIComponent(view.movie.id)
         + '/clips' + suffix, {signal});
-      return {list: clips, personalized};
+      return {list: clips, personalized: compared || personalized};
     }
     const data = await catalog({mode, q:'', genre:'', limit:1, signal});
     return {list:shelf(data.showcase), personalized:data.videoRanking?.personalized};

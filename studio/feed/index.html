@@ -59,6 +59,7 @@
       <button id="retry">Повторить</button>
       <a id="fallback" href="/movies/">В каталог</a>
     </div>
+    <a id="empty-taste" href="/feed/" hidden>Вернуться к обычной ленте</a>
     <button id="empty-funnel" class="open-funnel" aria-haspopup="dialog" hidden>Как выбрали клипы</button>
   </section>
   <nav aria-label="Перелистывание сцен" hidden>
@@ -130,6 +131,20 @@
     </article>
   </template>
   <span hidden id="hide-hint">Скрыть все клипы этого фильма на 7 дней. Отменить можно в истории.</span>
+  <dialog id="taste-dialog" aria-labelledby="taste-title">
+    <div class="funnel-head">
+      <h2 id="taste-title">Любимые жанры</h2>
+      <button id="close-taste" aria-label="Закрыть настройку" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M6 18 18 6"/></svg>
+      </button>
+    </div>
+    <p id="taste-status"></p>
+    <p>Берём три фильма, которым вы последними поставили «Нравится» в каталоге за неделю. Если у них есть общий жанр, поднимаем другие фильмы этого жанра. Отрицательная оценка в том же жанре отменяет его приоритет.</p>
+    <div class="dialog-actions">
+      <a href="/movies/">Оценить фильмы</a>
+      <a id="apply-taste" href="/feed/?taste=genres">Больше любимых жанров</a>
+    </div>
+  </dialog>
   <dialog id="stats-dialog" aria-labelledby="stats-title">
     <div class="funnel-head">
       <h2 id="stats-title">Моя лента</h2>

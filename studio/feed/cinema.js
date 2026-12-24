@@ -1,13 +1,8 @@
+import {categories as tags} from '../genres.js';
 import {decorate} from '/movies/covers.js';
 import {createDelivery} from './delivery.js';
 
 const $ = id => document.getElementById(id);
-const tags = {
-  Drama: 'Драма', Comedy: 'Комедия', 'Sci-Fi': 'Фантастика', Thriller: 'Триллер', Action: 'Боевик',
-  Animation: 'Анимация', Adventure: 'Приключения', Romance: 'Мелодрама', Crime: 'Криминал',
-  Fantasy: 'Фэнтези', Documentary: 'Документальный', Children: 'Детский', Horror: 'Ужасы',
-  Musical: 'Мюзикл', Mystery: 'Детектив', War: 'Военный', 'Film-Noir': 'Нуар', Western: 'Вестерн'
-};
 const plural = new Intl.PluralRules('ru');
 const sceneCount = n => n + ' ' + ({one:'сцена',few:'сцены',many:'сцен'})[plural.select(n)];
 const node = (tag, cls, text) => {

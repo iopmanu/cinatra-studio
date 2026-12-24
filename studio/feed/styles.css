@@ -430,3 +430,12 @@ dialog .notice { color: var(--light) }
   .bar { padding-inline: 16px; gap: 10px }
   .tabs { gap: 11px }
 }
+
+.taste-toggle { margin-left: auto; min-height: 30px; font-size: 12px; border-radius: 16px; padding: 4px 10px; line-height: 1.4; color: var(--muted) }
+.collection-toggle + .taste-toggle { margin-left: 0 }
+.taste-toggle[aria-pressed=true] { background: var(--lime); color: var(--bg) }
+#close-taste { flex: none; width: 42px; padding: 0; border-radius: 50% }
+#taste-status { color: var(--light) }
+#taste-dialog a,#empty-taste { color: var(--lime); display: inline-flex; align-items: center; min-height: 42px }
+#apply-taste { border: 1px solid #d0fa7240; padding: 9px 14px; border-radius: 12px; background: #d0fa7210; font-weight: 550 }
+#apply-taste:hover { background: #d0fa7224 }

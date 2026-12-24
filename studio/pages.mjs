@@ -73,6 +73,7 @@ export function createFeedPages({clock=Date.now,ttlMs=15*60*1000,capacity=512,pe
       ids.push(id);
     }
     const nextCursor=page.hasMore?save(owner,partition,parent,ids,seen.size):null;
-    return {...result,page:{nextCursor,total:page.total}};
+    return {...result,page:{nextCursor,total:page.total,
+      ...(page.supportedGroups!=null?{supportedGroups:page.supportedGroups,matchedLabels:page.matchedLabels}:{})}};
   };
 }

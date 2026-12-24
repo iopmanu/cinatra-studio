@@ -1,0 +1,20 @@
+{
+ "Action":["action","a fast exciting chase or duel","a fight, a collision or someone running"],
+ "Adventure":["adventure","an expedition to explore the wilderness","a daring journey in a vast natural landscape"],
+ "Animation":["animation","a colorful animated cartoon character","a playful detailed fantasy animation"],
+ "Children":["family","a cute friendly animal playing","a joyful child with a pet or toy"],
+ "Comedy":["comedy","a comic expression and people laughing","a funny surprise or clumsy accident"],
+ "Crime":["crime","a robbery at gunpoint","a thief or police officer chasing a suspect"],
+ "Documentary":["documentary","real people in everyday life","observational footage of nature or a crowd"],
+ "Drama":["drama","an emotional close up of an actor","a serious conversation between two people"],
+ "Fantasy":["fantasy","a mysterious magical world with a glowing light","a mythical creature with wings or magic powers"],
+ "Horror":["horror","a dark sinister forest or scary monster","a terrified face in a threatening shadow"],
+ "Mystery":["mystery","a detective examining a mysterious object","someone searching an unfamiliar place at night"],
+ "Romance":["romance","a couple in love sharing a glance","two people embracing in soft light"],
+ "Sci-Fi":["science fiction","futuristic robots and machines in a high tech city","a spaceship or an astronaut in outer space"],
+ "Thriller":["thriller","a tense confrontation under low light","a dangerous pursuit with suspense and danger"],
+ "War":["war","soldiers in combat with explosions","a battle with military uniforms and weapons"],
+ "Western":["western","a cowboy on horseback in the desert","a frontier town with a saloon and a steam train"],
+ "Film-Noir":["film noir","a detective in a dark coat on a rainy street","a silhouette in a smoky room cast in shadow"],
+ "Musical":["musical","a singer on a theater stage","a large group of dancers performing together"]
+}

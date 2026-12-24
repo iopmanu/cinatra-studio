@@ -135,7 +135,7 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     }
     const empty={sources:[],selected:0,shortlist:0,finalists:0};
     if(!input.length)return {clips:[],model:'',engine:'',slate:empty,sources:new Map(),historyUsed:0,
-      page:page?{total:0,hasMore:false}:undefined};
+      page:page?{total:0,hasMore:false,...(page.favoriteGenres?{supportedGroups:0,matchedLabels:[]}:{})}:undefined};
     if(page){
       const shownIds=input.filter(c=>(!page.focus||page.focus===c.sourceId)&&page.shownIds.has(c.id)).map(c=>c.id);
       ensure(shownIds.length<=MAX_EXCLUSIONS);
@@ -152,13 +152,14 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
       const key=filmKey(prior.job);
       positions.set(key,(positions.get(key)??0)+1);
     }
-    const clips=result.items.map(({id,score,reason,affinity,seen,selected,disliked,appeal,exploration})=>{
+    const clips=result.items.map(({id,score,reason,affinity,seen,selected,disliked,appeal,exploration,genreMatch,visualPromotion})=>{
       const {job,features,c}=mapping.get(id);
       const src='/media/'+job.id+'/'+c.id,key=filmKey(job);
       const sceneRank=(positions.get(key)??0)+1;
       positions.set(key,sceneRank);
       if(mode==='feed')ensure(sources.has(key));
       return {id:c.id,start:c.start,end:c.end,...(job.demo&&partCounts.get(key)>1?{multipart:true}:{}),...(job.sourceStartSec!=null?{sourceStartSec:job.sourceStartSec}:{}),quality:c.quality,appeal:appeal??c.appeal,sourceScore:features.sourceScore,
+        ...(genreMatch?{genreMatch:true}:{}),...(visualPromotion?{visualPromotion:true}:{}),
         selected,disliked,affinity,seen,...(typeof exploration==='boolean'?{exploration}:{}),shared:!!job.shared,filmKey:key,jobId:job.id,jobTitle:job.title,movieId:features.movieId,
         credit:job.credit||null,url:job.url||null,title:c.title,reason:c.reason,features:c.features,
         ...(job.demo&&job.id!=='demo'&&job.description?{synopsis:job.description}:{}),
@@ -225,9 +226,20 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
       }
     }
     ensure(jobs.every(j=>visibility.current(j,owner)),409);
-    const result=await rankClips(jobs,'feed',films,recent,preferences,[movieId],[...context.values()],undefined,watches);
+    // Affinity may be identical for every scene. Compare the actual two orders
+    // against the same visible files, before returning a personalization badge.
+    const compare=personal&&!!(preferences.length||recent.length||watches.length);
+    const [result,neutral]=await Promise.all([
+      rankClips(jobs,'feed',films,recent,preferences,[movieId],[...context.values()],undefined,watches),
+      compare?rankClips(jobs,'feed',films,[],[],[movieId]):null
+    ]);
     ensure([...jobs,...referencesUsed].every(j=>visibility.current(j,owner)),409);
-    return {movieId,clips:result.clips,personalized:personal&&!!(result.historyUsed||result.clips.some(c=>c.affinity!==0))};
+    if(!neutral)return {movieId,clips:result.clips,personalized:false};
+    const key=c=>c.jobId+':'+c.id;
+    const before=new Map(neutral.clips.map((c,i)=>[key(c),i+1]));
+    const clips=result.clips.map(c=>({...c,plainRank:before.get(key(c))??null}));
+    const personalized=clips.length!==before.size||clips.some((c,i)=>c.plainRank!==i+1);
+    return {movieId,clips,personalized,compared:true};
   }
 
   async function editor(owner,job){

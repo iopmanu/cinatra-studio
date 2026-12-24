@@ -7,9 +7,13 @@ import {candidate,createRanker} from '../ranker.mjs';
 import {readManifest} from '../manifest.mjs';
 
 const read=path=>JSON.parse(readFileSync(path,'utf8'));
-const [mode,library,demo,...hosts]=process.argv.slice(2);
+const [mode,library,demo,...options]=process.argv.slice(2);
+const strict=options.includes('--same-groups');
+const short=options.includes('--three-likes');
+const hosts=options.filter(arg=>!['--same-groups','--three-likes'].includes(arg));
 assert(['local','official'].includes(mode)&&hosts.length>0);
-const source=read(0),cases=Array.isArray(source)?source:source.cases;
+const source=read(0),rows=Array.isArray(source)?source:source.cases;
+const cases=short?rows.map(r=>({...r,votes:r.votes.filter(v=>v.weight>0).slice(0,3)})).filter(r=>r.votes.length===3):rows;
 assert(cases.length>0);
 const services=hosts.map(host=>{
   assert.match(host,/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/);
@@ -21,6 +25,7 @@ const jobs=[{id:'demo',demo:true},...[...readManifest(read(join(library,'manifes
 const eligible=mode==='local'?unique(jobs.map(j=>j.sourceId)):official;
 const metadata=new Map();
 const analyses=new Map();
+if(strict)assert(mode==='local'&&hosts.length>=2);
 let candidates=[],mapping=new Map();
 if(mode==='local'){
   for(const job of jobs)analyses.set(job.id,read(join(job.id==='demo'?demo:join(library,job.id),'analysis.json')));
@@ -57,9 +62,26 @@ async function order(client,votes,targets){
   const preferences=votes.map(v=>({...v,genres:metadata.get(v.id)?.genres??[]}));
   const {items}=await client.scenes('feed',candidates,[],preferences,{movieOrder});
   assert.equal(new Set(items.map(r=>r.id)).size,candidates.length);
+  if(strict)return {ids:items.map(r=>mapping.get(r.id)),keys:items.map(r=>r.id),picks:items.map(r=>r.exploration?r.id:null)};
   return items.map(r=>mapping.get(r.id));
 }
-const cold=await Promise.all(services.map(s=>order(s,[])));
+let compared=0,slots=0,swaps=0,pins=0;
+const groups=new Map(candidates.map(c=>[c.id,c.movieId?'movie:'+c.movieId:'file:'+(c.groupId||c.sourceId)]));
+function check(results){
+  if(!strict)return results;
+  const [first,...rest]=results;
+  for(const row of rest){
+    assert.deepEqual(row.picks,first.picks);
+    assert.deepEqual(row.keys.map(k=>groups.get(k)),first.keys.map(k=>groups.get(k)));
+    assert.deepEqual(new Set(row.keys),new Set(first.keys));
+    swaps+=row.keys.filter((k,i)=>first.keys[i]!==k).length;
+    slots+=row.keys.length;
+    pins+=row.picks.filter(Boolean).length;
+    compared++;
+  }
+  return results.map(r=>r.ids);
+}
+const cold=check(await Promise.all(services.map(s=>order(s,[]))));
 const totals=hosts.map(()=>({correct:0,neutral:0,preferred10:0,other10:0,preferred24:0,other24:0,
   won:0,lost:0,wonVsNeutral:0,lostVsNeutral:0}));
 const first=(ids,target)=>ids.includes(target)?ids.indexOf(target):Infinity;
@@ -69,7 +91,7 @@ async function run(){
     const {preferred,other,votes}=cases[cursor++];
     assert(preferred!==other&&eligible.includes(preferred)&&eligible.includes(other));
     assert(votes.every(v=>v.id!==preferred&&v.id!==other));
-    const results=await Promise.all(services.map(s=>order(s,votes,[preferred,other])));
+    const results=check(await Promise.all(services.map(s=>order(s,votes,[preferred,other]))));
     let baseline;
     for(let i=0;i<services.length;i++){
       const ids=results[i],a=first(ids,preferred),b=first(ids,other);
@@ -86,4 +108,5 @@ async function run(){
   }
 }
 await Promise.all(Array.from({length:3},run));
-console.log(JSON.stringify({mode,profiles:cases.length,eligible:eligible.length,scenes:candidates.length,totals}));
+console.log(JSON.stringify({mode,profiles:cases.length,eligible:eligible.length,scenes:candidates.length,totals,
+  ...(strict?{orderAudit:{includingCold:compared,slots,pins,swaps}}:{}),...(short?{history:'three-likes'}:{})}));
