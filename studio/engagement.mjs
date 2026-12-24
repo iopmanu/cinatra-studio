@@ -54,20 +54,47 @@ export function createEngagement(db,{viewerJob,load,clock=Date.now}){
     for(const {exploration,...row} of breakdown.all(owner,since))segments[exploration?'exploration':'other']=row;
     return {...totals.get(owner,since),segments};
   }
-  const issued=new Map();
+  // A device can flush its pending receipts after a process restart. Keep
+  // opaque tokens for at most an hour. A grant still has to be live at use
+  // time. In particular the ledger is never a source of media permissions.
+  db.exec(`CREATE TABLE IF NOT EXISTS feed_deliveries(
+    serial INTEGER PRIMARY KEY,display TEXT UNIQUE NOT NULL,owner TEXT NOT NULL,
+    at INTEGER NOT NULL,jobId TEXT NOT NULL,clipId TEXT NOT NULL,personal INTEGER NOT NULL,
+    exploration INTEGER,shown INTEGER NOT NULL DEFAULT 0,interacted INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS deliveries_by_owner ON feed_deliveries(owner,serial);
+    CREATE INDEX IF NOT EXISTS deliveries_by_job ON feed_deliveries(jobId);`);
+  const grant=db.prepare(`INSERT INTO feed_deliveries(display,owner,at,jobId,clipId,personal,exploration)
+    VALUES(?,?,?,?,?,?,?)`);
+  const getGrant=db.prepare(`SELECT at,jobId,clipId,personal,exploration,shown,interacted
+    FROM feed_deliveries WHERE display=? AND owner=? AND at>?`);
+  const markShown=db.prepare('UPDATE feed_deliveries SET shown=1 WHERE display=? AND owner=?');
+  const markAction=db.prepare('UPDATE feed_deliveries SET interacted=1 WHERE display=? AND owner=?');
+  const dropOld=db.prepare('DELETE FROM feed_deliveries WHERE serial<=?');
+  const trimOwner=db.prepare(`DELETE FROM feed_deliveries WHERE owner=? AND serial<=(
+    SELECT serial FROM feed_deliveries WHERE owner=? ORDER BY serial DESC LIMIT 1 OFFSET 4096)`);
+  function atomic(fn){
+    db.exec('SAVEPOINT delivery');
+    try{fn();db.exec('RELEASE delivery')}
+    catch(error){db.exec('ROLLBACK TO delivery; RELEASE delivery');throw error}
+  }
   function issue(owner,clips,personal=true){
+    if(!clips.length)return;
     const at=clock();
-    for(const clip of clips){
-      const display=randomBytes(18).toString('base64url');
-      if(issued.size>=32768)issued.delete(issued.keys().next().value);
-      const exploration=typeof clip.exploration==='boolean'?Number(clip.exploration):null;
-      issued.set(display,{owner,at,personal,jobId:clip.jobId,clipId:clip.id,interacted:0,exploration});
-      clip[personal?'display':'delivery']=display;
-    }
+    atomic(()=>{
+      let serial;
+      for(const clip of clips){
+        const display=randomBytes(18).toString('base64url');
+        const exploration=typeof clip.exploration==='boolean'?Number(clip.exploration):null;
+        serial=grant.run(display,owner,at,clip.jobId,clip.id,+personal,exploration).lastInsertRowid;
+        clip[personal?'display':'delivery']=display;
+      }
+      // Keep a bounded window even if garbage collection has not run yet.
+      if(serial>4096)trimOwner.run(owner,owner);
+      if(serial>262144)dropOld.run(serial-262144);
+    });
   }
   function lookup(owner,display){
-    const entry=issued.get(display);
-    return entry?.owner===owner&&entry.at>clock()-HOUR?entry:null;
+    return typeof display==='string'&&display.length===24?getGrant.get(display,owner,clock()-HOUR):null;
   }
   function authorized(owner,entry){
     const {jobId,clipId}=entry;
@@ -89,8 +116,10 @@ export function createEngagement(db,{viewerJob,load,clock=Date.now}){
     if(!entry)reject(410);
     if(entry.shown)return;
     const {key}=authorized(owner,entry);
-    insertShown.run(owner,entry.jobId,entry.clipId,key,clock());
-    entry.shown=true;
+    atomic(()=>{
+      markShown.run(display,owner);
+      insertShown.run(owner,entry.jobId,entry.clipId,key,clock());
+    });
   }
   function report(owner,body){
     const {display,visibleMs,activeMs,coveredMs,departed}=body;
@@ -112,11 +141,8 @@ export function createEngagement(db,{viewerJob,load,clock=Date.now}){
     if(!['select','deselect','dislike'].includes(type))return;
     const entry=lookup(owner,display);
     if(!entry||entry.jobId!==jobId||entry.clipId!==clipId)return;
-    entry.interacted=1;
+    markAction.run(display,owner);
     db.prepare('UPDATE feed_views SET interacted=1 WHERE owner=? AND display=?').run(owner,display);
-  }
-  function remove(condition){
-    for(const [id,entry] of issued)if(condition(entry))issued.delete(id);
   }
   return {
     issue,show,report,action,summary,
@@ -126,7 +152,7 @@ export function createEngagement(db,{viewerJob,load,clock=Date.now}){
     reset(owner){
       db.prepare('DELETE FROM feed_views WHERE owner=?').run(owner);
       db.prepare('DELETE FROM feed_shown WHERE owner=?').run(owner);
-      remove(entry=>entry.owner===owner);
+      db.prepare('DELETE FROM feed_deliveries WHERE owner=?').run(owner);
     },
     restore(owner,key){
       db.prepare('DELETE FROM feed_shown WHERE owner=? AND filmKey=?').run(owner,key);
@@ -134,13 +160,13 @@ export function createEngagement(db,{viewerJob,load,clock=Date.now}){
     drop(jobId){
       db.prepare('DELETE FROM feed_views WHERE jobId=?').run(jobId);
       db.prepare('DELETE FROM feed_shown WHERE jobId=?').run(jobId);
-      remove(entry=>entry.jobId===jobId);
+      db.prepare('DELETE FROM feed_deliveries WHERE jobId=?').run(jobId);
     },
     expire(){
       const now=clock();
       db.prepare('DELETE FROM feed_views WHERE at<=?').run(now-WEEK);
       db.prepare('DELETE FROM feed_shown WHERE at<=?').run(now-24*HOUR);
-      remove(entry=>entry.at<=now-HOUR);
+      db.prepare('DELETE FROM feed_deliveries WHERE at<=?').run(now-HOUR);
     }
   };
 }

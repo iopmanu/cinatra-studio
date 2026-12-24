@@ -228,3 +228,34 @@ test('invalid pages fail closed and leave the previous cursor usable',async t=>{
   state.after=()=>{};
   assert.deepEqual(ids(await next()),['moon:c02']);
 });
+
+test('deep concurrent sessions charge each shared prefix once, even as old tokens expire',async()=>{
+  const owners=40, count=1140, size=12;
+  // At the last continuation one copy per owner fits, two copies do not.
+  const page=createFeedPages({capacity:2*owners,perOwner:2,idBudget:owners*count});
+  const cursors=new Map();
+  const rows=Array.from({length:count},(_,i)=>({jobId:'demo',id:'c'+i}));
+  for(let start=0;start<count;start+=size){
+    await Promise.all(Array.from({length:owners},async(_,owner)=>{
+      const data=await page(owner,null,new URLSearchParams(query(cursors.get(owner),size)),async({excludedIds})=>{
+        assert.equal(excludedIds.length,start);
+        assert.equal(excludedIds.at(-1),start?'demo:c'+(start-1):undefined);
+        return {clips:rows.slice(start,start+size),page:{total:count,hasMore:start+size<count}};
+      });
+      cursors.set(owner,data.page.nextCursor);
+    }));
+  }
+  assert.ok([...cursors.values()].every(c=>c===null));
+});
+
+test('a retried page can fork after re-ranking without sharing new IDs with its sibling',async()=>{
+  const {get,state}=fixture({idBudget:5,capacity:3});
+  const key=(await get('limit=1')).page.nextCursor;
+  const first=await get(query(key,1));
+  state.reverse=true;
+  const retry=await get(query(key,1));
+  assert.notDeepEqual(ids(first),ids(retry));
+  const left=await get(query(first.page.nextCursor,48)),right=await get(query(retry.page.nextCursor,48));
+  assert.ok(ids(right).includes(ids(first)[0])&&!ids(left).includes(ids(first)[0]));
+  assert.ok(ids(left).includes(ids(retry)[0])&&!ids(right).includes(ids(retry)[0]));
+});

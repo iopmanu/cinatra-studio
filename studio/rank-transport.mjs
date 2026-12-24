@@ -91,6 +91,8 @@ export function createRankTransport(url, request = fetch, {
       if (!response.ok) {
         fault = response.status === 429 || response.status >= 500;
         await response.body?.cancel();
+        if(response.status===409&&path==='/v2/clips'&&payload?.index)
+          throw Object.assign(unavailable(),{indexChanged:true});
         throw unavailable();
       }
       const result = await readJson(response, 4 * 1024 * 1024);
@@ -99,6 +101,7 @@ export function createRankTransport(url, request = fetch, {
       validate(result);
       return result;
     } catch (error) {
+      if(error?.indexChanged)throw error;
       counts.failures++;
       if (error?.name === 'TimeoutError' || error?.name === 'AbortError') counts.timeouts++;
       if (fault && generation === gate.generation && ++gate.failures >= threshold) {
@@ -137,7 +140,7 @@ export function createRankTransport(url, request = fetch, {
         && engines.discovery === 'cinatra-core/discovery-v1'
         && engines.briefLexicon === 'cinatra-core/brief-lexicon-v1'
         && ['/v2/movies', '/v2/clips', '/v2/discovery', '/v2/draft', '/v2/brief-lexicon'].every(available);
-      return {ready, orderPreview: ready && data?.movies?.learned === true
+      return {ready, ...(data?.sceneIndex?.revision?{sceneIndex:data.sceneIndex}:{}), orderPreview: ready && data?.movies?.learned === true
         && engines.exampleProfiles === 'cinatra-core/example-profiles-v1'
         && available('/v2/example-profiles') && available('/v2/movies/learned')};
     } catch {

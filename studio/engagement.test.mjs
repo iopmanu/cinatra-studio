@@ -267,3 +267,44 @@ test('scoped delivery cannot create analytics and resetting invalidates stale gr
   assert.deepEqual(views.shown('me'),[]);
   assert.throws(()=>views.show('me',clip.delivery),{status:410});
 });
+
+test('offline receipts and reactions survive a restart, with live grants and the original clock',t=>{
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  let now=1700000000000, granted=true;
+  const open=()=>createEngagement(db,{clock:()=>now,
+    viewerJob:()=>granted?{id:'movie',status:'ready',sourceId:'12'}:null,
+    load:()=>({clips:[{id:'c01',start:0,end:8},{id:'c02',start:9,end:18}]})});
+  const delivered=[{jobId:'movie',id:'c01'},{jobId:'movie',id:'c02'}];
+  const service=open();
+  service.issue('viewer',delivered);
+  const {display}=delivered[0];
+  service.action('viewer',{display,type:'select',jobId:'movie',clipId:'c01'});
+  now+=1300;
+  const restarted=open();
+  assert.throws(()=>restarted.show('stranger',display),{status:410});
+  restarted.report('viewer',{display,visibleMs:1200,activeMs:600,coveredMs:500,departed:true});
+  assert.equal(restarted.summary('viewer').interacted,1);
+  assert.deepEqual(restarted.shown('viewer'),['movie:c01']);
+  granted=false;
+  assert.throws(()=>restarted.show('viewer',delivered[1].display),{status:404});
+  granted=true;
+  now+=3600000;
+  assert.throws(()=>open().show('viewer',delivered[1].display),{status:410});
+  restarted.expire();
+  assert.equal(db.prepare('SELECT count(*) n FROM feed_deliveries').get().n,0);
+});
+
+test('a fast scroller cannot push another viewer out of their delivery window',t=>{
+  const {views}=fixture(t);
+  const clip=()=>({jobId:'film',id:'c01'});
+  const other=clip(),old=clip(),fresh=clip();
+  views.issue('other',[other]);
+  views.issue('me',[old]);
+  for(let i=0;i<86;i++)views.issue('me',Array.from({length:48},clip));
+  views.issue('me',[fresh]);
+  assert.throws(()=>views.show('me',old.display),{status:410});
+  views.show('me',fresh.display);
+  views.show('other',other.display);
+  assert.deepEqual(views.shown('other'),['film:c01']);
+});

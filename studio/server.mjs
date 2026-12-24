@@ -53,7 +53,11 @@ for(const [id,meta] of samples){
 }
 function load(id) {
   if (!analyses.has(id)) {
-    if (analyses.size>=192) analyses.delete(analyses.keys().next().value);
+    // Index ordinals are bound to the original demo object, never a job name.
+    // Keep the immutable public set resident. Only dynamic analyses use FIFO.
+    if (analyses.size>=192) {
+      for(const key of analyses.keys())if(key!=='demo'&&!samples.has(key)){analyses.delete(key);break}
+    }
     analyses.set(id,JSON.parse(readFileSync(join(folder(id),'analysis.json'),'utf8')));
   }
   return analyses.get(id);
@@ -68,6 +72,10 @@ function demoMeta(){
 function examples(){
   const first=demoMeta();
   return new Map(first?[[first.id,first],...samples]:samples);
+}
+if(env.STUDIO_SCENE_SHARD==='1'){
+  client.mountLibrary([...examples().values()].filter(j=>!j.studioOnly),load);
+  await client.health();
 }
 const visibility=createVisibility(db,examples,{delayMs:Number(env.PUBLICATION_DELAY_MS||60000)});
 const {getJob,listJobs,viewerJob}=visibility;

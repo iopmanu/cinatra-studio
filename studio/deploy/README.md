@@ -121,3 +121,27 @@ sh verify.sh
 ```
 
 Проверка `--check-pipelines` проверяет граф, а совместимость весов с каталогом проверяется при запуске Java. Поле `movies.sequenceLoaded` закрытого маршрута `/health` подтверждает загрузку весов. Для возврата к исходной выдаче установите вес 0 и повторите запуск без `-f sequence.yaml`. Для восстановления состояния Studio см. [инструкцию по резервным копиям](../RELIABILITY.md).
+
+## Индекс сцен на Shard2
+
+Для неизменяемой публичной видеотеки можно один раз собрать векторы изображений, движения и текста в ContainerV2. Студия отправляет порядок разрешённых строк и передаёт новые загрузки отдельно. В сборку не входят пользовательские публикации, идентификаторы зрителей и история. В каждый момент времени студия по-прежнему проверяет видимость и права.
+
+Укажите абсолютные пути к исходным директориям. Для варианта без отдельного деморолика укажите `-` вторым аргументом экспортёра и смонтируйте пустую директорию как STUDIO_DEMO. Команды выполняются из `deploy` на хосте с Node 24 и JDK 26. Путь назначения должен быть новым.
+
+```sh
+export STUDIO_SHOWCASE=/srv/media/showcase STUDIO_DEMO=/srv/media/demo
+export CINATRA_RANKER_REPO=/srv/src/cinatra
+export CINATRA_SCENE_SHARD=/srv/indices/scenes-001
+mkdir -p "$(dirname "$CINATRA_SCENE_SHARD")"
+(cd "$CINATRA_RANKER_REPO" && mvn -pl services/clips -am package)
+node ../library/export-scenes.mjs "$STUDIO_SHOWCASE" "$STUDIO_DEMO" "$CINATRA_SCENE_SHARD.json"
+java --add-modules jdk.incubator.vector --enable-native-access=ALL-UNNAMED \
+  -jar "$CINATRA_RANKER_REPO/services/clips/target/clip-ranking.jar" \
+  --build-scene-shard "$CINATRA_SCENE_SHARD.json" "$CINATRA_SCENE_SHARD"
+# Только для публичных данных. Контейнер Java читает индекс с UID 1001.
+chmod -R a+rX "$CINATRA_SCENE_SHARD"
+docker compose -f compose.yaml -f scene-shard.yaml up -d --build
+curl -fsS "http://127.0.0.1:${STUDIO_PORT:-3000}/api/health"
+```
+
+Сравните `transport.indexedScenes` в ответе с `rows` экспортёра. Пока Java запускается или ревизии библиотеки различаются, поле равно нулю и студия использует полные признаки. Если индекс сменился между проверкой и запросом, Java отвечает 409 и студия повторяет запрос один раз с исходным набором видимых сцен. Повреждение локальных файлов приводит к отказу старта Java. Смена видеотеки требует новой директории и перезапуска обоих сервисов. Для отката запустите базовый Compose без этого дополнения с пересозданием контейнеров.

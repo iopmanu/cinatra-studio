@@ -18,4 +18,4 @@ COPY --from=build --chown=1001:1001 /src/services/clips/target/lib ./lib/
 USER 1001:1001
 HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=4 \
     CMD ["bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8791; printf 'GET /health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3; read -r status <&3; [[ $status == *' 200 '* ]]"]
-ENTRYPOINT ["java", "--add-modules", "jdk.incubator.vector", "-jar", "clip-ranking.jar"]
+ENTRYPOINT ["java", "--add-modules", "jdk.incubator.vector", "--enable-native-access=ALL-UNNAMED", "-jar", "clip-ranking.jar"]

@@ -1,3 +1,4 @@
+import {publicSnapshot,projectSelection} from './scene-index.mjs';
 import {createRankTransport} from './rank-transport.mjs';
 import {MAX_MOVIE_SIGNALS} from './catalog.mjs';
 import {MAX_PAGE,MAX_EXCLUSIONS} from './pages.mjs';
@@ -89,17 +90,33 @@ export function reviewSignals(c){
   if(topicSupport===undefined)return {quality:c.quality,appeal:c.appeal};
   return {quality:c.quality,review:{sustainedMotion,semanticChange,textureCoverage,clipSimilarity,topicSupport,audioDb}};
 }
+const originals=new WeakMap();
 export function candidate(job,c,mode) {
   const vector=key=>mode==='feed'?packedVector(c[key]):'';
-  return {id:job.id+':'+c.id,sourceId:job.id,movieId:job.source?.id||job.sourceId||null,
+  const row={id:job.id+':'+c.id,sourceId:job.id,movieId:job.source?.id||job.sourceId||null,
     ...(job.groupId?{groupId:job.groupId}:{}),
     genres:job.source?.genres??[],sourceScore:job.source?.score??.5,start:c.start,end:c.end,
     ...reviewSignals(c),image:vector('imageEmbedding'),
     video:vector('videoEmbedding'),text:vector('textEmbedding')};
+  if(job.demo&&mode==='feed')originals.set(row,c);
+  return row;
 }
 
 export function createRanker(url,request=fetch){
   const transport=createRankTransport(url,request);
+  let handle,active=false;
+  function mountLibrary(jobs,load){
+    handle=publicSnapshot(jobs,load,candidate).handle;
+    active=false;
+  }
+  async function health(){
+    const result=await transport.health();
+    active=!!handle&&result.ready&&result.sceneIndex?.revision===handle.revision&&result.sceneIndex?.size===handle.size;
+    return result;
+  }
+  function state(){
+    return {...transport.state(),...(handle?{indexedScenes:active?handle.size:0}:{})};
+  }
   function invoke(path,payload,validate){
     const engine={'/v2/movies':'cinatra-core/movies-v2','/v2/draft':'cinatra-core/draft-v1',
       [learnedPath]:'cinatra-core/movies-learned-v1','/v2/discovery':'cinatra-core/discovery-v1',
@@ -206,8 +223,10 @@ export function createRanker(url,request=fetch){
     if(page)requireReply(mode==='feed'&&Array.isArray(movieOrder));
     const window=page?scenePage(page):undefined;
     const visible=watches.filter(e=>pending.has(e.id)||references.has(e.id));
-    return invoke('/v2/clips',{mode,candidates,events,preferences,movieOrder,context,page:window,
-      ...(visible.length?{watches:visible}:{})},r=>{
+    const input={mode,candidates,events,preferences,movieOrder,context,page:window,
+      ...(visible.length?{watches:visible}:{})};
+    const selection=active&&mode==='feed'&&projectSelection(handle,candidates,originals);
+    const validate=r=>{
       if(movieOrder){
         requireReply(Array.isArray(r.slate?.sources)&&r.slate.sources.every(s=>
           typeof s.key==='string'&&typeof s.reason==='string')&&
@@ -218,7 +237,17 @@ export function createRanker(url,request=fetch){
       for(const m of r.items)requireReply(pending.delete(m.id)&&unit(m.score)
         &&Number.isFinite(m.affinity)&&Math.abs(m.affinity)<=1&&Number.isInteger(m.seen)&&m.seen>=0
         &&typeof m.reason==='string'&&typeof m.selected==='boolean'&&typeof m.disliked==='boolean');
-    });
+    };
+    if(selection){
+      try{return await invoke('/v2/clips',{...input,...selection},validate)}
+      catch(error){
+        if(!error.indexChanged)throw error;
+        // A replacement ranker may lack this exact export. Replay the same
+        // visibility snapshot inline once, with all grant checks still intact.
+        active=false;
+      }
+    }
+    return invoke('/v2/clips',input,validate);
   }
   async function draft(payload){
     return invoke('/v2/draft',payload,r=>{
@@ -260,5 +289,5 @@ export function createRanker(url,request=fetch){
     const {signals,ageSeconds,gapSeconds}=(await examples)[profile];
     return {signals:signals.map(({id,weight})=>({id,weight})),ageSeconds,gapSeconds};
   }
-  return {lexicon,exampleProfile,source,lookupMovies,movies,learned,scenes,draft,discover,health:transport.health,state:transport.state};
+  return {lexicon,exampleProfile,source,lookupMovies,movies,learned,scenes,draft,discover,health,state,mountLibrary};
 }
