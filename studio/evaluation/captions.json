@@ -1,0 +1,134 @@
+{
+  "initial": {
+    "films": 675,
+    "rankable": 436,
+    "tasks": 175,
+    "testedFilms": 158,
+    "checkedScores": 482,
+    "byGenre": {
+      "Action": {
+        "tasks": 86,
+        "plain": 38,
+        "profile": 78
+      },
+      "Sci-Fi": {
+        "tasks": 8,
+        "plain": 5,
+        "profile": 8
+      },
+      "Horror": {
+        "tasks": 10,
+        "plain": 1,
+        "profile": 9
+      },
+      "Romance": {
+        "tasks": 24,
+        "plain": 9,
+        "profile": 19
+      },
+      "Fantasy": {
+        "tasks": 8,
+        "plain": 2,
+        "profile": 8
+      },
+      "Crime": {
+        "tasks": 20,
+        "plain": 6,
+        "profile": 18
+      },
+      "War": {
+        "tasks": 11,
+        "plain": 2,
+        "profile": 10
+      },
+      "Comedy": {
+        "tasks": 4,
+        "plain": 1,
+        "profile": 4
+      },
+      "Western": {
+        "tasks": 3,
+        "plain": 2,
+        "profile": 2
+      },
+      "Mystery": {
+        "tasks": 1,
+        "plain": 0,
+        "profile": 1
+      }
+    },
+    "plain": 66,
+    "profile": 157,
+    "pairAccuracy": 0.93286,
+    "gain95": [
+      0.43429,
+      0.6
+    ]
+  },
+  "additional": {
+    "films": 2319,
+    "rankable": 1387,
+    "tasks": 308,
+    "testedFilms": 278,
+    "checkedScores": 616,
+    "byGenre": {
+      "Action": {
+        "tasks": 107,
+        "plain": 56,
+        "profile": 97
+      },
+      "Sci-Fi": {
+        "tasks": 16,
+        "plain": 5,
+        "profile": 14
+      },
+      "Horror": {
+        "tasks": 27,
+        "plain": 11,
+        "profile": 24
+      },
+      "Romance": {
+        "tasks": 75,
+        "plain": 34,
+        "profile": 72
+      },
+      "Fantasy": {
+        "tasks": 15,
+        "plain": 5,
+        "profile": 14
+      },
+      "Crime": {
+        "tasks": 44,
+        "plain": 19,
+        "profile": 44
+      },
+      "War": {
+        "tasks": 11,
+        "plain": 5,
+        "profile": 11
+      },
+      "Comedy": {
+        "tasks": 6,
+        "plain": 4,
+        "profile": 6
+      },
+      "Western": {
+        "tasks": 3,
+        "plain": 1,
+        "profile": 2
+      },
+      "Mystery": {
+        "tasks": 4,
+        "plain": 1,
+        "profile": 4
+      }
+    },
+    "plain": 141,
+    "profile": 288,
+    "pairAccuracy": 0.93506,
+    "gain95": [
+      0.41503,
+      0.54072
+    ]
+  }
+}
