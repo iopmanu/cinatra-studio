@@ -1,0 +1,38 @@
+{
+  "sha256": "531ffd6a4d5a298c5761772d2f6bc672f2e1e6f2ab57aa9917b23019e677304d",
+  "profiles": {
+    "new": {
+      "pages": 365,
+      "available": 3284,
+      "hidden": 1,
+      "visible": 3283,
+      "links": 10436,
+      "duplicates": 0,
+      "afterReload": 0
+    },
+    "fantasy": {
+      "pages": 365,
+      "available": 3284,
+      "hidden": 1,
+      "visible": 3283,
+      "links": 10436,
+      "duplicates": 0,
+      "afterReload": 0
+    },
+    "drama": {
+      "pages": 365,
+      "available": 3284,
+      "hidden": 1,
+      "visible": 3283,
+      "links": 10436,
+      "duplicates": 0,
+      "afterReload": 0
+    }
+  },
+  "comparison": {
+    "commonInFirstNine": 2,
+    "commonWithChoice": 3105,
+    "differentOrder": 2700,
+    "differentLead": 2347
+  }
+}

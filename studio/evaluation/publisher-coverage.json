@@ -1,0 +1,138 @@
+{
+  "archive": "e4a68655d7386b8f95f2f2424b2ff975dfdd15ffd59e0d864a14dca43e99d6ee",
+  "ratings": 32000204,
+  "before": {
+    "sha256": "347e5fd0493f2c67da8f7dda39b1e2d3b9f6225ea0fc912a52d32f9faa7a3d5a",
+    "all": {
+      "movies": 3178,
+      "multiple": 3022,
+      "atLeastThree": 2895,
+      "links": 9820,
+      "top": {
+        "100": {
+          "size": 100,
+          "covered": 85,
+          "atLeastThree": 72,
+          "ratingsShare": 0.86362
+        },
+        "250": {
+          "size": 250,
+          "covered": 211,
+          "atLeastThree": 182,
+          "ratingsShare": 0.85323
+        },
+        "500": {
+          "size": 500,
+          "covered": 386,
+          "atLeastThree": 332,
+          "ratingsShare": 0.80602
+        },
+        "1000": {
+          "size": 1000,
+          "covered": 735,
+          "atLeastThree": 636,
+          "ratingsShare": 0.77748
+        }
+      }
+    },
+    "recent": {
+      "movies": 151,
+      "multiple": 118,
+      "atLeastThree": 97,
+      "links": 938,
+      "top": {
+        "100": {
+          "size": 100,
+          "covered": 50,
+          "atLeastThree": 34,
+          "ratingsShare": 0.54442
+        },
+        "250": {
+          "size": 250,
+          "covered": 123,
+          "atLeastThree": 79,
+          "ratingsShare": 0.53343
+        },
+        "500": {
+          "size": 500,
+          "covered": 150,
+          "atLeastThree": 97,
+          "ratingsShare": 0.47357
+        },
+        "1000": {
+          "size": 1000,
+          "covered": 151,
+          "atLeastThree": 97,
+          "ratingsShare": 0.42672
+        }
+      }
+    }
+  },
+  "current": {
+    "sha256": "531ffd6a4d5a298c5761772d2f6bc672f2e1e6f2ab57aa9917b23019e677304d",
+    "all": {
+      "movies": 3284,
+      "multiple": 3107,
+      "atLeastThree": 2965,
+      "links": 10439,
+      "top": {
+        "100": {
+          "size": 100,
+          "covered": 86,
+          "atLeastThree": 72,
+          "ratingsShare": 0.87097
+        },
+        "250": {
+          "size": 250,
+          "covered": 213,
+          "atLeastThree": 183,
+          "ratingsShare": 0.86072
+        },
+        "500": {
+          "size": 500,
+          "covered": 390,
+          "atLeastThree": 335,
+          "ratingsShare": 0.81377
+        },
+        "1000": {
+          "size": 1000,
+          "covered": 748,
+          "atLeastThree": 648,
+          "ratingsShare": 0.78796
+        }
+      }
+    },
+    "recent": {
+      "movies": 226,
+      "multiple": 172,
+      "atLeastThree": 137,
+      "links": 1291,
+      "top": {
+        "100": {
+          "size": 100,
+          "covered": 60,
+          "atLeastThree": 39,
+          "ratingsShare": 0.62585
+        },
+        "250": {
+          "size": 250,
+          "covered": 141,
+          "atLeastThree": 88,
+          "ratingsShare": 0.60695
+        },
+        "500": {
+          "size": 500,
+          "covered": 225,
+          "atLeastThree": 137,
+          "ratingsShare": 0.56917
+        },
+        "1000": {
+          "size": 1000,
+          "covered": 226,
+          "atLeastThree": 137,
+          "ratingsShare": 0.51283
+        }
+      }
+    }
+  }
+}

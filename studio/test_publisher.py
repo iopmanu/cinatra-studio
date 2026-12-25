@@ -3,10 +3,26 @@
 import json
 import unittest
 
-from library.official.verify_scenes import RT, check_page, check_publisher, identity
+from library.official.verify_scenes import RT, check_page, check_publisher, identity, scene_heading
 
 
 class PublisherTest(unittest.TestCase):
+    def test_film_title_is_separate_from_the_type_of_publication(self):
+        film = "Interview with the Vampire: The Vampire Chronicles"
+        self.assertTrue(scene_heading("Interview With The Vampire 4K | Sunlight | Movie Clip | Studio", film))
+        self.assertTrue(scene_heading("A Film | Train Chase | Official Clip", "A Film"))
+        for title in (
+            "Interview with the Vampire | Cast Interview | Official Clip",
+            "Interview with the Vampire | Behind the Scenes | Official Clip",
+            "Interview with the Vampire | Official Trailer",
+            "Interview with the Vampire | Clip Compilation",
+            "Interview with the Vampire | Trailer | Movie Clip",
+            "Interview with the Actor | Official Clip",
+            "Interview with the Vampire | Cast Discussion",
+        ):
+            self.assertFalse(scene_heading(title, film), title)
+        self.assertFalse(scene_heading("Interview With The Vampire | Movie Clip", "Different film"))
+
     def setUp(self):
         self.item = dict(
             site="rt",
@@ -47,6 +63,22 @@ class PublisherTest(unittest.TestCase):
         for name, year in (("Soul, The", 2021), ("The Soul", 2020), ("Soul", 2018), ("", 2020)):
             with self.subTest(name=name, year=year), self.assertRaises(ValueError):
                 self.check(name, year)
+
+    def test_alternate_publication_title_requires_every_field(self):
+        title = "Soul (a.k.a. Soul 2020)"
+        entry = dict(catalog=title, publisher="Soul", slug="soul", entity="Q123", imdbId="tt0512345", year=2020)
+        args = self.item, self.record, {"123": (title, 2020)}, self.ids
+        check_publisher(*args, {"123": entry})
+        with self.assertRaises(ValueError):
+            check_publisher(*args)
+        for field, value in (
+            ("entity", "123"), ("imdbId", "tt6666666"), ("publisher", "Soul, The"),
+            ("slug", "another"), ("catalog", "Other"), ("year", 2019),
+        ):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                check_publisher(*args, {"123": {**entry, field: value}})
+        with self.assertRaises(ValueError):
+            check_publisher(self.item, {**self.record, "year": 2021}, *args[2:], {"123": entry})
 
     def test_rejects_wrong_ids_unsafe_sources_and_other_types(self):
         for item in (

@@ -103,6 +103,24 @@ def identity(title):
     return re.sub("[^a-z0-9]+","",text.replace("&","and").replace("+","plus"))
 
 
+def scene_heading(text, film):
+    """A title word alone is not a video type. Check all text outside
+    the catalogued film name and require an explicit clip marker when
+    the film name itself contains a reserved word.
+    """
+    if not NON_SCENE.search(text):
+        return True
+    heading, separator, rest = text.partition("|")
+    if not separator or not film or not re.search(r"\b(?:movie|official) clip\b", rest, re.I):
+        return False
+    base = re.sub(r"\s+(?:4K|HD)$", "", heading.strip(), flags=re.I)
+    name = film.split(":", 1)[0].strip()
+    return bool(
+        len(identity(name)) >= 8 and identity(base) == identity(name)
+        and not NON_SCENE.search(rest)
+    )
+
+
 def film_list(folder):
     result = {}
     for name in ("movies.csv","extras.csv"):
@@ -133,7 +151,7 @@ def check_page(item, evidence, source):
             and round(float(entries[0]["durationInSeconds"]))==evidence["durationSeconds"],"Unconfirmed clip")
 
 
-def check_publisher(item, evidence, films, ids):
+def check_publisher(item, evidence, films, ids, aliases=None):
     mid, vid = item["movieId"], item["videoId"]
     require(set(item)=={"site","movieId","videoId","slug","title","studio"} and item["site"]=="rt"
             and item["studio"]=="Rotten Tomatoes" and re.fullmatch("[a-z0-9_-]{1,120}",item["slug"])
@@ -145,8 +163,22 @@ def check_publisher(item, evidence, films, ids):
             and 20<=evidence["durationSeconds"]<=300, f"Missing evidence for {vid}")
     title,year = films[mid]
     match = CLIP.fullmatch(item["title"])
+    publisher = title
+    if identity(title) != identity(evidence["film"]):
+        # Different release names require a reviewed IMDb ↔ publication
+        # join. Never drop articles, subtitles or volume numbers by heuristic.
+        alias = (aliases or {}).get(mid, {})
+        publisher = alias.get("publisher", "")
+        require(
+            alias.get("catalog") == title and identity(publisher)
+            and alias.get("imdbId") == evidence["imdbId"]
+            and alias.get("slug") == item["slug"]
+            and alias.get("year") == year == evidence["year"]
+            and re.fullmatch("Q[1-9][0-9]*",alias.get("entity", "")),
+            f"Missing or mismatched title crosswalk for {vid}",
+        )
     require(match and not NON_SCENE.search(item["title"]) and 0<len(match[2].strip())<=140
-            and identity(title) and identity(title)==identity(match[1])==identity(evidence["film"])
+            and identity(title) and identity(publisher)==identity(match[1])==identity(evidence["film"])
             and abs(evidence["year"]-year)<=1 and evidence["imdbId"]=="tt"+ids[mid]["imdbId"]
             and re.fullmatch("tt[0-9]{5,10}",evidence["imdbId"]), f"Invalid film or type for {vid}")
 
@@ -174,7 +206,10 @@ def main():
                 and not re.search(r"[<>\x00-\x1f]", t) for t in names.values()), "Invalid display title")
     with args.links.open(encoding="utf-8-sig", newline="") as fp:
         ids = {r["movieId"]: r for r in csv.DictReader(fp)}
-    films = film_list(args.links.parent) if any(x.get("site")=="rt" for x in items) else {}
+    films = film_list(args.links.parent)
+    aliases = json.loads((ROOT / "publisher-names.json").read_text(encoding="utf-8"))
+    require(set(aliases) <= {x["movieId"] for x in items if x.get("site") == "rt"},
+            "Unreferenced publication title")
     seen = set()
     counts = Counter()
     for x, y in zip(items, evidence, strict=True):
@@ -182,7 +217,7 @@ def main():
         if args.movie and mid not in args.movie:
             continue
         if x.get("site")=="rt":
-            check_publisher(x,y,films,ids)
+            check_publisher(x,y,films,ids,aliases)
             require(vid not in seen,f"Duplicate scene {vid}")
             if args.origin:
                 check_page(x,y,get_metadata(y["url"]))
@@ -194,7 +229,7 @@ def main():
         seen.add(vid)
         require(set(x) == {"movieId", "videoId", "studio", "title"}
                 and x["studio"].strip() and x["title"].strip()
-                and not NON_SCENE.search(x["title"]), f"Invalid title or record for {vid}")
+                and scene_heading(x["title"], films.get(mid, ("",))[0]), f"Invalid title or record for {vid}")
         check_source(x, y, ids[mid], pairs)
         require(re.fullmatch(r"UC[\w-]{22}", y["channelId"], re.ASCII)
                 and y["channelUrl"].startswith("https://www.youtube.com/")

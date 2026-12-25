@@ -65,10 +65,24 @@ with sync_playwright() as p:
     button.press("Enter")
     expect(tab.locator(".official-list")).to_be_visible()
     assert not tab.locator(".other-scenes").count() and "movie=" + source in tab.url
-    release = tab.locator(".official-list a")
-    assert release.count() > 0
-    for url in release.evaluate_all("items => items.map(x => x.href)"):
-        assert url.startswith(("https://www.youtube.com/watch?v=", "https://www.rottentomatoes.com/m/"))
+    # A recommendation can carry two links. Only the first leaves Studio.
+    scenes = ctx.request.get(base + "/api/movies/" + source + "/clips").json()["official"]
+    assert scenes
+    expected = []
+    for scene in scenes:
+        video = scene["videoId"]
+        origin = (
+            "https://www.rottentomatoes.com/m/" + scene["slug"] + "/videos/"
+            if scene.get("site") == "rt"
+            else "https://www.youtube.com/watch?v="
+        )
+        expected.append((origin + video, "_blank", "official-release"))
+        if scene.get("related"):
+            expected.append((base + "/find.html?scope=cinema&reference=" + video, "", "related-scenes"))
+    links_in_list = tab.locator(".official-list a").evaluate_all(
+        "items => items.map(a => [a.href, a.target, a.className])"
+    )
+    assert list(map(tuple, links_in_list)) == expected
     tab.click("#backToMovie")
     expect(button).to_be_focused()
     assert "movie=" + movie in tab.url and profile(ctx) == []

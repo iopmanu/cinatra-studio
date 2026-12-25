@@ -52,6 +52,17 @@ def caption(title, studio, movie):
         .replace("—", "-")
     )
     text = re.sub(r"\s+", " ", text)
+    # Numbered publisher cuts have a known order. Extract the action before
+    # erasing dates or part numbers, so alternate film names and sequel numbers
+    # cannot outrank a real caption. Retain the original title in the directory.
+    for pattern in (
+        r"\(\d{1,2}/\d{1,2}\) (?:Movie )?Clip - (.+?) \((?:19|20)\d\d\)(?: HD| 4K|\s*\| Movieclips)?$",
+        r"\((?:19|20)\d\d\) - (.+?) Scene \(\d{1,2}/\d{1,2}\)(?:\s*\| Movieclips)?$",
+    ):
+        match = re.search(pattern, text, flags=re.I)
+        if match:
+            text = match.group(1).strip()
+            break
     # Normalize publisher boilerplate, leaving the original official title intact in the directory.
     text = re.sub(
         r"\((?:19|20)\d\d(?: Movie)?\)|\(\d{1,2}/\d{1,2}\)|\[?\b(?:1080p|4K|HD|UHD|HDR|remastered)\b\]?",

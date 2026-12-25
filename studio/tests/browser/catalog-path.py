@@ -49,7 +49,7 @@ with sync_playwright() as pw:
     expect(page.locator("#allTotal")).to_have_text("87 980")
     references = json.loads((Path(__file__).resolve().parents[2] / "library/official-scenes.json").read_text())
     count = len({r["movieId"] for r in references})
-    assert count >= 3178
+    assert count >= 3284
     expect(page.locator("#officialTotal")).to_have_text(f"{count:,}".replace(",", " "))
     expect(page.locator("#onlyClips")).to_contain_text("В плеере")
     expect(page.locator("#official")).to_contain_text("По ссылке")
