@@ -1,0 +1,112 @@
+{
+  "directory": {
+    "cards": 87980,
+    "pages": 1467,
+    "raw_keys": 87989,
+    "unique_keys": 87989,
+    "official": 3284,
+    "local": 77,
+    "available_in_both": 3,
+    "any_video": 3358,
+    "metadata_only": 84622,
+    "references": 10439,
+    "recent": 7984,
+    "recent_with_links": 226,
+    "recent_references": 1291
+  },
+  "timings": {
+    "clients": 12,
+    "requests": 84622,
+    "elapsedSec": 272.41,
+    "rps": 310.6,
+    "p50": 35.5,
+    "p95": 64.4,
+    "p99": 84.8
+  },
+  "periodOnly": {
+    "cards": 3971,
+    "full": 3971,
+    "distinct": 2896,
+    "distinctSets": 3874,
+    "mostCommonSet": 5,
+    "meanYearGap": 0.742
+  },
+  "otherOnly": {
+    "cards": 541,
+    "full": 541,
+    "distinct": 1121,
+    "distinctSets": 539,
+    "missingYear": 363,
+    "noRoute": 0
+  },
+  "all": {
+    "seeds": 84622,
+    "filled": 80110,
+    "empty": 4512,
+    "distinct": 3280,
+    "mostCommon": 2852,
+    "slots": 240330,
+    "noSharedGenre": 243,
+    "effectiveTitles": 1800.5,
+    "maxShareOfCards": 0.0337,
+    "partial": 0,
+    "distinctSets": 67906,
+    "mostCommonSet": 221
+  },
+  "withGenres": {
+    "seeds": 80076,
+    "filled": 80076,
+    "empty": 0,
+    "distinct": 3280,
+    "mostCommon": 2852,
+    "slots": 240228,
+    "noSharedGenre": 141,
+    "effectiveTitles": 1800.94,
+    "maxShareOfCards": 0.03562,
+    "partial": 0,
+    "distinctSets": 67876,
+    "mostCommonSet": 221
+  },
+  "noGenre": {
+    "seeds": 4546,
+    "filled": 34,
+    "empty": 4512,
+    "distinct": 66,
+    "mostCommon": 10,
+    "slots": 102,
+    "noSharedGenre": 102,
+    "effectiveTitles": 52.87,
+    "maxShareOfCards": 0.0022,
+    "partial": 0,
+    "distinctSets": 34,
+    "mostCommonSet": 1
+  },
+  "documentaryOnly": {
+    "seeds": 8468,
+    "filled": 8468,
+    "empty": 0,
+    "distinct": 86,
+    "mostCommon": 2787,
+    "slots": 25404,
+    "noSharedGenre": 79,
+    "effectiveTitles": 14.59,
+    "maxShareOfCards": 0.32912,
+    "partial": 0,
+    "distinctSets": 631,
+    "mostCommonSet": 214
+  },
+  "extendedSince2020": {
+    "seeds": 7758,
+    "filled": 7573,
+    "empty": 185,
+    "distinct": 2602,
+    "mostCommon": 911,
+    "slots": 22719,
+    "noSharedGenre": 3,
+    "effectiveTitles": 941.99,
+    "maxShareOfCards": 0.11743,
+    "partial": 0,
+    "distinctSets": 6477,
+    "mostCommonSet": 76
+  }
+}

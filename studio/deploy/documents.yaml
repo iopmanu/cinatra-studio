@@ -1,0 +1,20 @@
+# Mount the same public, sealed index in the two processes. The search program
+# also works in lexical mode with --lexical and no text model.
+x-documents: &documents
+  type: bind
+  source: ${CINATRA_DOCUMENT_SHARD:?Set CINATRA_DOCUMENT_SHARD to the compiled directory}
+  target: /public-documents
+  read_only: true
+  bind:
+    create_host_path: false
+services:
+  ranker:
+    environment:
+      CINATRA_DOCUMENT_SHARD: /public-documents
+    volumes:
+      - *documents
+  web:
+    environment:
+      CINATRA_DOCUMENT_SHARD: /public-documents
+    volumes:
+      - *documents

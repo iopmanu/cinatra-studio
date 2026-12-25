@@ -1,0 +1,67 @@
+#reviewTools,#reviewNotice,#contextNavigation,#contextFooter,#declineReasons,.review-buttons {
+  display:flex; align-items:center; flex-wrap:wrap; gap:6px 15px
+}
+#reviewTools,#reviewNotice { margin:0 0 8px; color:var(--muted) }
+#reviewTools { border-block:1px solid var(--rim); padding-block:5px; scroll-margin-top:10px }
+#reviewTools #reviewAdvance { width:34px; color:var(--lime); background:var(--muted-lime); border-radius:8px }
+#reviewTools #reviewAdvance svg { display:block; width:18px; height:18px }
+#reviewTools #reviewAdvance:disabled { background:var(--panel); color:var(--muted) }
+#reviewTools button,#restoreDecision { min-height:36px; gap:6px; font-size:13px }
+#reviewTools svg { width:15px; height:15px }
+#reviewTools button:not(:disabled):hover,#restoreDecision:hover { color:var(--lime) }
+#reviewTools #reviewOpen { margin-left:auto; color:var(--light); font-variant-numeric:tabular-nums }
+#reviewNotice { justify-content:space-between; background:#302821; border-radius:9px; padding:3px 12px; font-size:13px }
+#restoreDecision { color:var(--light) }
+.copy .skip-reason,#reviewNotice span,.decision[data-status=declined] .decision-label { color:#f4c5a0 }
+.copy .skip-reason { overflow:hidden; text-overflow:ellipsis }
+.skipped .thumb { opacity:.65 }
+#timeline button.skipped:not([aria-current=true])::before { background:#956e59 }
+#viewContext { max-width:min(93vw,780px) }
+#viewContext .sub,#reviewSheet .dialog-heading .sub { margin:0 0 6px; overflow-wrap:anywhere }
+#contextWindow,#declineScene { overflow-wrap:anywhere; margin-bottom:14px }
+#viewContext #contextMessage { margin:12px 0 }
+#contextFrame { max-height:48svh; margin:auto }
+#contextFrame video { width:100%; height:100%; object-fit:contain }
+#contextNavigation,#contextFooter,.review-buttons { justify-content:space-between; margin-top:12px }
+#contextTime { font-size:13px; color:var(--muted) }
+#contextFooter .primary { margin-left:auto }
+#declineReasons { gap:8px; margin:16px 0 }
+#reviewSheet { max-width:min(93vw,710px) }
+#reviewCounts,.decision-label { font-variant-numeric:tabular-nums }
+#reviewList { max-height:40svh; overflow:auto; overscroll-behavior:contain; scrollbar-color:#474b50 transparent }
+.decision {
+  display:grid; grid-template-columns:28px 84px 1fr auto; padding:10px 6px; width:100%; gap:12px;
+  text-align:left; border-top:1px solid var(--rim); outline-offset:-2px; font-weight:400
+}
+.decision:hover { background:#22262c }
+.decision img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:6px }
+.decision-info { min-width:0 }
+.decision-info b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-bottom:4px }
+.decision-info small { font-size:12px }
+.decision-label { color:var(--muted); font-size:13px }
+.decision[data-status=selected] .decision-label,#reviewNone[aria-pressed=true] { color:var(--lime) }
+.review-buttons { gap:8px }
+@media(max-width:615px) {
+  #reviewTools { column-gap:10px }
+  #reviewTools button,#reviewTools #reviewOpen { font-size:12px; gap:4px }
+  #reviewSheet { padding:14px }
+  #reviewCounts { font-size:14px }
+  #reviewList { max-height:35svh }
+  .decision { grid-template-columns:22px minmax(48px,17%) 1fr; gap:4px 7px; padding:9px 0 }
+  .decision>small,.decision img { grid-row:span 2 }
+  .decision-label { grid-column:3; font-size:12px }
+  .decision-info small { font-size:11px }
+  .review-buttons .button { flex:auto; padding:8px; font-size:13px }
+  #reviewNone { order:1; width:100%; min-height:32px }
+  #declineReasons button { padding:8px 10px; font-size:13px }
+}
+@media(max-width:410px) {
+  #reviewTools svg { display:none }
+  #reviewTools { gap:2px 8px; justify-content:space-between }
+  #reviewTools #reviewOpen { margin-left:0 }
+  #reviewTools #reviewAdvance { width:28px }
+}
+@media(max-width:360px) {
+  #reviewTools button,#reviewTools #reviewOpen { font-size:11px }
+  #reviewTools { column-gap:4px }
+}

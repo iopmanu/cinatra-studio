@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080808">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="x-dns-prefetch-control" content="off">
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="preload" as="font" type="font/woff2" href="/onest.woff2" crossorigin>
+  <script defer src="/shell.js"></script>
+  <title>CINATRA · Лента сцен</title>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./taste.css">
+  <script src="./app.js" type="module"></script>
+  <link rel="stylesheet" href="/shell.css">
+  <link rel="modulepreload" href="/genres.js">
+  <link rel="modulepreload" href="/movies/covers.js">
+  <link rel="modulepreload" href="/feed/movie-activity.js">
+  <link rel="modulepreload" href="/feed/engagement.js">
+  <link rel="modulepreload" href="/feed/delivery.js">
+  <link rel="modulepreload" href="/feed/media.js">
+  <link rel="modulepreload" href="/feed/taste.js">
+  <link rel="modulepreload" href="/feed/movie-suggestions.js">
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16m10-16v16M3 9h4m10 0h4M3 15h4m10 0h4M7 12h10"/></symbol>
+    <symbol id="studio" viewBox="0 0 24 24"><path d="M3 6h3m4 0h11M3 18h11m4 0h3M3 12h8m4 0h6"/><circle cx="8" cy="6" r="2"/><circle cx="13" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="m10 4 2 6 6 2-6 2-2 6-2-6-6-2 6-2Zm9-2v5m-2.5-2.5h5M19 17v4m-2-2h4"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  </svg>
+  <header class="global" data-view="feed"></header>
+  <div class="player-bar">
+    <a class="to-overview" href="/feed/"><svg aria-hidden="true"><use href="#arrow"/></svg>Для вас</a>
+    <strong>В плеере</strong>
+      <div class="feed-info">
+        <span class="feed-size" hidden></span>
+        <div id="pagination" hidden>
+          <span id="pageStatus" role="status" aria-live="polite" aria-atomic="true"></span>
+          <button id="loadMore" aria-controls="feed" aria-describedby="pageStatus">Загрузить ещё</button>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="stats" disabled aria-label="Моя статистика ленты" title="Моя статистика ленты" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M6 16v-5m6 5V4m6 12V8"/></svg>
+          <span>Статистика</span>
+        </button>
+        <button id="history" disabled title="История клипов" aria-label="История клипов" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24"><path d="M3 9a9 9 0 1 1 1 8M3 3v6h6m3-2v5l3 2"/></svg>
+          <span>История</span>
+        </button>
+        <button id="refresh" disabled aria-label="Обновить ленту">
+          <svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 0 1 17-2m0-5v6h-6m7 5A9 9 0 0 1 4 16m0 5v-6h6"/></svg>
+          <span>Обновить<span> ленту</span></span>
+        </button>
+      </div>
+  </div>
+  <main id="feed" aria-label="Лента сцен" tabindex="0" aria-busy="true"></main>
+  <section id="empty" role="status">
+    <span class="spin"></span>
+    <h1>Открываем ленту…</h1>
+    <p></p>
+    <div hidden>
+      <button id="restore-empty" hidden></button>
+      <button id="retry">Повторить</button>
+      <a id="fallback" href="/movies/">В каталог</a>
+    </div>
+    <a id="empty-taste" href="/feed/?play=1" hidden>Вернуться к обычной ленте</a>
+    <button id="empty-funnel" class="open-funnel" aria-haspopup="dialog" hidden>Как выбрали клипы</button>
+  </section>
+  <nav aria-label="Перелистывание сцен" hidden>
+    <a class="studio mobile-link" href="/"><svg><use href="#studio"/></svg>В студию</a>
+    <span class="feed-size" hidden></span>
+    <div class="steps">
+      <button id="prev" aria-label="Предыдущая сцена" title="Предыдущая сцена (↑)">
+        <svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg>
+      </button>
+      <button id="next" aria-label="Следующая сцена" title="Следующая сцена (↓)">
+        <svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg>
+      </button>
+    </div>
+  </nav>
+  <template id="card-template">
+    <article class="card">
+      <img class="ambient-bg" alt="" hidden>
+      <div class="scene">
+        <div class="eyebrow">
+          <span class="counter"></span>
+          <span class="change"></span>
+          <span class="seen" hidden title="Уже смотрели">
+            <svg viewBox="0 0 24 24"><path d="M2 12c5-10 15-10 20 0-5 10-15 10-20 0Z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>Просмотрено</span>
+          </span>
+          <span class="time"></span>
+        </div>
+        <div class="video-wrap">
+          <video class="video" playsinline preload="none"></video>
+          <button class="play-overlay" aria-label="Смотреть сцену">
+            <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7Z" fill="currentColor"/></svg>
+          </button>
+          <p class="unavailable" role="alert" hidden>Эта сцена недоступна. Обновите ленту или перейдите к следующей.</p>
+        </div>
+        <section class="meta" aria-label="О сцене">
+          <div class="source"><svg><use href="#film"/></svg><span></span></div>
+          <h2></h2>
+          <p class="caption"></p>
+          <div class="reactions" role="group" aria-label="Как изменить рекомендации">
+            <button class="interest" aria-pressed="false">
+              <svg viewBox="0 0 24 24"><path d="M12 21 3.5 12C-2 5 6 0 12 6c6-6 14-1 8.5 6Z"/></svg>
+              Интересно
+            </button>
+            <button class="dislike" title="Скрыть все клипы фильма на 7 дней" aria-describedby="hide-hint">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>
+              Меньше такого
+            </button>
+          </div>
+          <div class="explanation">
+            <details>
+              <summary><svg><use href="#spark"/></svg>Почему в ленте
+                <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </summary>
+              <div class="why"></div>
+            </details>
+            <button class="open-funnel" aria-haspopup="dialog" hidden>Как выбрали
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M6 12h12m-9 6h6"/></svg>
+            </button>
+            <p class="context"></p>
+          </div>
+          <div class="links">
+            <a class="studio" href="/"><svg><use href="#studio"/></svg>В студию</a>
+            <a class="popular similar" href="/find.html" title="Похожие кадры из других фильмов">Похожие сцены</a>
+            <a class="scope" href="/feed/?play=1"><span></span><svg><use href="#arrow"/></svg></a>
+          </div>
+        </section>
+        <p class="credit" hidden></p>
+      </div>
+    </article>
+  </template>
+  <span hidden id="hide-hint">Скрыть все клипы этого фильма на 7 дней. Отменить можно в истории.</span>
+  <dialog id="taste-dialog" aria-labelledby="taste-title">
+    <div class="funnel-head">
+      <h2 id="taste-title">Мой вкус</h2>
+      <button id="close-taste" aria-label="Закрыть настройку" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M6 18 18 6"/></svg>
+      </button>
+    </div>
+    <section id="taste-picker" aria-label="Оценить фильмы"></section>
+    <section class="taste-mode" aria-labelledby="taste-heading">
+      <h3 id="taste-heading">Любимые жанры</h3>
+      <p id="taste-status"></p>
+      <p>Если у трёх последних понравившихся фильмов есть общий жанр, можно чаще показывать его в ленте.</p>
+      <div class="dialog-actions">
+        <a href="/movies/">Все оценки</a>
+        <a id="apply-taste" href="/feed/?taste=genres">Больше любимых жанров</a>
+      </div>
+    </section>
+  </dialog>
+  <dialog id="stats-dialog" aria-labelledby="stats-title">
+    <div class="funnel-head">
+      <h2 id="stats-title">Моя лента</h2>
+      <button id="close-stats" aria-label="Закрыть статистику" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M6 18 18 6"/></svg>
+      </button>
+    </div>
+    <p class="stats-period">За 7 дней · Только в этом браузере</p>
+    <p id="stats-scope" hidden>Здесь учитываются только показы в <a href="/feed/?play=1"><u>ленте плеера</u></a>. Просмотры на странице фильма в эту сводку не входят.</p>
+    <p id="stats-status" role="status"></p>
+    <div id="stats-content" hidden>
+      <div class="stats-primary">
+        <div><strong id="stats-active"></strong><span>Время просмотра</span></div>
+        <div><strong id="stats-coverage"></strong><span>В среднем просмотрено</span></div>
+      </div>
+      <dl id="stats-rows"></dl>
+      <table id="stats-segments" aria-describedby="stats-basis">
+        <thead>
+          <tr><th scope="col">Подборка</th><th scope="col">Показы</th><th scope="col">Запуски</th><th scope="col">Досмотры</th></tr>
+        </thead>
+        <tbody>
+          <tr data-segment="exploration"><th scope="row">Открытия</th><td></td><td></td><td></td></tr>
+          <tr data-segment="other"><th scope="row">Остальная лента</th><td></td><td></td><td></td></tr>
+        </tbody>
+      </table>
+      <p id="stats-basis">Доля досмотров считается от запусков. Прочерк означает, что запусков пока нет.</p>
+      <p id="stats-unclassified" hidden>Показы без данных о подборке учтены только в общей сводке.</p>
+    </div>
+    <details id="stats-help">
+      <summary>Как считаем <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <p>Для статистики показ засчитывается один раз на карточку, когда видно хотя бы 60% видео в течение секунды. Учитываем только общую ленту.</p>
+      <p>Чтобы избежать повторов, даже быстро пролистанная сцена на сутки исчезает из обновлённой ленты. На статистику такой переход сам по себе не влияет.</p>
+      <p>Время идёт при воспроизведении на активной вкладке. Прокрутка, перемотка и паузы исключаются. Средняя доля считается по запущенным сценам, повторы одного участка долю не увеличивают.</p>
+      <p>Ранний пропуск — переход к другой сцене после запуска, если просмотрено меньше 2 секунд и меньше четверти сцены. Досмотр начинается с 90%. Реакции включают «Интересно», снятие отметки и «Меньше такого».</p>
+      <p>Храним данные до 7 дней. Сброс в разделе «История» удаляет и эту статистику.</p>
+    </details>
+  </dialog>
+  <dialog id="history-dialog" aria-labelledby="privacy-title">
+    <h2 id="privacy-title">История клипов</h2>
+    <section id="hidden-films" aria-labelledby="hidden-title">
+      <h3 id="hidden-title">Скрытые фильмы</h3>
+      <p>«Меньше такого» и «Не моё» скрывают все клипы фильма на 7 дней. Здесь можно вернуть фильм или снять оценку.</p>
+      <ul id="hidden-list"></ul>
+      <p id="nothing-hidden">Вы пока не скрывали фильмы.</p>
+    </section>
+    <details id="history-details">
+      <summary>Как меняется лента <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <p id="history-count"></p>
+      <p>После обновления ленты показанные сцены не повторяются 24 часа. В карточке фильма и в студии они по-прежнему доступны.</p>
+      <p>Просмотры, досмотры, отметки «Интересно» и оценки в каталоге влияют на порядок сцен. Если запустить сцену и быстро пролистнуть её, это может считаться ранним пропуском. Нажмите «Обновить ленту», чтобы пересчитать порядок.</p>
+      <p>Сервер хранит действия этого браузера до семи дней.</p>
+    </details>
+    <p class="notice">Сброс очистит историю клипов, статистику ленты и отметки «Меньше такого». Фильмы с оценкой «Не моё» останутся скрыты.</p>
+    <div class="dialog-actions">
+      <button id="reset">Сбросить историю</button>
+      <button id="close" autofocus>Закрыть</button>
+    </div>
+  </dialog>
+  <dialog id="funnel" aria-labelledby="funnel-title">
+    <div class="funnel-head">
+      <h2 id="funnel-title">Как выбрали клипы</h2>
+      <button id="close-funnel" aria-label="Закрыть" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+      </button>
+    </div>
+    <p id="funnel-intro"></p>
+    <div class="funnel-steps" hidden>
+      <section id="catalog-stage" aria-labelledby="catalog-stage-title">
+        <h3 id="catalog-stage-title">Фильмы MovieLens</h3>
+        <ol id="catalog-counts"></ol>
+        <details id="channel-details">
+          <summary>Как нашли фильмы
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <ul id="channel-counts"></ul>
+          <p>Один фильм может попасть в несколько групп.</p>
+        </details>
+        <p>Фильмы с доступными клипами оцениваем и отдельно. Так в ленту может попасть фильм с любой позиции в каталоге.</p>
+      </section>
+      <section id="clip-stage" aria-labelledby="clip-stage-title">
+        <h3 id="clip-stage-title">Сцены для ленты</h3>
+        <p id="available-clips"></p>
+        <p id="loaded-clips"></p>
+        <ol id="clip-counts"></ol>
+        <details id="score-details">
+          <summary>Что влияет на место
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <p>Выше ставим непросмотренные сцены. Фильмы с вашей отрицательной оценкой идут ниже. Для начала ленты сравниваем сцены одного приоритета по трём оценкам.</p>
+          <ul>
+            <li>Сама сцена <b>50%</b></li>
+            <li>Фильм <b>35%</b></li>
+            <li>Средняя оценка лучших сцен фильма <b>15%</b></li>
+          </ul>
+          <p>Часть мест в ленте отводим под «Открытия» — сцены из фильмов, которые вам недавно не показывали. Поэтому «Открытие» может опередить сцену с более высокой оценкой.</p>
+        </details>
+        <p id="selection-note"></p>
+      </section>
+    </div>
+    <p id="funnel-stale" hidden>Числа относятся к последнему обновлению. Обновите ленту, чтобы учесть новые действия.</p>
+  </dialog>
+  <div id="toast" hidden>
+    <span id="toast-message" role="status" aria-live="polite" aria-atomic="true"></span>
+    <button id="undo" hidden>Отменить</button>
+  </div>
+  <noscript>Для просмотра коротких видео включите JavaScript.</noscript>
+</body>
+</html>

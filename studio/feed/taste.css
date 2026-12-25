@@ -1,0 +1,132 @@
+/* Fast movie preferences. The hidden selection survives a change of query. */
+#taste-dialog { width: min(94vw, 608px); max-height: 91dvh; overscroll-behavior: contain }
+#taste-picker p { margin: 12px 0 14px }
+#pick-size { display:block; font-size:13px; font-weight:600; color:var(--muted); margin:0 0 5px }
+#pick-search {
+  display: block; width: 100%; border: 1px solid var(--rim); background: var(--bg);
+  color: var(--light); font: inherit; font-size: 16px; border-radius: 10px; padding: 10px 12px;
+}
+#pick-search::placeholder { color: var(--muted) }
+#pick-options {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 9px; margin: 13px 0 0;
+}
+#pick-options button {
+  display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--rim);
+  position: relative; border-radius: 12px; padding: 0 0 8px; gap: 0; text-align: left;
+  justify-content: stretch; align-content: start; font-size: 14px; min-width: 0;
+}
+#pick-options button > span { display: block; height: clamp(48px,8.5dvh,85px); overflow: hidden; border-radius: 11px 11px 0 0 }
+#pick-options .art { width: 100%; height: 100%; display: block; fill: initial; stroke: none }
+#pick-options b, #pick-options small { margin: 0 9px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
+#pick-options b {
+  margin-top: 7px; font-weight: 600; white-space: normal; line-height: 1.24; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+#pick-options small { color: var(--muted); font-weight: 400; font-size: 12px }
+#pick-options button[aria-pressed=true] { border-color: var(--lime); box-shadow: inset 0 0 0 1px var(--lime) }
+#pick-options button[aria-pressed=true]::after {
+  content: '✓'; display: grid; place-items: center; background: var(--lime); color: var(--bg);
+  position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%;
+}
+#pick-info { margin: 12px 0 0; color: var(--muted); font-size: 13px }
+#pick-chosen:not(:empty) { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px }
+#pick-chosen button { color: var(--lime); font-size: 13px; padding: 6px 10px; min-height: 34px; border-radius: 18px; overflow-wrap: anywhere }
+.picker-actions {
+  display: flex; gap: 8px; justify-content: space-between; align-items: center;
+  position: sticky; bottom: -1px; padding-block: 9px; background: var(--panel);
+  box-shadow: 0 -7px 9px -4px var(--panel);
+}
+#pick-save { margin-left: auto; background: var(--lime); color: var(--bg) }
+#pick-save:enabled:hover { background: #e1ffa8 }
+@media(max-width: 510px) {
+  #taste-dialog { padding: 16px }
+  #pick-options { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  #taste-picker p { font-size: 14px }
+  #pick-options button > span { height: clamp(28px, 5dvh, 42px) }
+  #pick-options b { font-size: 13px }
+  .picker-actions button { padding: 8px; font-size: 13px }
+  #pick-search::placeholder { font-size: 14px }
+}
+
+.catalog-taste { --panel:var(--pane); --rim:var(--edge); --muted:var(--sub); --light:var(--text) }
+.catalog-taste #taste-picker p { color:var(--sub) }
+.catalog-taste #close-taste { padding:0; width:40px; height:40px; border-radius:50% }
+.catalog-taste #taste-picker button { background:#23262b; color:var(--light); font-weight:550; border:1px solid var(--rim) }
+.catalog-taste #taste-picker button:enabled:hover { background:#30343a; border-color:#ffffff4a }
+.catalog-taste #taste-picker .picker-actions button { min-height:42px; border-radius:10px; padding-inline:12px; font-size:14px }
+.catalog-taste #taste-picker #pick-save { background:var(--lime); color:var(--bg) }
+.catalog-taste #taste-picker #pick-chosen button { color:var(--lime) }
+.catalog-taste #taste-picker button[aria-pressed=true] { border-color:var(--lime) }
+.catalog-taste #taste-picker #pick-options button { gap:0 }
+#taste-picker .picker-actions { z-index:2 }
+#pick-preview {
+  margin-top:10px; padding:13px; border-radius:14px; border:1px solid var(--rim);
+  background:var(--bg); color:var(--muted); font-size:13px; line-height:1.4;
+}
+#pick-preview > div { display:flex; align-items:baseline; gap:3px 10px; flex-wrap:wrap; justify-content:space-between }
+#pick-preview strong { color:var(--light); font-size:14px; font-weight:600 }
+#pick-preview ol { list-style:none; padding:0; margin:9px 0 0 }
+#pick-preview li { display:grid; gap:8px; grid-template-columns:1.4em minmax(0,1fr) auto; align-items:baseline; padding:4px 0 }
+#pick-preview b { color:var(--light); font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+#pick-preview .expanded b { white-space:normal; overflow-wrap:anywhere }
+#pick-preview small { font-size:12px }
+#pick-preview small.entered { color:var(--lime) }
+#pick-preview ol:not(.expanded) li:nth-child(n+4) { display:none }
+#taste-dialog #taste-picker #pick-preview button {
+  display:block; min-height:34px; margin:3px auto -6px; border:0; background:none;
+  color:var(--lime); padding:5px 12px; font-size:13px;
+}
+#taste-dialog #taste-picker #pick-preview button:hover { text-decoration:underline }
+@media (max-width:380px) {
+  #taste-dialog #taste-picker .picker-actions button { font-size:12px; padding-inline:7px }
+  #pick-preview { padding:10px }
+}
+
+/* Keep the comparison and action visible while the options scroll independently. */
+#taste-dialog.has-picks[open] { display:flex; flex-direction:column; overflow:hidden }
+#taste-dialog.has-picks:not(.view-all) #taste-picker {
+  display:flex; flex-direction:column; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+}
+#taste-dialog.has-picks #taste-picker > :not(#pick-options) { flex-shrink:0 }
+#taste-dialog.has-picks #taste-picker p { display:none }
+#taste-dialog.has-picks #pick-size { margin-top:6px }
+#taste-dialog.has-picks #pick-options { min-height:60px; overflow-y:auto; scrollbar-width:thin }
+#taste-dialog.has-picks #pick-chosen { flex-wrap:wrap; max-height:114px; overflow-y:auto; scrollbar-width:thin }
+#taste-dialog.has-picks #pick-chosen button { display:flex; gap:4px; align-items:center; max-width:100%; white-space:nowrap }
+#taste-dialog.has-picks #pick-chosen button span { overflow:hidden; text-overflow:ellipsis }
+#taste-dialog.has-picks #pick-info.selection-note { position:absolute; width:1px; height:1px; padding:0; margin:-1px; clip-path:inset(50%); overflow:hidden }
+#taste-dialog.has-picks .picker-actions { padding-bottom:1px }
+#taste-dialog.has-picks #pick-preview { display:flex; flex-direction:column }
+#taste-dialog.has-picks:not(.view-all) #pick-preview button { order:2 }
+#taste-dialog.view-all #pick-search,#taste-dialog.view-all #pick-size,#taste-dialog.view-all #pick-options,
+#taste-dialog.view-all #pick-info,#taste-dialog.view-all #pick-more { display:none }
+#taste-dialog.view-all #taste-picker { overflow-y:auto; overscroll-behavior:contain }
+#taste-dialog.view-all #taste-picker #pick-preview button { margin-top:6px; margin-bottom:0 }
+#taste-dialog.view-all #pick-preview ol { margin-top:0 }
+#taste-dialog.view-all #pick-preview li { border-top:1px solid var(--rim); padding-block:8px }
+@media (max-width:510px), (max-height:780px) {
+  #taste-dialog.has-picks #pick-options { margin-top:9px; gap:7px }
+  #taste-dialog.has-picks #pick-options b { margin-top:3px }
+  #taste-dialog.has-picks #pick-options button { padding-bottom:4px }
+  #taste-dialog.has-picks #pick-options button > span { height:26px }
+  #taste-dialog.has-picks #pick-preview { padding:9px 10px }
+  #taste-dialog.has-picks #pick-preview ol:not(.expanded) { margin-top:5px }
+  #taste-dialog.has-picks #pick-preview li { padding-block:3px }
+}
+@media (max-height:685px) {
+  #taste-dialog.has-picks #pick-options button > span { display:none }
+  #taste-dialog.has-picks #pick-options b { -webkit-line-clamp:1; white-space:nowrap; display:block }
+  #taste-dialog.has-picks #pick-chosen { gap:4px }
+  #taste-dialog.has-picks #pick-chosen button { padding:3px 6px; min-height:30px }
+  #taste-dialog.has-picks #pick-size { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
+  #taste-dialog.has-picks #pick-search { margin-top:8px }
+  #taste-dialog.has-picks #pick-options button[aria-pressed=true] { padding-right:20px }
+  #taste-dialog.has-picks #pick-options button[aria-pressed=true]::after { width:16px; height:16px; top:4px; right:4px }
+  #taste-dialog.has-picks #pick-options button { min-height:48px; align-content:center }
+  #taste-dialog.has-picks #pick-preview ol:not(.expanded) li:nth-child(n+2) { display:none }
+}
+@media (max-height:520px) {
+  #taste-dialog.has-picks #pick-options { overflow:visible; flex-shrink:0; margin-bottom:10px }
+  #taste-dialog.has-picks #taste-picker { display:block; overflow-y:auto }
+}

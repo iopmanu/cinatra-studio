@@ -1,0 +1,15 @@
+# An immutable export from the same STUDIO_SHOWCASE and STUDIO_DEMO directories.
+services:
+  ranker:
+    environment:
+      CINATRA_SCENE_SHARD: /public-scenes
+    volumes:
+      - type: bind
+        source: ${CINATRA_SCENE_SHARD:?Set CINATRA_SCENE_SHARD to the compiled scene directory}
+        target: /public-scenes
+        read_only: true
+        bind:
+          create_host_path: false
+  web:
+    environment:
+      STUDIO_SCENE_SHARD: "1"

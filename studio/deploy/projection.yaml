@@ -1,0 +1,12 @@
+# Optional signed history retrieval. The operator supplies one trained file.
+services:
+  ranker:
+    environment:
+      CINATRA_SHELF_PROJECTION: /projection.safetensors
+    volumes:
+      - type: bind
+        source: ${CINATRA_SHELF_PROJECTION:?Set CINATRA_SHELF_PROJECTION to the current SafeTensors file}
+        target: /projection.safetensors
+        read_only: true
+        bind:
+          create_host_path: false

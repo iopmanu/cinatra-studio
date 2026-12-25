@@ -1,0 +1,13 @@
+# Add after documents.yaml when the dictionary was built with --build.
+services:
+  web:
+    environment:
+      CINATRA_TEXT_MODEL: /models/e5
+      CINATRA_WARM_SEARCH: "${CINATRA_WARM_SEARCH:-1}"
+    volumes:
+      - type: bind
+        source: ${CINATRA_TEXT_MODEL:?Set CINATRA_TEXT_MODEL to the checked E5 model directory}
+        target: /models/e5
+        read_only: true
+        bind:
+          create_host_path: false

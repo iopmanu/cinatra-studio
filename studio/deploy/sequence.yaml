@@ -1,0 +1,12 @@
+# Optional causal sequence model. Set a nonzero sequenceFusion weight in movies.pbtxt to opt in.
+services:
+  ranker:
+    environment:
+      CINATRA_SEQUENCE: /sequence.json
+    volumes:
+      - type: bind
+        source: ${CINATRA_SEQUENCE_MODEL:?Set CINATRA_SEQUENCE_MODEL to the exported sequence model JSON}
+        target: /sequence.json
+        read_only: true
+        bind:
+          create_host_path: false

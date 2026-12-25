@@ -1,0 +1,12 @@
+# Optional graph from catalog films into the release inventory.
+services:
+  ranker:
+    environment:
+      CINATRA_SCOPED_NEIGHBORS: /scoped.bin
+    volumes:
+      - type: bind
+        source: ${CINATRA_SCOPED_NEIGHBORS:?Set CINATRA_SCOPED_NEIGHBORS to the current scoped NBR1 file}
+        target: /scoped.bin
+        read_only: true
+        bind:
+          create_host_path: false

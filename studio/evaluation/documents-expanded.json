@@ -1,0 +1,92 @@
+{
+  "revision": "02081e79da58036a4b7369a82c5c75c065f2991a8179ec6e47bc627858ac8857",
+  "index_sha256": "2361b1cedad326a21d5b24636f671394140450dfa61652233ea4cbb868cbf6d6",
+  "cases_sha256": "fea0ec7929a3c9b38fc6fd28a07215f47d7351d20f9175fab308f419171b3364",
+  "queries": 232,
+  "movies": 111,
+  "rows": 8658,
+  "vectors": 8628,
+  "loopback_ms_p50_p95_p99": {
+    "lexical": [
+      13.8,
+      28.1,
+      52.9
+    ],
+    "hybrid": [
+      8.4,
+      13.7,
+      29.9
+    ]
+  },
+  "metrics": {
+    "projected": {
+      "hits": {
+        "1": 147,
+        "3": 168,
+        "5": 172,
+        "10": 183
+      },
+      "macro_by_movie_hit_3": 0.74625,
+      "mrr_10": 0.68452
+    },
+    "clip": {
+      "hits": {
+        "1": 82,
+        "3": 99,
+        "5": 104,
+        "10": 113
+      },
+      "macro_by_movie_hit_3": 0.43093,
+      "mrr_10": 0.39724
+    },
+    "lexical": {
+      "hits": {
+        "1": 0,
+        "3": 0,
+        "5": 0,
+        "10": 0
+      },
+      "macro_by_movie_hit_3": 0.0,
+      "mrr_10": 0.0
+    },
+    "hybrid": {
+      "hits": {
+        "1": 143,
+        "3": 157,
+        "5": 160,
+        "10": 167
+      },
+      "macro_by_movie_hit_3": 0.7027,
+      "mrr_10": 0.65148
+    }
+  },
+  "hybrid_vs": {
+    "projected": {
+      "wins": 0,
+      "losses": 11,
+      "hit_3_delta": -0.04741,
+      "ci95": [
+        -0.07799,
+        -0.02101
+      ]
+    },
+    "clip": {
+      "wins": 63,
+      "losses": 5,
+      "hit_3_delta": 0.25,
+      "ci95": [
+        0.1841,
+        0.31933
+      ]
+    },
+    "lexical": {
+      "wins": 157,
+      "losses": 0,
+      "hit_3_delta": 0.67672,
+      "ci95": [
+        0.61161,
+        0.74138
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+# Optional, matched companion to the full neighbor index. No training rows.
+services:
+  ranker:
+    environment:
+      CINATRA_START_NEIGHBORS: /starts.bin
+    volumes:
+      - type: bind
+        source: ${CINATRA_START_NEIGHBORS:?Set CINATRA_START_NEIGHBORS to the current short-history NBR1 file}
+        target: /starts.bin
+        read_only: true
+        bind:
+          create_host_path: false

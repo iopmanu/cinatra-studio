@@ -1,0 +1,12 @@
+# Optional operator-owned override. Supply the complete .pbtxt directory.
+services:
+  ranker:
+    environment:
+      CINATRA_PIPELINES: /pipelines
+    volumes:
+      - type: bind
+        source: ${CINATRA_PIPELINES:?Set CINATRA_PIPELINES to the directory of .pbtxt files}
+        target: /pipelines
+        read_only: true
+        bind:
+          create_host_path: false

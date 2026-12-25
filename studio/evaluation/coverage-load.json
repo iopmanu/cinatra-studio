@@ -1,0 +1,72 @@
+{
+  "primary": {
+    "seeds": 300,
+    "filled": 300,
+    "empty": 0,
+    "distinct": 333,
+    "mostCommon": 38,
+    "slots": 900,
+    "noSharedGenre": 20
+  },
+  "extended": {
+    "seeds": 300,
+    "filled": 300,
+    "empty": 0,
+    "distinct": 454,
+    "mostCommon": 19,
+    "slots": 900,
+    "noSharedGenre": 12
+  },
+  "recent": {
+    "seeds": 300,
+    "filled": 300,
+    "empty": 0,
+    "distinct": 319,
+    "mostCommon": 31,
+    "slots": 900,
+    "noSharedGenre": 13
+  },
+  "total": {
+    "seeds": 900,
+    "filled": 900,
+    "empty": 0,
+    "distinct": 773,
+    "mostCommon": 69,
+    "slots": 2700,
+    "noSharedGenre": 45
+  },
+  "timings": [
+    {
+      "clients": 1,
+      "requests": 144,
+      "rps": 117.7,
+      "p50": 7.5,
+      "p95": 12.3,
+      "p99": 14.8
+    },
+    {
+      "clients": 6,
+      "requests": 432,
+      "rps": 273.3,
+      "p50": 19.9,
+      "p95": 34.5,
+      "p99": 58.7
+    },
+    {
+      "clients": 12,
+      "requests": 432,
+      "rps": 328.3,
+      "p50": 31.1,
+      "p95": 57.8,
+      "p99": 145.4
+    },
+    {
+      "clients": 24,
+      "requests": 432,
+      "rps": 293.7,
+      "p50": 79.0,
+      "p95": 113.8,
+      "p99": 124.0
+    }
+  ]
+}

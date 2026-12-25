@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080808">
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="preload" as="font" type="font/woff2" href="/onest.woff2" crossorigin>
+  <script defer src="/shell.js"></script>
+  <title>CINATRA · Отбор сцен</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./promo.css">
+  <link rel="stylesheet" href="./draft.css">
+  <link rel="stylesheet" href="./share.css">
+  <script defer src="./captions.js"></script>
+  <script defer src="./retime.js"></script>
+  <script defer src="./draft.js"></script>
+  <script defer src="./promo.js"></script>
+  <script defer src="./share.js"></script>
+  <link rel="stylesheet" href="./review.css">
+  <script defer src="./context.js"></script>
+  <script defer src="./review.js"></script>
+  <script defer src="./app.js"></script>
+  <link rel="stylesheet" href="/shell.css">
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="lens" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 12h18"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l3 2"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="assembly" viewBox="0 0 24 24"><path d="M3 8h18v13H3zm0 0-1-4 18-3 1 4M7 3l3 4m3-5 3 4"/><path d="m10 12 5 2.5-5 2.5z" fill="currentColor"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M7 5v14M17 5v14"/></symbol>
+    <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
+    <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="m14 3 7 7m-6-6L8 9l-3 1 9 9 1-3 5-7M9.5 14.5 3 21"/></symbol>
+    <symbol id="wave" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></symbol>
+    <symbol id="film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16m10-16v16M3 9h4m10 0h4M3 15h4m10 0h4M7 12h10"/></symbol>
+    <symbol id="stars" viewBox="0 0 24 24"><path d="m10 4 2 6 6 2-6 2-2 6-2-6-6-2 6-2Zm9-2v5m-2.5-2.5h5M19 17v4m-2-2h4"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4 20 12 7 20Z"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="prev" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M3 9a9 9 0 1 1 1 8M3 3v6h6"/></symbol>
+    <symbol id="meter" viewBox="0 0 24 24"><path d="M5 18v-5m7 5V6m7 12V9" stroke-width="3"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M4 6h16M9 5V3h6v2m3 2-1 14H7L6 7m4 3v7m4-7v7"/></symbol>
+  </svg>
+  <header class="global" data-view="studio">
+    <button id="editor" aria-current="page" aria-pressed="true">Студия</button>
+    <button id="add">Загрузить видео</button>
+  </header>
+  <main class="container">
+    <div id="loading" role="status"><span class="spin"></span> Открываем проект…</div>
+    <div id="failure" class="panel" role="alert" hidden>
+      <h2 id="failureTitle">Не удалось открыть проект</h2><p id="problem"></p>
+      <button class="button" id="retry">Повторить</button>
+      <button class="button" id="back" hidden>Открыть пример</button>
+      <button class="button" id="openLibrary" hidden>Мои видео</button>
+    </div>
+    <section id="project" hidden aria-labelledby="title">
+      <div id="filmOrder" hidden>
+        <strong><svg><use href="#stars"/></svg>Фильмы для вас</strong>
+        <span>На обложке — кадр из первой рекомендации</span>
+        <button id="filmFirst" type="button" aria-controls="filmStrip">К первому месту</button>
+      </div>
+      <div id="filmShelf" hidden>
+        <button class="button icon" id="filmPrev" aria-controls="filmStrip" aria-label="Предыдущие фильмы" hidden><svg><use href="#prev"/></svg></button>
+        <div class="film-strip" role="group" aria-label="Фильмы в студии" id="filmStrip" hidden></div>
+        <button class="button icon" id="filmNext" aria-controls="filmStrip" aria-label="Следующие фильмы" hidden><svg><use href="#next"/></svg></button>
+      </div>
+      <div class="heading">
+        <div class="heading-text">
+          <div class="eyebrow"><span id="tag"></span><span id="meta"></span></div>
+          <h1 id="title"></h1>
+        </div>
+        <div class="actions">
+          <button id="createDraft" class="button primary" aria-haspopup="dialog" hidden><svg><use href="#stars"/></svg>Черновик с ИИ</button>
+          <button id="feed" class="button" aria-pressed="false" title="Пересортировать сцены открытого видео по вашей истории"><svg><use href="#stars"/></svg><span>По моему вкусу</span></button>
+          <button id="library" class="button"><svg><use href="#film"/></svg>Мои видео</button>
+          <button class="text" id="history" hidden>Сбросить историю</button>
+          <button class="button" id="rerank" hidden><svg><use href="#refresh"/></svg>Обновить порядок</button>
+        </div>
+      </div>
+      <div id="draftUndoBar" hidden>
+        <span>В этой вкладке сохранён предыдущий выбор с границами сцен.</span>
+        <button id="undoSelection" class="text">Вернуть выбор</button>
+      </div>
+      <p id="filmReason" hidden></p>
+      <p id="notice" hidden></p>
+      <p id="synopsis" hidden></p>
+      <section id="sharePanel" aria-label="Публикация в общей ленте" hidden>
+        <div class="share-status">
+          <span id="shareIcon"></span>
+          <div>
+            <b id="shareState" role="status"></b><b id="shareTime"></b>
+            <p id="shareInfo" class="sub"></p>
+            <p id="shareError" class="error" role="alert" hidden></p>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="shareOpen" class="button" aria-haspopup="dialog"></button>
+          <button id="unpublish" class="button" hidden></button>
+        </div>
+      </section>
+      <div class="layout">
+        <section class="stage" aria-label="Просмотр сцены">
+          <div id="reviewTools" role="group" aria-label="Проверка сцены" hidden>
+            <button id="contextOpen" aria-haspopup="dialog"><svg><use href="#film"/></svg><span>В исходнике</span></button>
+            <button id="reject" aria-haspopup="dialog"><svg><use href="#close"/></svg><span>Не подходит</span></button>
+            <button id="reviewOpen" aria-haspopup="dialog"><span></span></button>
+            <button id="reviewAdvance" title="Следующая сцена без решения" aria-label="Следующая сцена без решения"><svg><use href="#next"/></svg></button>
+          </div>
+          <div id="reviewNotice" role="status" hidden><span></span><button id="restoreDecision">Вернуть</button></div>
+          <div class="screen">
+            <video id="video" controls playsinline preload="auto"></video>
+            <p id="videoError" hidden>Не удалось воспроизвести фрагмент. Попробуйте скачать его или открыть другую сцену.</p>
+          </div>
+          <div id="timeline" aria-label="Расположение сцен в видео"></div>
+          <div class="now">
+            <div>
+              <div id="interval" class="mono"></div>
+              <small id="origin" hidden></small>
+              <h2 id="scene"></h2>
+            </div>
+            <div class="actions">
+              <a class="button icon" id="clip" download aria-label="Скачать клип" title="Скачать клип"><svg><use href="#download"/></svg></a>
+              <button class="button" id="choose" aria-pressed="false"><svg><use href="#plus"/></svg><span>В подборку</span></button>
+            </div>
+          </div>
+          <p id="brief"></p>
+          <details class="evidence">
+            <summary><svg><use href="#meter"/></svg>Как получена оценка<svg><use href="#down"/></svg></summary>
+            <p id="reason"></p>
+            <dl id="features"></dl>
+            <p id="engine"></p>
+          </details>
+          <a id="credit" href="https://eol.jsc.nasa.gov/" target="_blank" rel="noopener noreferrer">Съёмка с МКС · Earth Science and Remote Sensing Unit, NASA Johnson Space Center</a>
+        </section>
+        <section class="queue" aria-label="Список сцен">
+          <div class="queue-top">
+            <h2>Сцены <span id="total"></span></h2>
+            <div class="segmented" role="group" aria-label="Сортировка" id="sorting">
+              <button id="rank" aria-pressed="true">По оценке</button>
+              <button id="time" aria-pressed="false">По времени</button>
+            </div>
+            <span id="personal" hidden>По вашим просмотрам</span>
+          </div>
+          <form id="findMoment" role="search" aria-label="Поиск по сценам открытого видео" hidden>
+            <div class="moment-line">
+              <svg aria-hidden="true"><use href="#lens"/></svg>
+              <input id="momentText" type="search" placeholder="Найти сцену в этом видео" aria-label="Опишите сцену в этом видео" autocomplete="off" maxlength="240" minlength="2" required>
+              <button type="submit" aria-controls="list">Найти</button>
+            </div>
+            <div id="momentResult" hidden><span role="status" id="momentStatus"></span><button id="momentReset" type="button">Сбросить</button></div>
+          </form>
+          <div id="list" tabindex="0" aria-label="Фрагменты видео"></div>
+          <div id="paging" hidden>
+            <span id="range" aria-live="polite"></span>
+            <div class="actions">
+              <button class="button icon" id="previous" aria-label="Предыдущие сцены"><svg><use href="#prev"/></svg></button>
+              <button class="button icon" id="nextPage" aria-label="Следующие сцены"><svg><use href="#next"/></svg></button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+  <footer id="tray" hidden>
+    <div class="container bar">
+      <div id="slots" aria-label="Выбранные сцены"></div>
+      <div class="selection">
+        <b id="count" aria-live="polite">Подборка</b>
+        <small id="hint">Выберите три сцены для монтажа</small>
+        <button id="shareShortcut" hidden></button>
+      </div>
+      <button id="clear" class="text" aria-label="Очистить подборку" disabled><svg><use href="#trash"/></svg><span>Очистить</span></button>
+      <button id="save" class="button" disabled title="Исходные сцены по времени без подрезки"><svg><use href="#download"/></svg><span>Скачать CSV</span></button>
+      <button id="composePromo" class="button primary" aria-haspopup="dialog" disabled><svg><use href="#assembly"/></svg>Собрать промо</button>
+    </div>
+  </footer>
+  <div id="toast" role="status" hidden></div>
+<dialog id="draft" aria-labelledby="draftTitle">
+    <div class="dialog-heading">
+      <div>
+        <div id="draftFilm"></div>
+        <h2 id="draftTitle">Черновик с ИИ</h2>
+      </div>
+      <button id="draftClose" class="button icon" data-close aria-label="Закрыть черновик"><svg><use href="#close"/></svg></button>
+    </div>
+    <form id="draftForm">
+      <div class="draft-setup">
+        <section class="draft-inputs" aria-label="Задание для ИИ">
+          <fieldset id="draftStyle">
+            <legend>Темп промо</legend>
+            <div class="draft-choice">
+              <button type="button" data-style="balanced" aria-pressed="true">Баланс</button>
+              <button type="button" data-style="dynamic" aria-pressed="false">Динамично</button>
+              <button type="button" data-style="calm" aria-pressed="false">Спокойно</button>
+            </div>
+          </fieldset>
+          <fieldset id="draftLength">
+            <legend>Длительность</legend>
+            <div class="draft-choice">
+              <button type="button" data-sec="6" aria-pressed="false">6 с</button>
+              <button type="button" data-sec="10" aria-pressed="true">10 с</button>
+              <button type="button" data-sec="15" aria-pressed="false">15 с</button>
+              <label><input id="draftSeconds" type="text" inputmode="decimal" autocomplete="off" maxlength="6" aria-label="Своя длительность от 3 до 60 секунд" placeholder="3–60"><span>с</span></label>
+            </div>
+          </fieldset>
+          <div>
+            <label for="draftQuery">Тема или реплика <span>Необязательно</span></label>
+            <input id="draftQuery" type="search" autocomplete="off" maxlength="120" placeholder="Искать в темах сцен и субтитрах">
+            <div id="draftTopics" role="group" aria-label="Темы этого видео"></div>
+          </div>
+          <section class="caption-tools" aria-label="Субтитры">
+            <div class="actions">
+              <label class="button"><svg><use href="#upload"/></svg><span id="attachCaptions">Добавить SRT / VTT</span>
+                <input id="draftCaptions" type="file" accept=".srt,.vtt" aria-describedby="captionGuide">
+              </label>
+              <button type="button" id="transcribe" class="button" hidden><svg><use href="#wave"/></svg>Распознать речь</button>
+            </div>
+            <div id="captionDetails" hidden>
+              <span id="captionName"></span>
+              <button type="button" class="text" id="downloadCaptions">Скачать SRT</button>
+              <button type="button" class="text" id="clearCaptions">Убрать</button>
+            </div>
+            <details id="captionEditor" hidden>
+              <summary>Проверить и исправить реплики<svg><use href="#down"/></svg></summary>
+              <p>Исправления применяются к подбору и выгрузке SRT. При смене видео текст удалится.</p>
+              <div id="captionRows"></div>
+            </details>
+            <p id="captionGuide">Субтитры помогут найти фразу и сохранить реплики целиком. До 256 КиБ, UTF-8. Для подбора текст передаётся на сервер и не сохраняется.</p>
+            <p id="captionStatus" role="status" hidden></p>
+          </section>
+        </section>
+        <aside class="draft-guide">
+          <div id="draftStills"></div>
+          <b>Три сцены для промо</b>
+          <p id="draftIntro">ИИ подберёт фрагменты и их границы. Просмотрите их, закрепите удачные сцены и замените остальные.</p>
+          <p id="draftRetained"></p>
+        </aside>
+      </div>
+    </form>
+    <section id="draftResult" aria-label="Предложенные сцены" hidden>
+      <div class="draft-summary">
+        <div>
+          <h3 id="draftTotal"></h3>
+          <p id="draftSummary"></p>
+        </div>
+        <button type="button" id="draftPlayAll" class="button"><svg><use href="#play"/></svg>Смотреть всё</button>
+      </div>
+      <p id="draftWarning" role="status" hidden></p>
+      <div id="draftCards"></div>
+      <p id="draftHelp"></p>
+    </section>
+    <div class="draft-footer">
+      <p role="status" id="draftStatus" hidden></p>
+      <div class="actions">
+        <button id="backToDraft" class="text" hidden>Назад к сценам</button>
+        <button id="makeDraft" form="draftForm" type="submit" class="button primary"><svg><use href="#stars"/></svg>Подобрать сцены</button>
+        <button id="draftSettings" class="text" hidden><svg><use href="#prev"/></svg>Настройки</button>
+        <button id="rerollDraft" class="button" hidden><svg><use href="#refresh"/></svg>Другой вариант</button>
+        <button id="applyDraft" class="button primary" hidden>Перейти к монтажу<svg><use href="#next"/></svg></button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="promo" aria-labelledby="promoTitle">
+    <div class="dialog-heading">
+      <div>
+        <div id="promoFilm"></div>
+        <h2 id="promoTitle">Монтажный лист</h2>
+      </div>
+      <button id="undoDraft" class="text" hidden>Вернуть выбор</button>
+      <button class="button icon" aria-label="Закрыть монтажный лист" data-close><svg><use href="#close"/></svg></button>
+    </div>
+    <div class="cut-layout">
+      <section class="cut-stage" aria-label="Предпросмотр и границы">
+        <div class="screen">
+          <video id="promoVideo" playsinline preload="auto" aria-label="Предпросмотр промо"></video>
+          <div id="promoVideoError" role="alert" hidden>Не удалось показать клип.
+            <button id="retryCut" class="button">Загрузить снова</button>
+          </div>
+        </div>
+        <div class="transport">
+          <button id="playPromo"><svg><use href="#play"/></svg><span>Смотреть всё</span></button>
+          <div class="mono"><span id="promoTime"></span> / <span id="promoDuration"></span></div>
+          <button id="mutePromo" aria-label="Выключить звук" title="Выключить звук"><svg><use href="#sound"/></svg></button>
+        </div>
+        <div class="cut-tools">
+          <div class="cut-caption">
+            <b id="cutTitle"></b>
+            <button id="playCut" class="text"><svg><use href="#play"/></svg><span>Только сцена</span></button>
+          </div>
+          <div id="trimBar">
+            <div class="trim-line"><div class="kept"></div><span id="cutCursor"></span></div>
+            <input type="range" min="0" step="1" id="startHandle" aria-label="Сдвинуть начало сцены" aria-describedby="cutGuide">
+            <input type="range" min="0" step="1" id="endHandle" aria-label="Сдвинуть конец сцены" aria-describedby="cutGuide">
+          </div>
+          <div class="cut-fields">
+            <label>Начало<input id="cutIn" class="mono" inputmode="decimal" aria-describedby="cutGuide"></label>
+            <label>Конец<input id="cutOut" class="mono" inputmode="decimal" aria-describedby="cutGuide"></label>
+            <button class="text" id="resetCut" title="Вернуть исходные границы сцены"><svg><use href="#refresh"/></svg>Вся сцена</button>
+          </div>
+          <p id="cutGuide">Секунды от начала исходного видео. Минимум 0,5 с на сцену.</p>
+          <p id="cutWarning" class="error" role="alert" hidden></p>
+        </div>
+      </section>
+      <section class="cut-sheet" aria-labelledby="orderTitle">
+        <div class="sheet-heading">
+          <h3 id="orderTitle">Порядок сцен <span id="cutCount" class="mono"></span></h3>
+          <button id="resetPromo" class="text">Сбросить правки</button>
+        </div>
+        <ol id="cutList"></ol>
+        <p id="draftInfo"></p>
+      </section>
+    </div>
+    <div id="promoBottom">
+      <div class="export-note">
+        <p id="promoStatus" role="status"></p>
+        <p>CSV учитывает порядок и подрезку. В MP4 границы округляются до кадра.</p>
+      </div>
+      <div class="actions">
+        <button class="button" id="promoSrt" aria-label="Скачать субтитры готового промо" title="Субтитры готового промо" hidden>SRT</button>
+        <button class="button" id="promoCsv"><svg><use href="#download"/></svg>CSV монтажа</button>
+        <button class="button primary" id="promoDownload"><svg><use href="#download"/></svg><span>Собрать MP4</span></button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="promoReady" aria-labelledby="readyTitle">
+    <div class="dialog-heading">
+      <h2 id="readyTitle">Промо готово</h2>
+      <button class="button icon" data-close aria-label="Закрыть просмотр"><svg><use href="#close"/></svg></button>
+    </div>
+    <div class="screen"><video id="resultVideo" playsinline controls preload="auto" aria-label="Готовое промо"></video></div>
+    <p id="resultInfo" class="sub"></p>
+    <a id="resultCredit" target="_blank" rel="noopener noreferrer" hidden></a>
+    <div class="dialog-actions">
+      <button class="button" data-close>К монтажу</button>
+      <a class="button primary" id="getPromo" download><svg><use href="#download"/></svg>Скачать MP4</a>
+    </div>
+  </dialog>
+  <dialog id="shareDialog" aria-labelledby="shareHeading">
+    <div class="dialog-heading">
+      <h2 id="shareHeading">Публикация в общей ленте</h2>
+      <button type="button" class="button icon" data-close aria-label="Закрыть"><svg><use href="#close"/></svg></button>
+    </div>
+    <div class="share-view">
+      <div>
+        <div class="screen"><video id="shareVideo" controls playsinline preload="metadata" aria-label="Предпросмотр сцены"></video></div>
+        <p id="sharePlaybackError" class="error" role="alert" hidden>Сцена недоступна. Выберите её ещё раз или обновите страницу.</p>
+        <p class="sub" id="shareClipInfo"></p>
+        <div id="shareList" aria-label="Сцены для публикации"></div>
+      </div>
+      <div>
+        <h3 id="sharePublicTitle" hidden></h3>
+        <form id="shareForm" autocomplete="off">
+          <label>Название в ленте
+            <input id="shareTitle" type="text" maxlength="100" placeholder="Придумайте публичное название" required>
+          </label>
+          <p id="shareAudience" class="sub"></p>
+          <p class="sub" id="shareExpiry"></p>
+          <label class="share-consent">
+            <input type="checkbox" id="shareConsent" required>
+            <span>У меня есть права на публикацию этих сцен со звуком. Разрешаю показать их всем зрителям CINATRA.</span>
+          </label>
+          <p id="shareFormError" class="error" role="alert" hidden></p>
+          <button class="button primary" id="publish" type="submit" disabled><svg><use href="#globe"/></svg>Опубликовать в ленте</button>
+        </form>
+        <p id="shareReadOnly" class="sub" hidden></p>
+        <button class="button" id="shareBack" type="button" data-close>К отбору сцен</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="uploader" aria-labelledby="uploadTitle">
+    <div class="dialog-heading">
+      <h2 id="uploadTitle">Новое видео</h2>
+      <button type="button" class="button icon" data-close aria-label="Закрыть"><svg><use href="#close"/></svg></button>
+    </div>
+    <form id="form">
+      <label id="drop">
+        <input id="file" type="file" accept="video/mp4,video/webm,video/quicktime" required>
+        <svg><use href="#upload"/></svg>
+        <b id="fileName">Перетащите видео или выберите файл</b>
+        <small id="constraints"></small>
+      </label>
+      <label>Название<input id="name" type="text" maxlength="100" placeholder="Например, «Побережье»"></label>
+      <label>Описание<input id="description" type="text" maxlength="400" placeholder="О чём видео? Можно пропустить"></label>
+      <div id="linkMovie">
+        <label>Фильм в MovieLens · необязательно
+          <input type="search" maxlength="100" placeholder="Название или ID фильма" id="searchMovie" autocomplete="off">
+        </label>
+        <input id="source" type="hidden">
+        <div id="matches" aria-live="polite" hidden></div>
+        <span id="linked" hidden></span>
+      </div>
+      <p class="sub" id="privacy"></p>
+      <p class="error" role="alert" id="formError" hidden></p>
+      <button class="button primary" id="submit">Найти сцены</button>
+    </form>
+    <div id="progress" role="status" hidden>
+      <progress max="100" id="percent"></progress>
+      <div class="spin"></div>
+      <h3 id="step"></h3>
+      <p id="elapsed" class="mono"></p>
+      <p class="sub" id="waiting"></p>
+    </div>
+  </dialog>
+  <dialog id="exported" aria-labelledby="result">
+    <div class="dialog-heading">
+      <h2 id="result">Подборка для монтажа</h2>
+      <button class="button icon" data-close aria-label="Закрыть"><svg><use href="#close"/></svg></button>
+    </div>
+    <p class="sub">Исходные сцены по времени, без подрезки. Таймкоды в секундах от начала видео.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Сцена</th><th>Начало</th><th>Конец</th><th>Баллы</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="dialog-actions">
+      <button class="button" data-close>К отбору</button>
+      <button class="button primary" id="repeat"><svg><use href="#download"/></svg>Скачать ещё раз</button>
+    </div>
+    <details id="survey">
+      <summary>Оставить отзыв о тестировании</summary>
+      <form id="feedback">
+        <p id="outcome"></p>
+        <fieldset>
+          <legend>Как вам было собирать подборку?</legend>
+          <label><input type="radio" name="difficulty" value="easy" required> Легко</label>
+          <label><input type="radio" name="difficulty" value="medium"> Средне</label>
+          <label><input type="radio" name="difficulty" value="hard"> Сложно</label>
+        </fieldset>
+        <label>Что получилось? Что стоит изменить?
+          <textarea name="comment" maxlength="400" rows="3" placeholder="Без личных или конфиденциальных данных"></textarea>
+        </label>
+        <p class="sub">По желанию можно отправить отзыв команде CINATRA. Он хранится на сервере 30 дней.</p>
+        <button class="button" id="send">Отправить отзыв</button>
+      </form>
+      <p id="feedbackStatus" role="status" hidden></p>
+    </details>
+  </dialog>
+  <dialog id="videos" aria-labelledby="videosTitle">
+    <div class="dialog-heading">
+      <h2 id="videosTitle">Мои видео</h2>
+      <button class="button icon" data-close aria-label="Закрыть"><svg><use href="#close"/></svg></button>
+    </div>
+    <p class="sub" id="ttl">Загруженные видео доступны 24 часа в этом браузере.</p>
+    <div id="jobs"></div>
+  </dialog>
+  <dialog id="viewContext" aria-labelledby="contextTitle">
+    <div class="dialog-heading">
+      <div><p class="sub" id="contextFilm"></p><h2 id="contextTitle">Сцена в исходнике</h2></div>
+      <button class="button icon" data-close aria-label="Закрыть просмотр" autofocus><svg><use href="#close"/></svg></button>
+    </div>
+    <p id="contextWindow"></p>
+    <div id="contextAttach" hidden>
+      <p class="sub" id="contextGuide">Выберите исходный файл на устройстве. Браузер проверит его и откроет нужный момент. Повторной загрузки на сервер не будет.</p>
+      <input type="file" id="contextFile" accept="video/mp4,video/webm,video/quicktime" hidden>
+      <button id="contextPick" class="button">Выбрать исходник</button>
+    </div>
+    <div class="screen" id="contextFrame" hidden>
+      <video id="contextVideo" controls playsinline preload="metadata" aria-label="Фрагмент в контексте"></video>
+    </div>
+    <div id="contextNavigation" hidden>
+      <div class="segmented" role="group" aria-label="Перейти к моменту">
+        <button id="contextBefore">До</button>
+        <button id="contextFocus">Сцена</button>
+        <button id="contextAfter">После</button>
+      </div>
+      <span id="contextTime" class="mono"></span>
+    </div>
+    <p class="sub" id="contextMessage" role="status"></p>
+    <div id="contextFooter"><button id="detach" class="text" hidden>Отключить файл</button><button data-close class="button primary">К отбору</button></div>
+  </dialog>
+
+  <dialog id="decline" aria-labelledby="declineTitle">
+    <div class="dialog-heading">
+      <h2 id="declineTitle">Почему не подходит?</h2>
+      <button class="button icon" data-close aria-label="Отмена" autofocus><svg><use href="#close"/></svg></button>
+    </div>
+    <p class="sub" id="declineScene"></p>
+    <div id="declineReasons"></div>
+    <p class="sub">Пропустим сцену при сборке нового черновика. Причина останется в этой вкладке. Ваши зрительские рекомендации не изменятся.</p>
+    <p class="sub" id="declineShared" hidden>Уже подтверждённую публикацию можно отменить в разделе «Публикация».</p>
+  </dialog>
+
+  <dialog id="reviewSheet" aria-labelledby="reviewTitle">
+    <div class="dialog-heading">
+      <div><p class="sub" id="reviewFilm"></p><h2 id="reviewTitle">Решения редактора</h2></div>
+      <button class="button icon" data-close aria-label="Закрыть решения" autofocus><svg><use href="#close"/></svg></button>
+    </div>
+    <p id="reviewCounts"></p>
+    <p id="reviewTop" class="sub"></p>
+    <div id="reviewList" aria-label="В порядке оценки ИИ"></div>
+    <p class="sub">Нажмите на строку, чтобы вернуться к сцене. Решения хранятся в этой вкладке. В CSV войдут все сцены с исходной оценкой и статусом.</p>
+    <div class="review-buttons">
+      <button id="reviewCsv" class="button"><svg><use href="#download"/></svg>CSV решений</button>
+      <button id="reviewNone" class="text">Ничего не подошло</button>
+      <button id="reviewNext" class="button primary">К следующей</button>
+    </div>
+    <p class="sub" id="reviewOutcome" role="status" hidden></p>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="question">
+    <h2 id="question"></h2>
+    <p id="explanation" class="sub"></p>
+    <div class="dialog-actions">
+      <button class="button" data-close>Отмена</button>
+      <button class="button primary" id="accept">Продолжить</button>
+    </div>
+  </dialog>
+  <noscript>Для работы с видеоплеером включите JavaScript.</noscript>
+</body>
+</html>

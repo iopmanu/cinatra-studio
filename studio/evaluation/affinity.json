@@ -1,0 +1,1344 @@
+{
+  "model": {
+    "validation": {
+      "all": {
+        "overall": {
+          "n": 9164,
+          "correct": {
+            "bias": 6276.0,
+            "odds": 6220.0,
+            "residual_toward": 6527.0,
+            "prior": 6289.0,
+            "metadata": 6549.0,
+            "graph": 6895.0,
+            "full": 6877.0,
+            "empty": 6178.5,
+            "mismatched": 6005.0
+          },
+          "percent": {
+            "bias": 68.485,
+            "odds": 67.874,
+            "residual_toward": 71.224,
+            "prior": 68.627,
+            "metadata": 71.464,
+            "graph": 75.24,
+            "full": 75.044,
+            "empty": 67.421,
+            "mismatched": 65.528
+          },
+          "gains": {
+            "prior": {
+              "points": 6.416,
+              "ci95": [
+                5.478,
+                7.279
+              ],
+              "better": 1218,
+              "worse": 630
+            },
+            "empty": {
+              "points": 7.622,
+              "ci95": [
+                6.662,
+                8.572
+              ],
+              "better": 1354,
+              "worse": 655
+            },
+            "mismatched": {
+              "points": 9.515,
+              "ci95": [
+                8.512,
+                10.509
+              ],
+              "better": 1559,
+              "worse": 687
+            }
+          }
+        },
+        "comparable": {
+          "n": 4112,
+          "correct": {
+            "bias": 2334.0,
+            "odds": 2279.0,
+            "residual_toward": 2707.0,
+            "prior": 2351.0,
+            "metadata": 2585.0,
+            "graph": 2831.0,
+            "full": 2816.0,
+            "empty": 2252.5,
+            "mismatched": 2183.0
+          },
+          "percent": {
+            "bias": 56.761,
+            "odds": 55.423,
+            "residual_toward": 65.832,
+            "prior": 57.174,
+            "metadata": 62.865,
+            "graph": 68.847,
+            "full": 68.482,
+            "empty": 54.779,
+            "mismatched": 53.089
+          },
+          "gains": {
+            "prior": {
+              "points": 11.308,
+              "ci95": [
+                9.484,
+                13.133
+              ],
+              "better": 971,
+              "worse": 506
+            },
+            "empty": {
+              "points": 13.704,
+              "ci95": [
+                11.831,
+                15.589
+              ],
+              "better": 1094,
+              "worse": 530
+            },
+            "mismatched": {
+              "points": 15.394,
+              "ci95": [
+                13.546,
+                17.242
+              ],
+              "better": 1154,
+              "worse": 521
+            }
+          }
+        },
+        "counts": {
+          "total": 10658,
+          "supported": 9168,
+          "eligible": 9164,
+          "missingTarget": 1490,
+          "missingHistory": 4
+        }
+      },
+      "official": {
+        "overall": {
+          "n": 8980,
+          "correct": {
+            "bias": 6122.0,
+            "odds": 6049.0,
+            "residual_toward": 6500.0,
+            "prior": 6205.0,
+            "metadata": 6480.0,
+            "graph": 6804.0,
+            "full": 6791.0,
+            "empty": 6099.0,
+            "mismatched": 5861.0
+          },
+          "percent": {
+            "bias": 68.174,
+            "odds": 67.361,
+            "residual_toward": 72.383,
+            "prior": 69.098,
+            "metadata": 72.16,
+            "graph": 75.768,
+            "full": 75.624,
+            "empty": 67.918,
+            "mismatched": 65.267
+          },
+          "gains": {
+            "prior": {
+              "points": 6.526,
+              "ci95": [
+                5.624,
+                7.528
+              ],
+              "better": 1222,
+              "worse": 636
+            },
+            "empty": {
+              "points": 7.706,
+              "ci95": [
+                6.77,
+                8.714
+              ],
+              "better": 1347,
+              "worse": 654
+            },
+            "mismatched": {
+              "points": 10.356,
+              "ci95": [
+                9.399,
+                11.459
+              ],
+              "better": 1623,
+              "worse": 693
+            }
+          }
+        },
+        "comparable": {
+          "n": 4069,
+          "correct": {
+            "bias": 2315.0,
+            "odds": 2242.0,
+            "residual_toward": 2714.0,
+            "prior": 2403.0,
+            "metadata": 2651.0,
+            "graph": 2817.0,
+            "full": 2806.0,
+            "empty": 2308.0,
+            "mismatched": 2187.0
+          },
+          "percent": {
+            "bias": 56.894,
+            "odds": 55.1,
+            "residual_toward": 66.699,
+            "prior": 59.056,
+            "metadata": 65.151,
+            "graph": 69.231,
+            "full": 68.96,
+            "empty": 56.722,
+            "mismatched": 53.748
+          },
+          "gains": {
+            "prior": {
+              "points": 9.904,
+              "ci95": [
+                8.134,
+                11.747
+              ],
+              "better": 918,
+              "worse": 515
+            },
+            "empty": {
+              "points": 12.239,
+              "ci95": [
+                10.433,
+                14.144
+              ],
+              "better": 1030,
+              "worse": 531
+            },
+            "mismatched": {
+              "points": 15.213,
+              "ci95": [
+                13.148,
+                17.081
+              ],
+              "better": 1148,
+              "worse": 529
+            }
+          }
+        },
+        "counts": {
+          "total": 9612,
+          "supported": 8991,
+          "eligible": 8980,
+          "missingTarget": 621,
+          "missingHistory": 11
+        }
+      },
+      "local": {
+        "overall": {
+          "n": 101,
+          "correct": {
+            "bias": 72.0,
+            "odds": 71.0,
+            "residual_toward": 59.0,
+            "prior": 69.0,
+            "metadata": 69.0,
+            "graph": 73.0,
+            "full": 72.0,
+            "empty": 70.0,
+            "mismatched": 63.0
+          },
+          "percent": {
+            "bias": 71.287,
+            "odds": 70.297,
+            "residual_toward": 58.416,
+            "prior": 68.317,
+            "metadata": 68.317,
+            "graph": 72.277,
+            "full": 71.287,
+            "empty": 69.307,
+            "mismatched": 62.376
+          },
+          "gains": {
+            "prior": {
+              "points": 2.97,
+              "ci95": [
+                -5.941,
+                11.881
+              ],
+              "better": 13,
+              "worse": 10
+            },
+            "empty": {
+              "points": 1.98,
+              "ci95": [
+                -4.95,
+                8.911
+              ],
+              "better": 8,
+              "worse": 6
+            },
+            "mismatched": {
+              "points": 8.911,
+              "ci95": [
+                0.0,
+                17.822
+              ],
+              "better": 16,
+              "worse": 7
+            }
+          }
+        },
+        "comparable": {
+          "n": 38,
+          "correct": {
+            "bias": 23.0,
+            "odds": 22.0,
+            "residual_toward": 17.0,
+            "prior": 20.0,
+            "metadata": 20.0,
+            "graph": 22.0,
+            "full": 21.0,
+            "empty": 21.0,
+            "mismatched": 18.0
+          },
+          "percent": {
+            "bias": 60.526,
+            "odds": 57.895,
+            "residual_toward": 44.737,
+            "prior": 52.632,
+            "metadata": 52.632,
+            "graph": 57.895,
+            "full": 55.263,
+            "empty": 55.263,
+            "mismatched": 47.368
+          },
+          "gains": {
+            "prior": {
+              "points": 2.632,
+              "ci95": [
+                -18.421,
+                26.316
+              ],
+              "better": 10,
+              "worse": 9
+            },
+            "empty": {
+              "points": 0.0,
+              "ci95": [
+                -15.789,
+                15.789
+              ],
+              "better": 5,
+              "worse": 5
+            },
+            "mismatched": {
+              "points": 7.895,
+              "ci95": [
+                -13.158,
+                26.316
+              ],
+              "better": 9,
+              "worse": 6
+            }
+          }
+        },
+        "counts": {
+          "total": 112,
+          "supported": 102,
+          "eligible": 101,
+          "missingTarget": 10,
+          "missingHistory": 1
+        }
+      }
+    },
+    "test": {
+      "all": {
+        "overall": {
+          "n": 4118,
+          "correct": {
+            "bias": 2846.0,
+            "odds": 2854.0,
+            "residual_toward": 3036.0,
+            "prior": 2819.0,
+            "metadata": 2988.0,
+            "graph": 3143.0,
+            "full": 3160.0,
+            "empty": 2834.0,
+            "mismatched": 2732.0
+          },
+          "percent": {
+            "bias": 69.111,
+            "odds": 69.305,
+            "residual_toward": 73.725,
+            "prior": 68.456,
+            "metadata": 72.559,
+            "graph": 76.323,
+            "full": 76.736,
+            "empty": 68.82,
+            "mismatched": 66.343
+          },
+          "gains": {
+            "prior": {
+              "points": 8.281,
+              "ci95": [
+                6.969,
+                9.543
+              ],
+              "better": 568,
+              "worse": 227
+            },
+            "empty": {
+              "points": 7.916,
+              "ci95": [
+                6.557,
+                9.277
+              ],
+              "better": 598,
+              "worse": 272
+            },
+            "mismatched": {
+              "points": 10.393,
+              "ci95": [
+                8.911,
+                11.875
+              ],
+              "better": 700,
+              "worse": 272
+            }
+          }
+        },
+        "comparable": {
+          "n": 1733,
+          "correct": {
+            "bias": 986.0,
+            "odds": 996.0,
+            "residual_toward": 1168.0,
+            "prior": 962.0,
+            "metadata": 1123.0,
+            "graph": 1201.0,
+            "full": 1214.0,
+            "empty": 977.0,
+            "mismatched": 922.0
+          },
+          "percent": {
+            "bias": 56.896,
+            "odds": 57.473,
+            "residual_toward": 67.398,
+            "prior": 55.511,
+            "metadata": 64.801,
+            "graph": 69.302,
+            "full": 70.052,
+            "empty": 56.376,
+            "mismatched": 53.203
+          },
+          "gains": {
+            "prior": {
+              "points": 14.541,
+              "ci95": [
+                11.771,
+                17.138
+              ],
+              "better": 430,
+              "worse": 178
+            },
+            "empty": {
+              "points": 13.676,
+              "ci95": [
+                10.848,
+                16.503
+              ],
+              "better": 459,
+              "worse": 222
+            },
+            "mismatched": {
+              "points": 16.849,
+              "ci95": [
+                13.964,
+                19.792
+              ],
+              "better": 500,
+              "worse": 208
+            }
+          }
+        },
+        "counts": {
+          "total": 5557,
+          "supported": 4124,
+          "eligible": 4118,
+          "missingTarget": 1433,
+          "missingHistory": 6
+        }
+      },
+      "official": {
+        "overall": {
+          "n": 4214,
+          "correct": {
+            "bias": 2834.0,
+            "odds": 2815.0,
+            "residual_toward": 3109.0,
+            "prior": 2844.0,
+            "metadata": 3012.0,
+            "graph": 3210.0,
+            "full": 3223.0,
+            "empty": 2807.0,
+            "mismatched": 2700.0
+          },
+          "percent": {
+            "bias": 67.252,
+            "odds": 66.801,
+            "residual_toward": 73.778,
+            "prior": 67.489,
+            "metadata": 71.476,
+            "graph": 76.175,
+            "full": 76.483,
+            "empty": 66.611,
+            "mismatched": 64.072
+          },
+          "gains": {
+            "prior": {
+              "points": 8.994,
+              "ci95": [
+                7.594,
+                10.323
+              ],
+              "better": 638,
+              "worse": 259
+            },
+            "empty": {
+              "points": 9.872,
+              "ci95": [
+                8.424,
+                11.273
+              ],
+              "better": 688,
+              "worse": 272
+            },
+            "mismatched": {
+              "points": 12.411,
+              "ci95": [
+                10.916,
+                13.835
+              ],
+              "better": 792,
+              "worse": 269
+            }
+          }
+        },
+        "comparable": {
+          "n": 1856,
+          "correct": {
+            "bias": 1037.0,
+            "odds": 1018.0,
+            "residual_toward": 1287.0,
+            "prior": 1049.0,
+            "metadata": 1197.0,
+            "graph": 1309.0,
+            "full": 1314.0,
+            "empty": 1016.0,
+            "mismatched": 968.0
+          },
+          "percent": {
+            "bias": 55.873,
+            "odds": 54.849,
+            "residual_toward": 69.343,
+            "prior": 56.519,
+            "metadata": 64.494,
+            "graph": 70.528,
+            "full": 70.797,
+            "empty": 54.741,
+            "mismatched": 52.155
+          },
+          "gains": {
+            "prior": {
+              "points": 14.278,
+              "ci95": [
+                11.584,
+                17.026
+              ],
+              "better": 476,
+              "worse": 211
+            },
+            "empty": {
+              "points": 16.056,
+              "ci95": [
+                13.2,
+                18.912
+              ],
+              "better": 520,
+              "worse": 222
+            },
+            "mismatched": {
+              "points": 18.642,
+              "ci95": [
+                15.839,
+                21.445
+              ],
+              "better": 554,
+              "worse": 208
+            }
+          }
+        },
+        "counts": {
+          "total": 5079,
+          "supported": 4220,
+          "eligible": 4214,
+          "missingTarget": 859,
+          "missingHistory": 6
+        }
+      },
+      "local": {
+        "overall": {
+          "n": 42,
+          "correct": {
+            "bias": 34.0,
+            "odds": 33.0,
+            "residual_toward": 25.0,
+            "prior": 34.0,
+            "metadata": 32.0,
+            "graph": 34.0,
+            "full": 33.0,
+            "empty": 34.0,
+            "mismatched": 31.0
+          },
+          "percent": {
+            "bias": 80.952,
+            "odds": 78.571,
+            "residual_toward": 59.524,
+            "prior": 80.952,
+            "metadata": 76.19,
+            "graph": 80.952,
+            "full": 78.571,
+            "empty": 80.952,
+            "mismatched": 73.81
+          },
+          "gains": {
+            "prior": {
+              "points": -2.381,
+              "ci95": [
+                -16.667,
+                11.905
+              ],
+              "better": 4,
+              "worse": 5
+            },
+            "empty": {
+              "points": -2.381,
+              "ci95": [
+                -14.286,
+                9.524
+              ],
+              "better": 3,
+              "worse": 4
+            },
+            "mismatched": {
+              "points": 4.762,
+              "ci95": [
+                -9.524,
+                19.048
+              ],
+              "better": 6,
+              "worse": 4
+            }
+          }
+        },
+        "comparable": {
+          "n": 15,
+          "correct": {
+            "bias": 10.0,
+            "odds": 9.0,
+            "residual_toward": 9.0,
+            "prior": 9.0,
+            "metadata": 8.0,
+            "graph": 11.0,
+            "full": 10.0,
+            "empty": 10.0,
+            "mismatched": 8.0
+          },
+          "percent": {
+            "bias": 66.667,
+            "odds": 60.0,
+            "residual_toward": 60.0,
+            "prior": 60.0,
+            "metadata": 53.333,
+            "graph": 73.333,
+            "full": 66.667,
+            "empty": 66.667,
+            "mismatched": 53.333
+          },
+          "gains": {
+            "prior": {
+              "points": 6.667,
+              "ci95": [
+                -26.667,
+                40.0
+              ],
+              "better": 4,
+              "worse": 3
+            },
+            "empty": {
+              "points": 0.0,
+              "ci95": [
+                -33.333,
+                33.333
+              ],
+              "better": 3,
+              "worse": 3
+            },
+            "mismatched": {
+              "points": 13.333,
+              "ci95": [
+                -20.0,
+                46.667
+              ],
+              "better": 4,
+              "worse": 2
+            }
+          }
+        },
+        "counts": {
+          "total": 46,
+          "supported": 42,
+          "eligible": 42,
+          "missingTarget": 4,
+          "missingHistory": 0
+        }
+      }
+    }
+  },
+  "parity": {
+    "profiles": 8991,
+    "rows": 17982,
+    "features": 34,
+    "maxInputError": 1.9073486328125e-06,
+    "maxPriorError": 1.1099740326869778e-07,
+    "maxPersonalError": 2.3701202334081017e-07,
+    "driftAbove1eMinus5": 0,
+    "differentOrder": 0
+  },
+  "http": {
+    "local-challenge-598": {
+      "mode": "local",
+      "profiles": 598,
+      "eligible": 77,
+      "scenes": 1294,
+      "totals": [
+        {
+          "correct": 398,
+          "neutral": 405,
+          "preferred10": 383,
+          "other10": 236,
+          "preferred24": 460,
+          "other24": 328,
+          "won": 0,
+          "lost": 0,
+          "wonVsNeutral": 42,
+          "lostVsNeutral": 49
+        },
+        {
+          "correct": 418,
+          "neutral": 404,
+          "preferred10": 372,
+          "other10": 203,
+          "preferred24": 435,
+          "other24": 260,
+          "won": 43,
+          "lost": 23,
+          "wonVsNeutral": 58,
+          "lostVsNeutral": 44
+        }
+      ],
+      "delta_pp_95pct": [
+        0.669,
+        6.02
+      ]
+    },
+    "local-test-46": {
+      "mode": "local",
+      "profiles": 46,
+      "eligible": 77,
+      "scenes": 1294,
+      "totals": [
+        {
+          "correct": 33,
+          "neutral": 34,
+          "preferred10": 27,
+          "other10": 17,
+          "preferred24": 34,
+          "other24": 23,
+          "won": 0,
+          "lost": 0,
+          "wonVsNeutral": 1,
+          "lostVsNeutral": 2
+        },
+        {
+          "correct": 35,
+          "neutral": 34,
+          "preferred10": 26,
+          "other10": 11,
+          "preferred24": 34,
+          "other24": 19,
+          "won": 3,
+          "lost": 1,
+          "wonVsNeutral": 3,
+          "lostVsNeutral": 2
+        }
+      ],
+      "delta_pp_95pct": [
+        -4.348,
+        13.043
+      ]
+    },
+    "local-validation-112": {
+      "mode": "local",
+      "profiles": 112,
+      "eligible": 77,
+      "scenes": 1294,
+      "totals": [
+        {
+          "correct": 84,
+          "neutral": 85,
+          "preferred10": 73,
+          "other10": 35,
+          "preferred24": 94,
+          "other24": 54,
+          "won": 0,
+          "lost": 0,
+          "wonVsNeutral": 6,
+          "lostVsNeutral": 7
+        },
+        {
+          "correct": 85,
+          "neutral": 85,
+          "preferred10": 69,
+          "other10": 32,
+          "preferred24": 94,
+          "other24": 46,
+          "won": 8,
+          "lost": 7,
+          "wonVsNeutral": 9,
+          "lostVsNeutral": 9
+        }
+      ],
+      "delta_pp_95pct": [
+        -6.25,
+        8.036
+      ]
+    },
+    "official-test-5079": {
+      "mode": "official",
+      "profiles": 5079,
+      "eligible": 675,
+      "scenes": 0,
+      "totals": [
+        {
+          "correct": 3578,
+          "neutral": 3139,
+          "preferred10": 1546,
+          "other10": 460,
+          "preferred24": 2515,
+          "other24": 1078,
+          "won": 0,
+          "lost": 0,
+          "wonVsNeutral": 778,
+          "lostVsNeutral": 339
+        },
+        {
+          "correct": 3742,
+          "neutral": 3139,
+          "preferred10": 1648,
+          "other10": 449,
+          "preferred24": 2619,
+          "other24": 1004,
+          "won": 326,
+          "lost": 162,
+          "wonVsNeutral": 960,
+          "lostVsNeutral": 357
+        }
+      ],
+      "delta_pp_95pct": [
+        2.382,
+        4.076
+      ]
+    },
+    "official-validation-9612": {
+      "mode": "official",
+      "profiles": 9612,
+      "eligible": 675,
+      "scenes": 0,
+      "totals": [
+        {
+          "correct": 6731,
+          "neutral": 5944,
+          "preferred10": 2466,
+          "other10": 765,
+          "preferred24": 4006,
+          "other24": 1753,
+          "won": 0,
+          "lost": 0,
+          "wonVsNeutral": 1415,
+          "lostVsNeutral": 628
+        },
+        {
+          "correct": 7108,
+          "neutral": 5944,
+          "preferred10": 2672,
+          "other10": 703,
+          "preferred24": 4313,
+          "other24": 1657,
+          "won": 794,
+          "lost": 417,
+          "wonVsNeutral": 1900,
+          "lostVsNeutral": 736
+        }
+      ],
+      "delta_pp_95pct": [
+        3.215,
+        4.63
+      ]
+    }
+  },
+  "probe": [
+    {
+      "scenes": 1294,
+      "works": 85,
+      "profiles": 10,
+      "hits10": 4.9,
+      "genres10": 11.3,
+      "sources30": 28.2,
+      "sources60": 50,
+      "cases": {
+        "cold": {
+          "hits10": 0,
+          "genres10": 12,
+          "sources30": 29,
+          "sources60": 57,
+          "possible": 0,
+          "first": [
+            "911",
+            "3629",
+            "6433",
+            "951",
+            "7302",
+            "3022",
+            "25769",
+            "8235",
+            "3742",
+            "80834"
+          ]
+        },
+        "Horror": {
+          "hits10": 8,
+          "genres10": 10,
+          "sources30": 29,
+          "sources60": 55,
+          "possible": 10,
+          "first": [
+            "968",
+            "1348",
+            "911",
+            "6987",
+            "25762",
+            "4404",
+            "2747",
+            "3629",
+            "74164",
+            "1924"
+          ]
+        },
+        "Animation": {
+          "hits10": 3,
+          "genres10": 12,
+          "sources30": 29,
+          "sources60": 44,
+          "possible": 8,
+          "first": [
+            "3629",
+            "80834",
+            "80836",
+            "7302",
+            "6986",
+            "911",
+            "32898",
+            "951",
+            "3310",
+            "2899"
+          ]
+        },
+        "Comedy": {
+          "hits10": 7,
+          "genres10": 11,
+          "sources30": 29,
+          "sources60": 51,
+          "possible": 10,
+          "first": [
+            "3629",
+            "6986",
+            "3310",
+            "3742",
+            "25769",
+            "911",
+            "951",
+            "3022",
+            "8235",
+            "80834"
+          ]
+        },
+        "Adventure": {
+          "hits10": 6,
+          "genres10": 10,
+          "sources30": 27,
+          "sources60": 45,
+          "possible": 10,
+          "first": [
+            "32898",
+            "3629",
+            "7302",
+            "8235",
+            "6986",
+            "129836",
+            "911",
+            "174241",
+            "62383",
+            "104984"
+          ]
+        },
+        "Drama": {
+          "hits10": 7,
+          "genres10": 10,
+          "sources30": 29,
+          "sources60": 50,
+          "possible": 10,
+          "first": [
+            "3742",
+            "911",
+            "3310",
+            "6986",
+            "44587",
+            "77433",
+            "3022",
+            "49389",
+            "3132",
+            "150623"
+          ]
+        },
+        "Romance": {
+          "hits10": 7,
+          "genres10": 11,
+          "sources30": 29,
+          "sources60": 53,
+          "possible": 10,
+          "first": [
+            "3629",
+            "6986",
+            "25769",
+            "3742",
+            "911",
+            "951",
+            "8235",
+            "3310",
+            "25762",
+            "44587"
+          ]
+        },
+        "Sci-Fi": {
+          "hits10": 6,
+          "genres10": 10,
+          "sources30": 29,
+          "sources60": 46,
+          "possible": 10,
+          "first": [
+            "32898",
+            "968",
+            "104984",
+            "3629",
+            "7302",
+            "911",
+            "8235",
+            "4277",
+            "62383",
+            "129836"
+          ]
+        },
+        "Thriller": {
+          "hits10": 2,
+          "genres10": 13,
+          "sources30": 29,
+          "sources60": 49,
+          "possible": 2,
+          "first": [
+            "911",
+            "968",
+            "6987",
+            "49389",
+            "74164",
+            "3629",
+            "6433",
+            "3022",
+            "951",
+            "25762"
+          ]
+        },
+        "Crime": {
+          "hits10": 2,
+          "genres10": 12,
+          "sources30": 23,
+          "sources60": 50,
+          "possible": 4,
+          "first": [
+            "911",
+            "3742",
+            "3310",
+            "3629",
+            "49389",
+            "968",
+            "3022",
+            "951",
+            "44587",
+            "150623"
+          ]
+        },
+        "Western": {
+          "hits10": 1,
+          "genres10": 14,
+          "sources30": 29,
+          "sources60": 57,
+          "possible": 2,
+          "first": [
+            "3742",
+            "3310",
+            "911",
+            "49389",
+            "150623",
+            "44587",
+            "77433",
+            "3629",
+            "32898",
+            "4404"
+          ]
+        }
+      }
+    },
+    {
+      "scenes": 1294,
+      "works": 85,
+      "profiles": 10,
+      "hits10": 4.9,
+      "genres10": 10.8,
+      "sources30": 30,
+      "sources60": 52.6,
+      "cases": {
+        "cold": {
+          "hits10": 0,
+          "genres10": 13,
+          "sources30": 30,
+          "sources60": 57,
+          "possible": 0,
+          "first": [
+            "911",
+            "3629",
+            "6433",
+            "951",
+            "80834",
+            "3022",
+            "25769",
+            "8235",
+            "3742",
+            "104984"
+          ]
+        },
+        "Horror": {
+          "hits10": 7,
+          "genres10": 11,
+          "sources30": 30,
+          "sources60": 55,
+          "possible": 10,
+          "first": [
+            "968",
+            "1348",
+            "6987",
+            "911",
+            "162462",
+            "74164",
+            "4404",
+            "25762",
+            "3629",
+            "171465"
+          ]
+        },
+        "Animation": {
+          "hits10": 6,
+          "genres10": 11,
+          "sources30": 30,
+          "sources60": 48,
+          "possible": 8,
+          "first": [
+            "3629",
+            "80836",
+            "80834",
+            "71472",
+            "127054",
+            "140541",
+            "25769",
+            "911",
+            "3022",
+            "162462"
+          ]
+        },
+        "Comedy": {
+          "hits10": 8,
+          "genres10": 10,
+          "sources30": 30,
+          "sources60": 48,
+          "possible": 10,
+          "first": [
+            "3629",
+            "6986",
+            "3022",
+            "25769",
+            "150623",
+            "3310",
+            "911",
+            "951",
+            "8235",
+            "80836"
+          ]
+        },
+        "Adventure": {
+          "hits10": 6,
+          "genres10": 11,
+          "sources30": 30,
+          "sources60": 51,
+          "possible": 10,
+          "first": [
+            "3629",
+            "32898",
+            "7302",
+            "129836",
+            "104984",
+            "174241",
+            "6986",
+            "8235",
+            "911",
+            "74097"
+          ]
+        },
+        "Drama": {
+          "hits10": 8,
+          "genres10": 10,
+          "sources30": 30,
+          "sources60": 56,
+          "possible": 10,
+          "first": [
+            "3742",
+            "77433",
+            "911",
+            "3310",
+            "150623",
+            "44587",
+            "6986",
+            "3022",
+            "25762",
+            "74097"
+          ]
+        },
+        "Romance": {
+          "hits10": 6,
+          "genres10": 9,
+          "sources30": 30,
+          "sources60": 53,
+          "possible": 10,
+          "first": [
+            "3629",
+            "911",
+            "951",
+            "6986",
+            "150623",
+            "25769",
+            "3742",
+            "8235",
+            "3310",
+            "77433"
+          ]
+        },
+        "Sci-Fi": {
+          "hits10": 5,
+          "genres10": 11,
+          "sources30": 30,
+          "sources60": 53,
+          "possible": 10,
+          "first": [
+            "104984",
+            "32898",
+            "968",
+            "129836",
+            "140541",
+            "3629",
+            "911",
+            "7302",
+            "8235",
+            "174241"
+          ]
+        },
+        "Thriller": {
+          "hits10": 2,
+          "genres10": 13,
+          "sources30": 30,
+          "sources60": 53,
+          "possible": 2,
+          "first": [
+            "911",
+            "968",
+            "74164",
+            "6987",
+            "162462",
+            "3629",
+            "3022",
+            "6433",
+            "25769",
+            "150623"
+          ]
+        },
+        "Crime": {
+          "hits10": 1,
+          "genres10": 11,
+          "sources30": 30,
+          "sources60": 53,
+          "possible": 4,
+          "first": [
+            "911",
+            "3629",
+            "3742",
+            "3310",
+            "150623",
+            "3022",
+            "951",
+            "44587",
+            "968",
+            "77433"
+          ]
+        },
+        "Western": {
+          "hits10": 0,
+          "genres10": 11,
+          "sources30": 30,
+          "sources60": 56,
+          "possible": 2,
+          "first": [
+            "3742",
+            "3310",
+            "77433",
+            "911",
+            "150623",
+            "3629",
+            "44587",
+            "3022",
+            "25764",
+            "4404"
+          ]
+        }
+      }
+    }
+  ]
+}

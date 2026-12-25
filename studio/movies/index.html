@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080808">
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="preload" as="font" type="font/woff2" href="/onest.woff2" crossorigin>
+  <script defer src="/shell.js"></script>
+  <title>Фильмы · CINATRA</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="/feed/taste.css">
+  <script type="module" src="./app.js"></script>
+  <link rel="stylesheet" href="/shell.css">
+  <link rel="modulepreload" href="/release.js">
+  <link rel="modulepreload" href="/movies/covers.js">
+  <link rel="modulepreload" href="/feed/taste.js">
+  <link rel="modulepreload" href="/genres.js">
+</head>
+<body>
+  <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="7.6"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5 19 19M5 19 19 5"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M9 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M13 3h8v8M21 3 10 14"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21 4 13A5.8 5.8 0 0 1 12 4.6 5.8 5.8 0 0 1 20 13Z"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.5L5 21Z"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4 20 12 7 20Z"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16m10-16v16M3 9h4m10 0h4M3 15h4m10 0h4M7 12h10"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m10 4 2 6 6 2-6 2-2 6-2-6-6-2 6-2Zm9-2v5m-2.5-2.5h5M19 17v4m-2-2h4"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 1 1 16 0"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 9a9 9 0 1 1 1 8M3 3v6h6"/></symbol>
+  </svg>
+  <header class="global" data-view="movies"></header>
+  <main class="wrap">
+    <div class="catalog-tools">
+      <h1 id="title">Фильмы</h1>
+      <div class="search">
+        <form role="search" id="searchForm">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M6 12h12m-8 6h4"/></svg>
+          <input type="search" id="query" role="combobox" aria-label="Поиск фильмов по названию" aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false" autocomplete="off" placeholder="Название фильма или год" maxlength="90">
+          <button type="button" id="clearQuery" class="icon" aria-label="Очистить поиск" hidden><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+        </form>
+        <div role="listbox" id="suggestions" aria-label="Варианты названий" hidden></div>
+      </div>
+      <div class="personal-tools">
+        <button id="openSaved" class="action" aria-haspopup="dialog" aria-controls="saved" title="Посмотреть позже">
+          <svg aria-hidden="true"><use href="#i-bookmark"/></svg>
+          <span><span class="tool-first">Посмотреть </span>позже</span>
+          <span id="savedCount">0</span>
+        </button>
+        <button id="openProfile" class="action" aria-haspopup="dialog" aria-controls="profile" title="Мои оценки">
+          <svg aria-hidden="true"><use href="#i-person"/></svg>
+          <span><span class="tool-first">Мои </span>оценки</span>
+          <span id="profileCount">0</span>
+        </button>
+      </div>
+    </div>
+    <section id="catalog" aria-labelledby="title">
+      <div class="heading">
+        <div class="formats" role="group" aria-label="Где доступны сцены">
+          <button class="action" id="allFilms" aria-pressed="true" aria-controls="results" title="Весь каталог">Все фильмы<span id="allTotal"></span></button>
+          <button class="action" id="onlyClips" aria-pressed="false" aria-controls="results" title="Фильмы с клипами в плеере CINATRA">
+            <svg aria-hidden="true"><use href="#i-play"/></svg>В плеере<span id="clipsTotal"></span>
+          </button>
+          <button hidden class="action" id="official" aria-pressed="false" aria-controls="results" title="Сцены на YouTube и Rotten Tomatoes">
+            <svg aria-hidden="true"><use href="#i-external"/></svg>У издателей<span id="officialTotal"></span>
+          </button>
+        </div>
+        <div class="mode-tools">
+        <div id="mode" role="group" aria-label="Учитывать ли оценки">
+          <button id="personal" aria-pressed="true"><svg aria-hidden="true"><use href="#i-spark"/></svg>Для меня</button>
+          <button id="plain" aria-pressed="false">Без истории</button>
+        </div>
+        <button class="action" id="choose-taste" aria-haspopup="dialog" aria-controls="taste-dialog">
+          <svg aria-hidden="true"><use href="#i-heart"/></svg>Мой вкус
+        </button>
+        </div>
+      </div>
+      <div class="catalog-insights">
+      <div class="context">
+        <p id="explain"></p>
+        <a id="findScene" hidden class="action" href="/find.html?scope=cinema">
+          <svg aria-hidden="true"><use href="#i-search"/></svg><span>Найти сцену</span>
+        </a>
+        <button class="action" id="extension" aria-haspopup="dialog" aria-controls="channelDialog" hidden>
+          Ещё по вкусу · <b id="extensionTotal"></b><svg aria-hidden="true"><use href="#i-right"/></svg>
+        </button>
+      </div>
+      <details id="retrieval" hidden>
+        <summary><svg aria-hidden="true"><use href="#i-spark"/></svg>Как подобраны фильмы <svg aria-hidden="true"><use href="#i-down"/></svg></summary>
+        <div class="retrieval-body">
+          <div id="taste" hidden></div>
+          <div class="method-links">
+        <a class="text" id="orderPreview" href="./order.html" hidden>Сравнить модели <svg aria-hidden="true"><use href="#i-right"/></svg></a>
+        <button class="text" id="compare" aria-haspopup="dialog" hidden>Сравнить списки <svg aria-hidden="true"><use href="#i-right"/></svg></button>
+          </div>
+          <ol id="steps" aria-label="Этапы отбора"></ol>
+          <div id="channels" role="group" aria-label="Открыть фильмы по источнику"></div>
+          <p id="videoStats"></p>
+        </div>
+      </details>
+      </div>
+      <div class="facets">
+        <label id="period" class="options">
+          <span>Все годы</span><svg aria-hidden="true"><use href="#i-down"/></svg>
+          <select id="years" aria-label="Год выхода" aria-controls="results">
+            <option value="">Все годы</option>
+            <option value="2024:">С 2024 года</option>
+            <option value="2026:2026">2026</option>
+            <option value="2025:2025">2025</option>
+            <option value="2024:2024">2024</option>
+            <option value="2020:">С 2020 года</option>
+            <option value="2023:2023">2023</option>
+            <option value="2022:2022">2022</option>
+            <option value="2021:2021">2021</option>
+            <option value="2020:2020">2020</option>
+            <option value="2010:2019">2010–2019</option>
+            <option value="2000:2009">2000–2009</option>
+            <option value="1990:1999">1990–1999</option>
+            <option value="1980:1989">1980–1989</option>
+            <option value="1970:1979">1970–1979</option>
+            <option value=":1969">До 1970</option>
+          </select>
+        </label>
+        <div id="genres" aria-label="Жанры" role="group"></div>
+      </div>
+      <p id="filmScope" hidden></p>
+      <div id="error" class="empty" role="alert" hidden>
+        <h2>Не удалось загрузить каталог</h2>
+        <p id="errorText"></p>
+        <button id="retry" class="action">Попробовать ещё раз</button>
+      </div>
+      <div id="loading" role="status"><span></span>Загружаем фильмы…</div>
+      <p class="sr" id="live" aria-live="polite"></p>
+      <div id="clipShelf"></div>
+      <div id="results"></div>
+      <div id="empty" class="empty" hidden>
+        <h2 id="noTitles">Ничего не найдено</h2>
+        <p id="emptyHint">Попробуйте другое название или снимите фильтр жанра.</p>
+        <div id="sceneMatches" aria-label="Совпадения в описаниях сцен" aria-live="polite" hidden></div>
+        <button class="action" id="allSources" hidden>Искать во всём каталоге</button>
+        <button class="action" id="resetSearch">Показать все фильмы</button>
+      </div>
+      <button id="more" hidden class="action">Показать ещё <svg aria-hidden="true"><use href="#i-down"/></svg></button>
+    </section>
+    <div id="playerShelf">
+    <section id="feature" hidden aria-label="Коллекция с клипами">
+      <div id="showcase"></div>
+      <div id="previews" role="group" aria-label="Другие фильмы с клипами"></div>
+    </section>
+    </div>
+    <aside class="credits" aria-label="Источники обложек">
+      <a href="https://www.themoviedb.org/" rel="noreferrer noopener" target="_blank"><img src="/tmdb.svg" alt="TMDB" width="96" height="13" loading="lazy"></a>
+      <p>Обложки фильмов предоставлены TMDB. Превью сцен доступны на YouTube.<br>
+        <span lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</span></p>
+    </aside>
+  </main>
+  <footer class="wrap">
+    <p>Данные о фильмах и оценках — MovieLens, GroupLens Research. В расширенной версии часть пропущенных жанров дополнена по Wikidata. Если обложка недоступна, показываем иллюстрацию.</p>
+    <a href="/">Перейти в студию <svg aria-hidden="true"><use href="#i-right"/></svg></a>
+  </footer>
+  <dialog id="channelDialog" aria-labelledby="channelTitle" aria-describedby="channelHint">
+    <div class="dialog-head">
+      <h2 id="channelTitle"></h2>
+      <button class="icon" data-close autofocus aria-label="Закрыть подборку"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <p class="sub" id="channelHint"></p>
+    <p id="channelStatus" role="status"></p>
+    <ol id="channelList" aria-label="Фильмы и их места в каталоге"></ol>
+    <button class="action" id="channelMore" aria-controls="channelList" hidden>Показать ещё</button>
+  </dialog>
+  <dialog id="saved" aria-labelledby="savedTitle" aria-describedby="savedHint">
+    <div class="dialog-head">
+      <h2 id="savedTitle">Посмотреть позже</h2>
+      <button class="icon" data-close aria-label="Закрыть список"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <p class="sub" id="savedHint">Список хранится только в этом браузере на этом устройстве. Закладки не влияют на рекомендации.</p>
+    <div class="saved-tools" hidden id="savedTools">
+      <span id="savedTotal" role="status"></span>
+      <button class="text" id="clearSaved" aria-haspopup="dialog">Очистить список</button>
+    </div>
+    <div id="savedList" aria-busy="false"></div>
+  </dialog>
+  <dialog id="confirmClear" aria-labelledby="clearTitle">
+    <h2 id="clearTitle">Очистить «Посмотреть позже»?</h2>
+    <p class="sub">Уберём все закладки в этом браузере. Оценки фильмов и история клипов сохранятся.</p>
+    <div class="actions">
+      <button class="action" data-close autofocus>Отмена</button>
+      <button id="clearAll" class="action primary">Очистить</button>
+    </div>
+  </dialog>
+  <dialog id="profile" aria-labelledby="profileTitle">
+    <div class="dialog-head">
+      <h2 id="profileTitle">Мои оценки</h2>
+      <button class="icon" data-close aria-label="Закрыть"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <p class="sub" id="privacy"></p>
+    <div id="profileTools" hidden>
+      <div class="profile-search">
+        <svg aria-hidden="true"><use href="#i-search"/></svg>
+        <input type="search" id="profileQuery" placeholder="Название фильма или год" aria-label="Поиск в моих оценках" autocomplete="off" maxlength="120" aria-controls="profileList">
+        <button type="button" class="icon" hidden id="clearProfileQuery" aria-label="Очистить поиск по оценкам"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <div id="profileFilters" role="group" aria-label="Тип оценки">
+        <button type="button" data-vote="all" aria-pressed="true">Все</button>
+        <button type="button" data-vote="liked" aria-pressed="false">Нравится</button>
+        <button type="button" data-vote="disliked" aria-pressed="false">Не моё</button>
+        <button type="button" data-vote="clips" aria-pressed="false">Из клипов</button>
+      </div>
+      <div id="profileMatches" role="status"></div>
+    </div>
+    <div id="profileList"></div>
+    <button class="action" id="resetProfile"><svg aria-hidden="true"><use href="#i-reset"/></svg>Сбросить все оценки</button>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">Сбросить оценки фильмов?</h2>
+    <p id="scope" class="sub">Удалим все оценки фильмов и историю действий с клипами в этом браузере. Восстановить их не получится. Закладки в «Посмотреть позже» сохранятся.</p>
+    <div class="actions">
+      <button class="action" data-close autofocus>Отмена</button>
+      <button id="reset" class="action primary">Сбросить</button>
+    </div>
+  </dialog>
+  <dialog id="details" aria-labelledby="detailsTitle">
+    <div class="dialog-head">
+      <span id="detailsKind" class="overline">Фильм</span>
+      <button class="text" id="backToMovie" hidden><svg aria-hidden="true"><use href="#i-left"/></svg><span>Назад</span></button>
+      <button class="icon" data-close aria-label="Закрыть"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div id="movie"></div>
+  </dialog>
+  <dialog id="rankComparison" aria-labelledby="rankTitle" aria-describedby="rankSummary">
+    <header class="rank-heading">
+      <div class="dialog-head">
+        <div><span class="overline" id="rankKind"></span><h2 id="rankTitle"></h2></div>
+        <button class="icon" data-close aria-label="Закрыть сравнение" autofocus><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <p class="sub" id="rankSummary" role="status"></p>
+      <button class="action" id="rankRetry" hidden>Повторить</button>
+      <div id="rankLabels" aria-hidden="true" hidden>
+        <span id="rankEntry"></span><span>Для меня</span><span>Без истории</span><span>Сдвиг</span>
+      </div>
+    </header>
+    <div id="rankRows"></div>
+  </dialog>
+  <dialog id="comparison" aria-labelledby="comparisonTitle">
+    <div class="dialog-head">
+      <h2 id="comparisonTitle">Как изменился список</h2>
+      <button class="icon" data-close aria-label="Закрыть"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <p id="difference" class="sub"></p>
+    <div id="sides"></div>
+  </dialog>
+  <div id="toast" hidden>
+    <span id="message" role="status"></span>
+    <button id="undo" class="text" hidden>Отменить</button>
+    <button id="dismiss" class="icon" aria-label="Закрыть уведомление"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <noscript>Для работы с каталогом включите JavaScript.</noscript>
+  <dialog id="taste-dialog" aria-labelledby="taste-title" class="catalog-taste">
+    <div class="dialog-head">
+      <h2 id="taste-title">Мой вкус</h2>
+      <button class="icon" id="close-taste" aria-label="Закрыть настройку" autofocus>
+        <svg aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <section id="taste-picker" aria-label="Оценить фильмы"></section>
+  </dialog>
+</body>
+</html>

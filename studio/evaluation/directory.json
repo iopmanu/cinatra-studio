@@ -1,0 +1,226 @@
+{
+  "reference": "657ee7c",
+  "ranker": "99102bd",
+  "scenes": 1294,
+  "history": 20,
+  "requests": 300,
+  "warmup": 40,
+  "order": [
+    "before",
+    "after",
+    "after",
+    "before",
+    "after",
+    "before"
+  ],
+  "before": {
+    "official4": [
+      {
+        "test": "official",
+        "clients": 4,
+        "requests": 300,
+        "ok": 300,
+        "ms": {
+          "p50": 67.91,
+          "p95": 101.01,
+          "p99": 270.88,
+          "max": 291.41
+        },
+        "rps": 53.64,
+        "bytes": 107465,
+        "javaTicks": 1552,
+        "nodeTicks": 450
+      },
+      {
+        "test": "official",
+        "clients": 4,
+        "requests": 300,
+        "ok": 300,
+        "ms": {
+          "p50": 59.11,
+          "p95": 97.47,
+          "p99": 187.18,
+          "max": 201.81
+        },
+        "rps": 61.11,
+        "bytes": 107465,
+        "javaTicks": 1388,
+        "nodeTicks": 377
+      },
+      {
+        "test": "official",
+        "clients": 4,
+        "requests": 300,
+        "ok": 300,
+        "ms": {
+          "p50": 56.72,
+          "p95": 77.21,
+          "p99": 140.17,
+          "max": 155.54
+        },
+        "rps": 65.65,
+        "bytes": 107465,
+        "javaTicks": 1355,
+        "nodeTicks": 348
+      }
+    ],
+    "official12": [
+      {
+        "test": "official",
+        "clients": 12,
+        "requests": 300,
+        "ok": 300,
+        "ms": {
+          "p50": 186.85,
+          "p95": 322.8,
+          "p99": 388.01,
+          "max": 426.9
+        },
+        "rps": 57.62,
+        "bytes": 107601,
+        "javaTicks": 1388,
+        "nodeTicks": 474
+      },
+      {
+        "test": "official",
+        "clients": 12,
+        "requests": 300,
+        "ok": 300,
+        "ms": {
+          "p50": 180.8,
+          "p95": 253.02,
+          "p99": 278.34,
+          "max": 310.58
+        },
+        "rps": 63.15,
+        "bytes": 107601,
+        "javaTicks": 1407,
+        "nodeTicks": 407
+      },
+      {
+        "test": "official",
+        "clients": 12,
+        "requests": 300,
+        "ok": 300,
+        "ms": {
+          "p50": 169.64,
+          "p95": 204.12,
+          "p99": 218.89,
+          "max": 231.17
+        },
+        "rps": 69.12,
+        "bytes": 107601,
+        "javaTicks": 1251,
+        "nodeTicks": 408
+      }
+    ]
+  },
+  "after": {
+    "official4": [
+      {
+        "test": "official",
+        "clients": 4,
+        "requests": 300,
+        "ok": 300,
+        "ms": {
+          "p50": 22.27,
+          "p95": 33.78,
+          "p99": 90.08,
+          "max": 104.92
+        },
+        "rps": 165.37,
+        "bytes": 23883,
+        "javaTicks": 407,
+        "nodeTicks": 122
+      },
+      {
+        "test": "official",
+        "clients": 4,
+        "requests": 300,
+        "ok": 300,
+        "ms": {
+          "p50": 20.25,
+          "p95": 35.98,
+          "p99": 126.05,
+          "max": 142.18
+        },
+        "rps": 167.66,
+        "bytes": 23883,
+        "javaTicks": 408,
+        "nodeTicks": 119
+      },
+      {
+        "test": "official",
+        "clients": 4,
+        "requests": 300,
+        "ok": 300,
+        "ms": {
+          "p50": 20.59,
+          "p95": 32.54,
+          "p99": 45.44,
+          "max": 68.17
+        },
+        "rps": 173.65,
+        "bytes": 23883,
+        "javaTicks": 409,
+        "nodeTicks": 97
+      }
+    ],
+    "official12": [
+      {
+        "test": "official",
+        "clients": 12,
+        "requests": 300,
+        "ok": 300,
+        "ms": {
+          "p50": 57.73,
+          "p95": 99.17,
+          "p99": 226.66,
+          "max": 247.2
+        },
+        "rps": 178.51,
+        "bytes": 23873,
+        "javaTicks": 469,
+        "nodeTicks": 138
+      },
+      {
+        "test": "official",
+        "clients": 12,
+        "requests": 300,
+        "ok": 300,
+        "ms": {
+          "p50": 52.86,
+          "p95": 105.74,
+          "p99": 125.58,
+          "max": 135.49
+        },
+        "rps": 203.23,
+        "bytes": 23873,
+        "javaTicks": 405,
+        "nodeTicks": 124
+      },
+      {
+        "test": "official",
+        "clients": 12,
+        "requests": 300,
+        "ok": 300,
+        "ms": {
+          "p50": 49.31,
+          "p95": 61.38,
+          "p99": 66.57,
+          "max": 70.51
+        },
+        "rps": 238.35,
+        "bytes": 23873,
+        "javaTicks": 369,
+        "nodeTicks": 105
+      }
+    ]
+  },
+  "parity": {
+    "pages": 144,
+    "films": 2896,
+    "oldBytes": 14158370,
+    "newBytes": 1978130
+  }
+}

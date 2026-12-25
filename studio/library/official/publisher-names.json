@@ -1,0 +1,82 @@
+{
+  "5459": {
+    "catalog": "Men in Black II (a.k.a. MIIB) (a.k.a. MIB 2)",
+    "publisher": "Men in Black II",
+    "slug": "men_in_black_ii",
+    "entity": "Q156597",
+    "imdbId": "tt0120912",
+    "year": 2002
+  },
+  "285593": {
+    "catalog": "Guardians of the Galaxy Volume 3",
+    "publisher": "Guardians of the Galaxy Vol. 3",
+    "slug": "guardians_of_the_galaxy_vol_3",
+    "entity": "Q29226331",
+    "imdbId": "tt6791350",
+    "year": 2023
+  },
+  "249964": {
+    "catalog": "F9",
+    "publisher": "F9 The Fast Saga",
+    "slug": "f9",
+    "entity": "Q29466808",
+    "imdbId": "tt5433138",
+    "year": 2021
+  },
+  "251606": {
+    "catalog": "Hitman's Wife's Bodyguard",
+    "publisher": "The Hitman's Wife's Bodyguard",
+    "slug": "the_hitmans_wifes_bodyguard",
+    "entity": "Q61951885",
+    "imdbId": "tt8385148",
+    "year": 2021
+  },
+  "285851": {
+    "catalog": "Air: Courting a Legend",
+    "publisher": "Air",
+    "slug": "air_2023",
+    "entity": "Q115625646",
+    "imdbId": "tt16419074",
+    "year": 2023
+  },
+  "284293": {
+    "catalog": "The Covenant",
+    "publisher": "Guy Ritchie's The Covenant",
+    "slug": "guy_ritchies_the_covenant",
+    "entity": "Q110819073",
+    "imdbId": "tt4873118",
+    "year": 2023
+  },
+  "122926": {
+    "catalog": "Untitled Spider-Man Reboot",
+    "publisher": "Spider-Man: Homecoming",
+    "slug": "spider_man_homecoming",
+    "entity": "Q23010088",
+    "imdbId": "tt2250912",
+    "year": 2017
+  },
+  "94777": {
+    "catalog": "Men in Black III (M.III.B.) (M.I.B.³)",
+    "publisher": "Men in Black 3",
+    "slug": "men_in_black_iii",
+    "entity": "Q327713",
+    "imdbId": "tt1409024",
+    "year": 2012
+  },
+  "38038": {
+    "catalog": "Wallace & Gromit in The Curse of the Were-Rabbit",
+    "publisher": "Wallace & Gromit: The Curse of the Were-Rabbit",
+    "slug": "wallace_and_gromit_the_curse_of_the_were_rabbit",
+    "entity": "Q318428",
+    "imdbId": "tt0312004",
+    "year": 2005
+  },
+  "168248": {
+    "catalog": "John Wick: Chapter Two",
+    "publisher": "John Wick: Chapter 2",
+    "slug": "john_wick_chapter_2",
+    "entity": "Q21451640",
+    "imdbId": "tt4425200",
+    "year": 2017
+  }
+}

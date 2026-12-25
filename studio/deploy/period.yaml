@@ -1,0 +1,12 @@
+# Optional, unattributed fallback for a dated browse request.
+services:
+  ranker:
+    environment:
+      CINATRA_PERIOD_NEIGHBORS: /period.bin
+    volumes:
+      - type: bind
+        source: ${CINATRA_PERIOD_NEIGHBORS:?Set CINATRA_PERIOD_NEIGHBORS to the period NBR1 file}
+        target: /period.bin
+        read_only: true
+        bind:
+          create_host_path: false

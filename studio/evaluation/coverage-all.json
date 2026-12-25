@@ -1,0 +1,86 @@
+{
+  "directory": {
+    "cards": 87980,
+    "pages": 1467,
+    "raw_keys": 87989,
+    "unique_keys": 87989,
+    "official": 3155,
+    "local": 77,
+    "available_in_both": 3,
+    "any_video": 3229,
+    "metadata_only": 84751,
+    "references": 9664,
+    "recent": 7984,
+    "recent_with_links": 149,
+    "recent_references": 924
+  },
+  "timings": {
+    "clients": 12,
+    "requests": 84751,
+    "elapsedSec": 363.3,
+    "rps": 233.3,
+    "p50": 46.6,
+    "p95": 87.4,
+    "p99": 128.3
+  },
+  "all": {
+    "seeds": 84751,
+    "filled": 77713,
+    "empty": 7038,
+    "distinct": 2906,
+    "mostCommon": 7690,
+    "slots": 233139,
+    "noSharedGenre": 166,
+    "partial": 0,
+    "distinctSets": 34914,
+    "mostCommonSet": 2667
+  },
+  "withGenres": {
+    "seeds": 77660,
+    "filled": 77660,
+    "empty": 0,
+    "distinct": 2905,
+    "mostCommon": 7690,
+    "slots": 232980,
+    "noSharedGenre": 7,
+    "partial": 0,
+    "distinctSets": 34871,
+    "mostCommonSet": 2667
+  },
+  "noGenre": {
+    "seeds": 7091,
+    "filled": 53,
+    "empty": 7038,
+    "distinct": 84,
+    "mostCommon": 15,
+    "slots": 159,
+    "noSharedGenre": 159,
+    "partial": 0,
+    "distinctSets": 52,
+    "mostCommonSet": 2
+  },
+  "documentaryOnly": {
+    "seeds": 8163,
+    "filled": 8163,
+    "empty": 0,
+    "distinct": 15,
+    "mostCommon": 7289,
+    "slots": 24489,
+    "noSharedGenre": 0,
+    "partial": 0,
+    "distinctSets": 134,
+    "mostCommonSet": 2599
+  },
+  "extendedSince2020": {
+    "seeds": 7835,
+    "filled": 7596,
+    "empty": 239,
+    "distinct": 1613,
+    "mostCommon": 1161,
+    "slots": 22788,
+    "noSharedGenre": 13,
+    "partial": 0,
+    "distinctSets": 3935,
+    "mostCommonSet": 613
+  }
+}

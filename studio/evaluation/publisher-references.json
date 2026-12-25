@@ -1,0 +1,27 @@
+{
+  "index": {
+    "revision": "b1b2f34aa9631f8251e7f9720c4dc32ae90918d238464e99041db660e02aac47",
+    "documents": 10439,
+    "contexts": 10374,
+    "sources": 3281
+  },
+  "sweep": {
+    "fullPass": 10374,
+    "replies": "760113905410a65f8192b13a92fcba0eebe2ea9b6715e58aea84cf7b75b14e0a",
+    "spotChecks": 1038,
+    "seconds": 11.9,
+    "exposedSources": 3270,
+    "atLeast": {
+      "1": 10319,
+      "3": 10050,
+      "8": 9045,
+      "16": 7267,
+      "24": 5717
+    },
+    "latency": {
+      "p50": 3.57,
+      "p95": 11.81,
+      "p99": 25.29
+    }
+  }
+}
