@@ -1,0 +1,122 @@
+{
+  "all": {
+    "references": 900,
+    "own_links": 75,
+    "no_links_before": 34,
+    "empty_to_direct": 0,
+    "empty_to_three": 32,
+    "empty_to_three_documentary": 32,
+    "recovered_sets": 1,
+    "most_common_recovered_set": 32,
+    "recovered_titles": 3,
+    "lost_slots": 0,
+    "before_remaining": {
+      "seeds": 825,
+      "filled": 791,
+      "empty": 34,
+      "distinct": 743,
+      "mostCommon": 71,
+      "slots": 2373,
+      "noSharedGenre": 42
+    },
+    "after_remaining": {
+      "seeds": 825,
+      "filled": 823,
+      "empty": 2,
+      "distinct": 745,
+      "mostCommon": 72,
+      "slots": 2469,
+      "noSharedGenre": 42
+    }
+  },
+  "primary": {
+    "references": 300,
+    "own_links": 0,
+    "no_links_before": 0,
+    "empty_to_direct": 0,
+    "empty_to_three": 0,
+    "empty_to_three_documentary": 0,
+    "recovered_sets": 0,
+    "most_common_recovered_set": 0,
+    "recovered_titles": 0,
+    "lost_slots": 0,
+    "before_remaining": {
+      "seeds": 300,
+      "filled": 300,
+      "empty": 0,
+      "distinct": 319,
+      "mostCommon": 39,
+      "slots": 900,
+      "noSharedGenre": 23
+    },
+    "after_remaining": {
+      "seeds": 300,
+      "filled": 300,
+      "empty": 0,
+      "distinct": 319,
+      "mostCommon": 40,
+      "slots": 900,
+      "noSharedGenre": 23
+    }
+  },
+  "extended": {
+    "references": 300,
+    "own_links": 0,
+    "no_links_before": 8,
+    "empty_to_direct": 0,
+    "empty_to_three": 6,
+    "empty_to_three_documentary": 6,
+    "recovered_sets": 1,
+    "most_common_recovered_set": 6,
+    "recovered_titles": 3,
+    "lost_slots": 0,
+    "before_remaining": {
+      "seeds": 300,
+      "filled": 292,
+      "empty": 8,
+      "distinct": 444,
+      "mostCommon": 20,
+      "slots": 876,
+      "noSharedGenre": 12
+    },
+    "after_remaining": {
+      "seeds": 300,
+      "filled": 298,
+      "empty": 2,
+      "distinct": 447,
+      "mostCommon": 20,
+      "slots": 894,
+      "noSharedGenre": 12
+    }
+  },
+  "recent": {
+    "references": 300,
+    "own_links": 75,
+    "no_links_before": 26,
+    "empty_to_direct": 0,
+    "empty_to_three": 26,
+    "empty_to_three_documentary": 26,
+    "recovered_sets": 1,
+    "most_common_recovered_set": 26,
+    "recovered_titles": 3,
+    "lost_slots": 0,
+    "before_remaining": {
+      "seeds": 225,
+      "filled": 199,
+      "empty": 26,
+      "distinct": 271,
+      "mostCommon": 20,
+      "slots": 597,
+      "noSharedGenre": 7
+    },
+    "after_remaining": {
+      "seeds": 225,
+      "filled": 225,
+      "empty": 0,
+      "distinct": 273,
+      "mostCommon": 26,
+      "slots": 675,
+      "noSharedGenre": 7
+    }
+  }
+}

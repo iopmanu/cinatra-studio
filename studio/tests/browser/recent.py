@@ -103,8 +103,9 @@ with sync_playwright() as p:
     with page.expect_response(recent) as first:
         page.goto(cinema + "?since=2020")
     body = first.value.json()
-    assert body["scope"]["period"]["since"] == 2020 and body["page"]["total"] >= 10
+    assert body["scope"]["period"]["since"] == 2020 and body["page"]["total"] >= 145
     assert all(r["year"] >= 2020 for r in body["items"])
+    assert body["scope"]["films"] == body["scope"]["period"]["excluded"] + body["page"]["total"]
     expect(page.locator("#recent")).to_be_checked()
     expect(page.locator("#recent")).to_be_enabled()
     link = page.locator("#current .primary")

@@ -65,10 +65,10 @@ def paired(samples, delta):
     }
 
 
-def check(folder, ports, year):
+def check(folder, ports, year, directory=None):
     if len(set(ports)) != 2 or not all(3000 < p <= 65535 for p in ports):
         raise ValueError("Choose two different private test ports")
-    directory = Path(__file__).resolve().parents[1] / "library" / "official-scenes.json"
+    directory = directory or Path(__file__).resolve().parents[1] / "library" / "official-scenes.json"
     members = {r["movieId"] for r in json.loads(directory.read_text())}
     eligible = sorted(members, key=int)
     samples = list(outcomes(folder, year, members))
@@ -130,5 +130,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("ports", nargs=2, type=int)
+    parser.add_argument("--directory", type=Path, help="Release JSON used when building the graph")
     args = parser.parse_args()
-    print(json.dumps([check(args.folder, args.ports, year) for year in (2022, 2023)], indent=2))
+    print(json.dumps([check(args.folder, args.ports, year, args.directory) for year in (2022, 2023)], indent=2))

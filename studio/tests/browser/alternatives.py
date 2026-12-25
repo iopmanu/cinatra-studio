@@ -65,7 +65,10 @@ with sync_playwright() as p:
     button.press("Enter")
     expect(tab.locator(".official-list")).to_be_visible()
     assert not tab.locator(".other-scenes").count() and "movie=" + source in tab.url
-    assert tab.locator('.official-list a[href*="youtube.com"]').count() > 0
+    release = tab.locator(".official-list a")
+    assert release.count() > 0
+    for url in release.evaluate_all("items => items.map(x => x.href)"):
+        assert url.startswith(("https://www.youtube.com/watch?v=", "https://www.rottentomatoes.com/m/"))
     tab.click("#backToMovie")
     expect(button).to_be_focused()
     assert "movie=" + movie in tab.url and profile(ctx) == []

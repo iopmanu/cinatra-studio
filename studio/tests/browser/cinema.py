@@ -61,7 +61,9 @@ with sync_playwright() as p:
     assert page.locator('.scene-tabs button').count() > 1
     external_link = page.locator('#current .primary')
     href = external_link.get_attribute('href')
-    assert re.fullmatch(r'https://www.youtube.com/watch\?v=[A-Za-z0-9_-]{11}', href)
+    assert re.fullmatch(
+        r'https://www\.(?:youtube\.com/watch\?v=[A-Za-z0-9_-]{11}|rottentomatoes\.com/m/[a-z0-9_-]{1,120}/videos/[A-Za-z0-9_-]{12})', href
+    )
     page.locator('.scene-tabs button').nth(1).focus()
     page.keyboard.press('Enter')
     expect(page.locator('.scene-tabs [aria-pressed=true]')).to_be_focused()

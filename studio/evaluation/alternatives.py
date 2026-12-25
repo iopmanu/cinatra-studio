@@ -38,8 +38,8 @@ def catalog(folder):
     return films
 
 
-def inventory():
-    path = Path(__file__).resolve().parents[1] / "library" / "official-scenes.json"
+def inventory(directory=None):
+    path = directory or Path(__file__).resolve().parents[1] / "library" / "official-scenes.json"
     return Counter(x["movieId"] for x in json.loads(path.read_text()))
 
 
@@ -85,11 +85,11 @@ def summary(films, ids, results):
     )
 
 
-def run(port, folder):
+def run(port, folder, directory=None):
     if not 3301 <= port <= 3499:
         raise ValueError("Use an isolated Studio on a loopback test port")
     films = catalog(folder)
-    counts = inventory()
+    counts = inventory(directory)
     seeds = list(sample(films, counts))
     profiles = [Profile(port) for _ in range(24)]
     for p in profiles:
@@ -153,5 +153,6 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("port", type=int)
     cli.add_argument("folder", type=Path)
+    cli.add_argument("--directory", type=Path, help="Release JSON served by this test instance")
     args = cli.parse_args()
-    print(json.dumps(run(args.port, args.folder), indent=2))
+    print(json.dumps(run(args.port, args.folder, args.directory), indent=2))
