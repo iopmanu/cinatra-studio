@@ -233,7 +233,7 @@ docker compose -f compose.yaml -f neighbors.yaml -f starts.yaml up -d --build
 
 ### Похожие фильмы в подборке со сценами
 
-Для карточек без видео и подборок с одним ориентиром доступен [дополнительный индекс](../evaluation/ALTERNATIVES.md). Подготовьте список ID из той же версии каталога ссылок. Запускайте из `studio/deploy`. Укажите в переменной `data` абсолютный путь к рабочей папке.
+Для карточек без видео и [выдачи по нескольким оценкам](../evaluation/SHELF.md) доступен [дополнительный индекс](../evaluation/ALTERNATIVES.md). Подготовьте список ID из той же версии каталога ссылок. Запускайте из `studio/deploy`. Укажите в переменной `data` абсолютный путь к рабочей папке.
 
 ```bash
 jq -c '[.[].movieId | tonumber] | unique' ../library/official-scenes.json > "$data/members.json"

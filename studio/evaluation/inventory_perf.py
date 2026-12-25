@@ -80,8 +80,8 @@ def load_batch(port, cases, expected, clients, size):
         rps=round(len(accepted) / elapsed, 1),
         **statistics([r[1] for r in accepted]),
         phases={
-            k: statistics([r[2][k] for r in accepted])
-            for k in ("queue", "decode_rank", "read", "encode")
+            k: statistics([r[2][k] for r in accepted if k in r[2]])
+            for k in ("dispatch", "queue", "decode_rank", "read", "encode")
         },
         rejectedQueue=statistics([r[2]["queue"] for r in rejected]),
     )
