@@ -48,7 +48,14 @@
       <button id="activity-open" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#stats"/></svg>Мои действия</button>
       <details id="exclusions">
         <summary id="available"></summary>
-        <p id="why-count"></p>
+        <div id="why-count">
+          <dl id="accounting"></dl>
+          <div>
+            <p id="inventory"></p>
+            <p>Фильмы, которые уже появились на экране в этой подборке, будут пропущены при обновлении.</p>
+            <p id="extra" hidden><a href="/find.html?scope=cinema">Искать среди всех публикаций <svg aria-hidden="true"><use href="#chevron"/></svg></a></p>
+          </div>
+        </div>
       </details>
     </section>
     <section id="current" hidden aria-label="Выбранный фильм" tabindex="-1"></section>
@@ -58,7 +65,7 @@
       <button id="more" hidden>Ещё фильмы</button>
     </section>
     <p id="status" role="status" aria-live="polite"></p>
-    <a class="all" href="/movies/?official=1">Весь каталог официальных сцен <svg><use href="#chevron"/></svg></a>
+    <a class="all" href="/movies/?official=1">Все фильмы со ссылками в каталоге <svg><use href="#chevron"/></svg></a>
     <footer>Просмотр открывается на канале правообладателя. Доступность зависит от региона. <a href="/feed/">Смотреть клипы в Студии</a></footer>
     <noscript>Для персональной подборки включите JavaScript.</noscript>
   </main>

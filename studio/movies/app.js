@@ -875,6 +875,10 @@ async function loadScenes(view, poster, status) {
       });
       if (!clips.length) {
         $('detailsKind').textContent = 'Официальные сцены';
+        if (movie.onlyPublisher) {
+          status.remove();
+          return;
+        }
         const upload = element('a','text','Загрузить свой отрывок в студию');
         upload.href = '/?upload=1&movie=' + encodeURIComponent(movie.id);
         status.replaceWith(upload);
@@ -909,6 +913,11 @@ function renderMovie(view) {
   status.setAttribute('role','status');
   $('movie').replaceChildren(poster, box);
   box.append(title);
+  if (movie.onlyPublisher) {
+    box.append(element('p','source','Публикации издателя. Этого фильма нет в подключённом каталоге MovieLens.'),status);
+    loadScenes(view,poster,status);
+    return;
+  }
   if (movie.ruTitle) box.append(element('p', 'source', original(movie)));
   const score = movie.rating != null ? rating(movie) + ' из 5 · ' + plural(movie.ratingsCount, 'оценка', 'оценки', 'оценок') : 'Нет оценок';
   box.append(element('p', 'meta', meta(movie)), element('p', 'source', 'MovieLens · ' + score + ' · ID ' + movie.id));
@@ -1496,7 +1505,7 @@ async function refresh(append = false) {
       if (!movie && /^[1-9]\d{0,9}$/.test(id)) {
         // A rated film or a title on a later page can still be opened directly.
         try {
-          const data = await api('/api/movies/saved?ids=' + id);
+          const data = await api('/api/movies/saved?ids=' + id + '&published=1');
           movie = data.items.find(m => m.id === id);
         } catch (error) {
           if (token === reading) notify(errorText(error));

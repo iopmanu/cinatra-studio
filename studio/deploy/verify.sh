@@ -24,7 +24,7 @@ if (info.sceneSearch) {
   assert.equal(res.status, 200);
   assert.equal((await res.json()).mode,'sources');
 }
-for (const path of ['/', '/app.js', '/find.html','/find.css','/find.js','/feed/cinema.html', '/feed/', '/feed/app.js', '/movies/', '/movies/app.js', '/share.js', '/share.css', '/draft.js', '/retime.js', '/draft.css', '/captions.js', '/promo.js', '/promo.css', '/pilot.html', '/pilot.css', '/pilot.js']) {
+for (const path of ['/', '/app.js', '/find.html','/find.css','/find.js','/release.js', '/feed/cinema.html', '/feed/cinema.js', '/movies/covers.js', '/movies/posters.svg', '/feed/', '/feed/app.js', '/movies/', '/movies/app.js', '/share.js', '/share.css', '/draft.js', '/retime.js', '/draft.css', '/captions.js', '/promo.js', '/promo.css', '/pilot.html', '/pilot.css', '/pilot.js']) {
   const res = await fetch('http://127.0.0.1:3000' + path, {signal: AbortSignal.timeout(5000)});
   assert.equal(res.status, 200, path);
   assert.ok((await res.text()).length > 0, path);
@@ -38,7 +38,15 @@ const catalog = await fetch('http://127.0.0.1:3000/api/movies?limit=2');
 assert.equal(catalog.status, 200);
 const movies = await catalog.json();
 assert.equal(movies.engine, 'cinatra-core/movies-v2');
-if (movies.available) assert.equal(movies.items.length, Math.min(movies.catalogSize, 2));
+if (movies.available) {
+  assert.equal(movies.items.length, Math.min(movies.catalogSize, 2));
+  const check = await fetch('http://127.0.0.1:3000/api/movies?official=1&view=cards&limit=1');
+  assert.equal(check.status, 200);
+  const subset = await check.json();
+  assert.equal(subset.total, movies.officialTotal);
+  assert.equal(subset.officialScenes, movies.officialScenes);
+  assert.ok(subset.total <= movies.catalogSize && subset.total <= subset.officialScenes);
+}
 console.log('MovieLens:', movies.available ? movies.catalogSize : 'offline, see SOURCE.md');
 if (movies.available && movies.items.length > 1) {
   const id=movies.items[0].id;

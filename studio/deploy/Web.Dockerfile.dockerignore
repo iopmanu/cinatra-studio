@@ -31,3 +31,4 @@ library/official/*
 !library/official/descriptions.json
 !library/official/labels-ru.json
 !library/official/contexts.json
+!library/official/publisher-names.json

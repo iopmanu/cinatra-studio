@@ -1,0 +1,56 @@
+{
+  "latest-small": {
+    "rows": 9742,
+    "catalogue": 9741,
+    "linkedFilms": 2505,
+    "linkedScenes": 7459,
+    "since2020": 0,
+    "directoryOnlyFilms": 779,
+    "directoryOnlyScenes": 2980,
+    "walk": {
+      "pages": 279,
+      "available": 2505,
+      "hidden": 1,
+      "visible": 2504,
+      "links": 7456,
+      "duplicates": 0,
+      "afterReload": 0
+    }
+  },
+  "plus25M": {
+    "rows": 62711,
+    "catalogue": 62702,
+    "linkedFilms": 3052,
+    "linkedScenes": 9107,
+    "since2020": 0,
+    "directoryOnlyFilms": 232,
+    "directoryOnlyScenes": 1332,
+    "walk": {
+      "pages": 339,
+      "available": 3052,
+      "hidden": 1,
+      "visible": 3051,
+      "links": 9104,
+      "duplicates": 0,
+      "afterReload": 0
+    }
+  },
+  "plus32M": {
+    "rows": 87989,
+    "catalogue": 87980,
+    "linkedFilms": 3284,
+    "linkedScenes": 10439,
+    "since2020": 226,
+    "directoryOnlyFilms": 0,
+    "directoryOnlyScenes": 0,
+    "walk": {
+      "pages": 365,
+      "available": 3284,
+      "hidden": 1,
+      "visible": 3283,
+      "links": 10436,
+      "duplicates": 0,
+      "afterReload": 0
+    }
+  }
+}

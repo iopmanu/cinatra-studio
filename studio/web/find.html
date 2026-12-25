@@ -8,7 +8,7 @@
   <link rel="icon" href="data:,">
   <title>Поиск сцен · CINATRA</title>
   <link rel="stylesheet" href="/find.css">
-  <script defer src="/find.js"></script>
+  <script type="module" src="/find.js"></script>
 </head>
 <body>
   <svg hidden xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -50,7 +50,7 @@
     <section aria-labelledby="heading">
       <a id="anchor" hidden>
         <span><small>Исходная сцена</small><strong id="referenceTitle"></strong></span>
-        <span>К фильму <span aria-hidden="true">→</span></span>
+        <span><span id="anchorTarget">К фильму</span> <span aria-hidden="true">→</span></span>
       </a>
       <div class="toolbar">
         <div>
@@ -65,7 +65,7 @@
       </div>
       <div id="rules" hidden>
         <label><input id="literal" type="checkbox">Только по словам</label>
-        <span>Карточка фильма откроется на выбранной сцене. Ссылка на видео ведёт к издателю.</span>
+        <span>Выберите сцену, чтобы открыть её в карточке фильма или на сайте издателя.</span>
       </div>
       <div id="results" aria-busy="true"></div>
       <div id="directory" hidden aria-busy="true"></div>
@@ -75,7 +75,7 @@
         <button id="again">Повторить</button><a href="/movies/?official=1">Каталог фильмов</a>
       </div>
       <p class="footnote" id="note">Поиск сравнивает кадры доступных здесь видео. Совпадения приблизительные. <a href="/find.html?scope=cinema">Искать по названиям сцен в кино</a></p>
-      <p class="footnote" id="publicNote" hidden>Сравниваем названия фильмов и описания сцен на русском и английском. Скрытые фильмы исключены. <a href="/movies/?official=1">Все фильмы со сценами</a></p>
+      <p class="footnote" id="publicNote" hidden>Сравниваем названия фильмов и описания сцен на русском и английском. Скрытые фильмы исключены. <a href="/movies/?official=1">Фильмы со сценами в каталоге</a></p>
     </section>
   </main>
   <template id="result">

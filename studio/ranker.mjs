@@ -124,8 +124,8 @@ export function createRanker(url,request=fetch,keys=createMovieKeys()){
     active=false;
   }
   let version,updating;
-  async function syncKeys({count,revision}){
-    const token=revision+'/'+count;
+  async function syncKeys({count,revision,size}){
+    const token=revision+'/'+count+'/'+(size??'');
     if(version===token)return;
     if(updating)await updating;
     if(version===token)return;
@@ -260,18 +260,27 @@ export function createRanker(url,request=fetch,keys=createMovieKeys()){
   const cache=new Map();
   async function lookupMovies(ids){
     const keys=[...new Set(ids.filter(validId))];
-    const missing=keys.filter(id=>!cache.has(id));
+    // An in-flight response can be larger than the shared metadata cache.
+    // Retain its rows locally even if another lookup evicts them mid-batch.
+    const found=new Map(),missing=[];
+    for(const id of keys){
+      if(cache.has(id))found.set(id,cache.get(id));
+      else missing.push(id);
+    }
     for(let i=0;i<missing.length;i+=100){
       const lookup=missing.slice(i,i+100);
       const {items,available}=await movies({lookup});
       if(!available)break;
+      const byId=new Map(items.map(row=>[row.id,row]));
       for(const id of lookup){
         // Cache catalogue metadata only. Never cache a user's recommendations.
-        if(cache.size>=1024)cache.delete(cache.keys().next().value);
-        cache.set(id,items.find(m=>m.id===id)??null);
+        if(cache.size>=1024&&!cache.has(id))cache.delete(cache.keys().next().value);
+        const row=byId.get(id)??null;
+        found.set(id,row);
+        cache.set(id,row);
       }
     }
-    return keys.map(id=>cache.get(id)).filter(Boolean);
+    return keys.map(id=>found.get(id)).filter(Boolean);
   }
   async function source(id){
     const [m]=await lookupMovies([id]);
@@ -413,5 +422,5 @@ export function createRanker(url,request=fetch,keys=createMovieKeys()){
     const {signals,ageSeconds,gapSeconds}=(await examples)[profile];
     return {signals:signals.map(({id,weight})=>({id,weight})),ageSeconds,gapSeconds};
   }
-  return {documents,lexicon,exampleProfile,source,lookupMovies,movies,learned,scenes,search,descriptions,draft,discover,health,state,mountLibrary};
+  return {catalogVersion:()=>version,documents,lexicon,exampleProfile,source,lookupMovies,movies,learned,scenes,search,descriptions,draft,discover,health,state,mountLibrary};
 }

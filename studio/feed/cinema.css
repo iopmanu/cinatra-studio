@@ -144,7 +144,19 @@ dialog::backdrop {background:#0009;backdrop-filter:blur(6px)}
 #exclusions[open] {flex-basis:100%}
 #exclusions summary {cursor:pointer;min-height:33px;line-height:33px;font-weight:550}
 #exclusions summary:focus-visible {outline:2px solid var(--lime);outline-offset:3px}
-#why-count {max-width:770px;color:var(--muted);padding:4px 0 7px}
+#why-count {display:grid;grid-template-columns:minmax(275px,420px) minmax(260px,400px);gap:4%;line-height:1.5;
+  border:1px solid var(--line);border-radius:14px;padding:18px 22px;color:var(--muted);background:var(--panel)}
+#accounting {margin:0}
+#accounting div {display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:3px 0}
+#accounting dd {margin:0;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--fg)}
+#accounting div:last-child {border-top:1px solid var(--line);padding-top:9px;margin-top:7px;color:var(--lime);font-weight:600}
+#accounting div:last-child dd {color:inherit}
+#inventory {color:var(--fg)}
+#why-count p+p {margin-top:10px}
+#extra a {color:var(--lime)}
+@media(max-width:720px) {
+  #why-count {grid-template-columns:minmax(0,1fr);gap:14px;padding:14px}
+}
 @media(max-width:720px) {
   #coverage {font-size:13px;column-gap:15px;row-gap:0;margin:-5px 0 12px}
   #exclusions {margin-left:0}

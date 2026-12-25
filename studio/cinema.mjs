@@ -8,7 +8,7 @@ import {createCinemaActivity} from './cinema-activity.mjs';
 const day=86_400_000, receiptTTL=3_600_000;
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
 
-export function createCinema(db,{releases,titles,visibility,discovery,client,manual=()=>[],clock=Date.now,keyFor=id=>id}){
+export function createCinema(db,{releases,inventory=()=>releases,canSearch=()=>false,titles,visibility,discovery,client,manual=()=>[],clock=Date.now,keyFor=id=>id}){
   const paginate=createFeedPages({clock});
   db.exec(`CREATE TABLE IF NOT EXISTS cinema_receipts(
     token TEXT PRIMARY KEY,owner TEXT,movie TEXT,issued INTEGER,shown INTEGER,visibleAt INTEGER);
@@ -59,9 +59,10 @@ export function createCinema(db,{releases,titles,visibility,discovery,client,man
     if(unrated&&(params.get('unrated')!=='1'||params.getAll('unrated').length!==1||surface!=='cinema'))
       fail(400,'Неизвестный фильтр оценок.');
     const result=await paginate(owner,null,params,async({limit,excludedIds})=>{
+      const installed=await inventory();
       const prior=new Set(excludedIds);
       const recent=ids(owner);
-      const allowed=releases.eligible(visibility.hidden(owner));
+      const allowed=installed.eligible(visibility.hidden(owner));
       // An inline suggestion should add a film that cannot already appear
       // in local playback. Apply this constraint before ranking and paging.
       const local=surface==='feed'?new Set(visibility.library(owner,true).map(job=>job.sourceId)):null;
@@ -90,8 +91,9 @@ export function createCinema(db,{releases,titles,visibility,discovery,client,man
       });
       // Exclude earlier impressions outside this cursor chain only. Cards already
       // in this traversal count towards its total, even after their acknowledgement.
-      const scope={catalog:catalogSize??retrieval?.catalogSize??null,films:releases.filmCount,scenes:releases.sceneCount,
-        hidden:releases.filmCount-allowed.length,seen:eligible.length-previous-choices.length,
+      const scope={catalog:catalogSize??retrieval?.catalogSize??null,films:installed.filmCount,scenes:installed.sceneCount,
+        ...(installed.directory?{directory:{...installed.directory,search:canSearch()},recent:installed.recent}:{}),
+        hidden:installed.filmCount-allowed.length,seen:eligible.length-previous-choices.length,
         ...(unrated?{rated:allowed.length-eligible.length}:{}),
         ...(byYear?{period:{...period,excluded:Math.max(0,choices.length-total)}}:{}),
         ...(local?{local:allowed.length-eligible.length}:{})};
@@ -134,10 +136,11 @@ export function createCinema(db,{releases,titles,visibility,discovery,client,man
   async function alternatives(owner,id){
     const source=await client.source(id);
     if(!source)fail(404,'Фильм не найден в каталоге.');
+    const installed=await inventory();
     const choices=()=>{
       if(visibility.excludedIds(owner).includes(keyFor(id)))return [];
       const recent=ids(owner);
-      return releases.eligible(visibility.hidden(owner)).filter(key=>key!==keyFor(id)&&!recent.has(key));
+      return installed.eligible(visibility.hidden(owner)).filter(key=>key!==keyFor(id)&&!recent.has(key));
     };
     const eligibleIds=choices();
     if(!eligibleIds.length)return {items:[]};
@@ -150,7 +153,7 @@ export function createCinema(db,{releases,titles,visibility,discovery,client,man
       &&(m.reasonMovieId===id||m.genres.some(g=>labels.has(g)))).slice(0,3);
     // Discard contextual evidence so navigating to the card cannot attribute
     // a preference to a viewer who only opened a title.
-    const cards=movies=>releases.annotate({items:movies.map(({id,title,ruTitle,genres,year,rating,ratingsCount})=>
+    const cards=movies=>installed.annotate({items:movies.map(({id,title,ruTitle,genres,year,rating,ratingsCount})=>
       ({id,title,ruTitle,genres,year,rating,ratingsCount}))}).items;
     if(selected.length||!current.size)return {items:cards(selected)};
     // Offer alternatives for browsing without attributing similarity. Always

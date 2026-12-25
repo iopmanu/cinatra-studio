@@ -161,3 +161,5 @@ video { display:block; width:100%; aspect-ratio:16/9; max-height:53svh; backgrou
 @media(max-width:560px){
   #anchor { align-items:start; flex-direction:column; gap:6px; margin-top:16px; padding:12px 15px }
 }
+.release:has(.publisher) :is(strong,small),.release .publisher {grid-column:1/-1}
+.release .publisher {font-size:14px;color:var(--lime);font-weight:600}

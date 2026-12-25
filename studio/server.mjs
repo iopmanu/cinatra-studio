@@ -18,7 +18,7 @@ import {createRanker} from './ranker.mjs';
 import {createOrderPreview} from './learned.mjs';
 import {createEngagement} from './engagement.mjs';
 import {createDirectorySearch,directoryRevision,relatedKeys} from './public-search.mjs';
-import {indexReleases} from './official.mjs';
+import {indexReleases,catalogInventory} from './official.mjs';
 import {readManifest} from './manifest.mjs';
 import {createCinema} from './cinema.mjs';
 import {createFeedPages} from './pages.mjs';
@@ -103,6 +103,7 @@ const releases=indexReleases(JSON.parse(readFileSync(join(base,'library/official
   JSON.parse(readFileSync(join(base,'library/official/labels-ru.json'),'utf8')),identity.id,related,
   JSON.parse(readFileSync(join(base,'library/official/publisher-names.json'),'utf8')));
 const discovery=createDiscovery({client,visibility,history,manual,load,engagement:views.history,shown:views.shown});
+const inventory=catalogInventory(releases,client);
 const queryDir=env.CINATRA_QUERY_MODEL;
 const hasEncoder=queryDir&&['tokenizer.json','onnx/model_quint8_avx2.onnx','2_Dense/model.safetensors']
   .every(name=>existsSync(join(queryDir,name)));
@@ -110,8 +111,9 @@ const encoder=createEncoder({folder:hasEncoder?queryDir:null,python:env.PYTHON||
 const search=createSearch({client,encoder,visibility,load,shown:views.shown});
 const textEncoder=createEncoder({folder:hasEncoder&&env.CINATRA_TEXT_MODEL?env.CINATRA_DOCUMENT_SHARD:null,
   directoryRevision:revision,python:env.PYTHON||'python3'});
-const directory=createDirectorySearch({client,releases,titles:publicTitles,visibility,encoder:textEncoder,revision});
-const cinema=createCinema(db,{releases,titles:publicTitles,visibility,discovery,client,manual,keyFor:identity.id});
+const directory=createDirectorySearch({client,releases,inventory,titles:publicTitles,visibility,encoder:textEncoder,revision});
+let publishedSearch=directory.enabled(initial.documents);
+const cinema=createCinema(db,{releases,inventory,canSearch:()=>publishedSearch,titles:publicTitles,visibility,discovery,client,manual,keyFor:identity.id});
 function purge(id) {
   analyses.delete(id);
   visibility.drop(id);
@@ -265,10 +267,11 @@ async function discover(owner,params){
   const official=params.get('official')==='1';
   const cardsOnly=params.get('view')==='cards';
   ensure(!params.has('view')||(cardsOnly&&params.getAll('view').length===1),400,'Неизвестный вид каталога.');
+  const installed=await inventory();
   const page=await discovery.catalog(owner,{query:official?identity.id(search):search,genre,mode,limit,offset,cardsOnly,channel:movieChannel(params),...movieYears(params),
-    directory:official?releases.eligible(visibility.hidden(owner)):undefined,
+    directory:official?installed.eligible(visibility.hidden(owner)):undefined,
     onlyClips:!official&&params.get('onlyClips')==='1'});
-  return releases.annotate(page);
+  return installed.annotate(page);
 }
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.jpg':'image/jpeg',
   '.srt':'application/x-subrip; charset=utf-8','.vtt':'text/vtt; charset=utf-8','.csv':'text/csv; charset=utf-8','.mp4':'video/mp4','.gif':'image/gif','.zip':'application/zip','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp'};
@@ -335,8 +338,9 @@ const server=createServer(async(req,res)=>{
     if(read && route==='/api/live')return reply({status:'ok'});
     if(read && route==='/api/health'){
       const {ready,orderPreview,search:find,documents}=await client.health();
+      publishedSearch=directory.enabled(documents);
       return reply({status:ready?'ok':'degraded',ranker:ready,speech:speechEnabled,demo:!!demoMeta(),
-        directorySearch:directory.enabled(documents),relatedScenes:directory.enabled(documents)&&related.size===documents.references?related.size:0,
+        directorySearch:publishedSearch,relatedScenes:publishedSearch&&related.size===documents.references?related.size:0,
         directoryWorker:textEncoder.status(),
         sceneSearch:!!find&&encoder.configured,similarScenes:!!find,searchWorker:encoder.status(),
         orderPreview:!!previewOrder&&orderPreview===true,transport:client.state()},ready?200:503);
@@ -360,7 +364,15 @@ const server=createServer(async(req,res)=>{
       const ids=(url.searchParams.get('ids')||'').split(',');
       ensure(ids.length<=100 && new Set(ids).size===ids.length && ids.every(id=>/^[1-9]\d{0,9}$/.test(id)),
         400,'Укажите от одного до ста разных фильмов.');
-      return reply({items:await client.lookupMovies(ids)});
+      const items=await client.lookupMovies(ids);
+      // A direct link created on a larger installation can still identify a
+      // published scene. Keep it separate from normal lookups and saved lists.
+      if(!items.length&&ids.length===1&&url.searchParams.get('published')==='1'){
+        const id=identity.id(ids[0]);
+        if(publicTitles[id]&&releases.get(id).length&&!visibility.excludedIds(owner).includes(id))
+          return reply({items:[{id:ids[0],title:publicTitles[id],genres:[],onlyPublisher:true}]});
+      }
+      return reply({items});
     }
     if(route==='/api/movies/similar' && read){
       const id=url.searchParams.get('id');

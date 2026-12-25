@@ -244,6 +244,30 @@ function drawHidden() {
   }));
   if (!shelves.length && $('shelf').open) $('shelf').close();
 }
+function breakdown() {
+  const list=$('accounting');
+  list.replaceChildren();
+  function row(label,value,deduct=false) {
+    const pair=node('div');
+    pair.append(node('dt','',label),node('dd','',(deduct && value ? '−' : '')+number(value)));
+    list.append(pair);
+  }
+  if(scope.catalog>=scope.films && scope.catalog){
+    row('Фильмов в каталоге',scope.catalog);
+    row('Без ссылок на сцены',scope.catalog-scope.films,true);
+  }
+  row('Фильмов со ссылками',scope.films);
+  row('Скрыты на 7 дней',scope.hidden,true);
+  if(unrated)row('С вашими оценками',scope.rated||0,true);
+  row('Уже показывали за 24 часа',scope.seen,true);
+  const remaining=scope.films-scope.hidden-scope.seen-(scope.rated||0)-selectionSize;
+  if(scope.period)row('Вне выбранного периода',scope.period.excluded,true);
+  else if(remaining>0)row('Недоступны в каталоге',remaining,true);
+  row('В этой подборке',selectionSize);
+  $('inventory').textContent='Доступно по ссылке · '+sceneCount(scope.scenes)+' на YouTube и Rotten Tomatoes.'+
+    (scope.directory?.search?' В поиске сцен есть и другие фильмы, всего '+number(scope.directory.films)+'.':'');
+  $('extra').hidden=!scope.directory?.search;
+}
 function render() {
   $('summary').textContent=signals?'Подборка по вашим оценкам и просмотрам. Выберите сцену.':'Отмечайте фильмы сердцем, чтобы настроить подборку.';
   $('current').hidden=!active;
@@ -259,22 +283,20 @@ function render() {
     $('with-scenes').firstElementChild.textContent=caption;
     $('with-scenes').setAttribute('aria-label',caption+'. Найти фильм с официальными сценами');
     $('available').textContent='В подборке · '+number(selectionSize);
-    const hidden=scope.hidden, seen=scope.seen;
-    const unavailable=Math.max(0,scope.films-hidden-seen-(scope.rated||0)-selectionSize);
-    $('why-count').textContent=sceneCount(scope.scenes)+' на YouTube и Rotten Tomatoes. '+
-      'За сутки уже появилось на экране — '+number(seen)+'. Скрыто на 7 дней — '+number(hidden)+'.'+
-      (unrated?' Фильтр исключил ещё '+number(scope.rated||0)+' с вашими оценками.':'')+
-      (scope.period?' За пределами периода или каталога — '+number(scope.period.excluded)+'.':
-        unavailable?' Нет в текущем каталоге — '+number(unavailable)+'.':'')+
-      ' Фильмы без таких ссылок можно найти и оценить во всём каталоге.';
+    $('available').title='Какие фильмы вошли в подборку';
+    breakdown();
   }
   $('more').hidden=!cursor;
   $('suggestions').hidden=!rest.length&&!cursor;
-  $('status').textContent=active?'':from2020
+  $('status').textContent=active?'':cursor?'Нажмите «Ещё фильмы», чтобы продолжить.':
+    from2020 && scope?.recent===0
+    ?'В каталоге нет фильмов со ссылками с 2020 года. Снимите фильтр'+(scope.directory?.search?' или откройте поиск сцен.':'.')
+    :from2020
     ?'Среди фильмов с 2020 года пока нет новых карточек. Снимите фильтр, чтобы увидеть другие годы.'
     :unrated&&scope?.rated
     ?'Других фильмов пока нет. Снимите фильтр «Без моих оценок», чтобы вернуть отмеченные фильмы.'
-    :'Свежие фильмы закончились. Через 24 часа просмотренные карточки вернутся в подборку.';
+    :scope?.hidden && !scope?.seen ?'Все оставшиеся фильмы скрыты. Откройте «Скрытые», чтобы вернуть фильм.':
+    'Свежие фильмы закончились. Через 24 часа просмотренные карточки вернутся в подборку.';
   drawHidden();
   observe();
 }

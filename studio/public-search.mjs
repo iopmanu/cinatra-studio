@@ -30,7 +30,7 @@ export function relatedKeys({library,folder,documents,revision}){
   return !documents||documents.references===keys.size?keys:new Set();
 }
 
-export function createDirectorySearch({client,releases,titles,visibility,encoder,revision}){
+export function createDirectorySearch({client,releases,inventory,titles,visibility,encoder,revision}){
   const index=new Map(),movies=new Set(releases.eligible([]));
   for(const movieId of movies){
     const title=titles[movieId],group=releases.get(movieId);
@@ -57,7 +57,12 @@ export function createDirectorySearch({client,releases,titles,visibility,encoder
     const {documents}=await client.health();
     if(!enabled(documents))throw unavailable();
     if(anchored&&(!documents.width||!documents.references))throw unavailable();
-    const anchor=anchored?index.get(reference):undefined;
+    const installed=inventory?await inventory():null;
+    const entryFor=id=>{
+      const entry=index.get(id);
+      return entry&&installed&&!installed.contains(entry.movieId)?{...entry,onlyPublisher:true}:entry;
+    };
+    const anchor=anchored?entryFor(reference):undefined;
     if(anchored&&(!anchor?.scene.related||omit(owner).includes(anchor.movieId)))throw missing();
     const text=query?.trim().replace(/\s+/gu,' ');
     let vector;
@@ -82,7 +87,7 @@ export function createDirectorySearch({client,releases,titles,visibility,encoder
     if(anchor)excluded.add(anchor.movieId);
     if(data.total>(distinct?movies.size-excluded.size:index.size)||(anchored&&!data.dense))throw unavailable();
     const items=data.items.map(({id,literal})=>{
-      const entry=index.get(id);
+      const entry=entryFor(id);
       if(!entry||excluded.has(entry.movieId)||(anchored&&(literal||!entry.scene.related)))throw unavailable();
       if(distinct)excluded.add(entry.movieId);
       return {...entry,literal};

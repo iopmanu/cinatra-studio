@@ -1,4 +1,4 @@
-'use strict';
+import {releaseLink,siteName} from './release.js';
 const $ = id => document.getElementById(id);
 const dialog = document.querySelector('dialog');
 const video = dialog.querySelector('video');
@@ -104,18 +104,34 @@ function textElement(tag,style,value) {
   el.textContent=value;
   return el;
 }
-function filmLink({movieId,scene}) {
-  return '/movies/?'+new URLSearchParams({official:1,movie:movieId,scene:scene.videoId});
+function filmLink(a,{movieId,scene,onlyPublisher}) {
+  if (onlyPublisher) {
+    a.href=releaseLink(scene);
+    a.target='_blank';
+    a.rel='noopener noreferrer';
+    return 'Открыть на '+siteName(scene);
+  }
+  a.removeAttribute('target');
+  a.removeAttribute('rel');
+  a.href='/movies/?'+new URLSearchParams({official:1,movie:movieId,scene:scene.videoId});
+  return '';
 }
-function release({movieId,title,scene,literal}) {
+function release(entry) {
+  const {title,scene,literal}=entry;
   const a = document.createElement('a');
   a.className='release';
-  a.href=filmLink({movieId,scene});
+  // In grouped mode the user asked for the whole set of scenes. A
+  // directory-only title can still open its gallery on this installation.
+  const external=filmLink(a,episodes||reference?entry:{...entry,onlyPublisher:false});
   const basis=literal?'По словам':'По смыслу';
   a.append(textElement('span','film',title),textElement('span',literal?'basis exact':'basis',basis),
     textElement('strong','',scene.name||scene.caption||scene.title),
     textElement('small','',[scene.seconds&&stamp(scene.seconds),scene.studio].filter(Boolean).join(' · ')),
     document.querySelector('#search button svg').cloneNode(true));
+  if (external) {
+    a.querySelector('svg').remove();
+    a.append(textElement('span','publisher',external+' · новая вкладка'));
+  }
   if (reference) a.querySelector('.basis').remove();
   return a;
 }
@@ -163,7 +179,9 @@ async function directory(query, page, seed) {
     if (seed) {
       const {title,scene}=data.anchor;
       $('referenceTitle').textContent=title+' · '+(scene.name||scene.caption||scene.title);
-      $('anchor').href=filmLink(data.anchor);
+      const external=filmLink($('anchor'),data.anchor);
+      $('anchorTarget').textContent=external||'К фильму';
+      $('anchorTarget').nextElementSibling.hidden=!!external;
       $('anchor').hidden=false;
     }
     $('heading').textContent=(seed?'В других фильмах':episodes?'Сцены':'Фильмы')+' · '+fmt(data.total);

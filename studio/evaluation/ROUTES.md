@@ -1,6 +1,6 @@
 # Куда ведут карточки каталога
 
-[Все результаты](coverage-routes.json) · [Проверка страниц](catalog_pages.py) · [Проверка переходов](whole_directory.py) · [Разделение выборок и качество](https://github.com/iopmanu/cinatra/blob/92fb9da/offline-processing/catalog/REFERENCES.md)
+[Сравнение трёх установок](INSTALLED.md) · [Все результаты](coverage-routes.json) · [Проверка страниц](catalog_pages.py) · [Проверка переходов](whole_directory.py) · [Разделение выборок и качество](https://github.com/iopmanu/cinatra/blob/92fb9da/offline-processing/catalog/REFERENCES.md)
 
 В расширенной версии на **87 980 карточек** приходится **3 358 фильма с собственным видео или ссылкой**. Из них 77 открываются в плеере и 3 284 ведут на страницу издателя. Три фильма есть в обеих группах. Доступность конкретной внешней публикации зависит от издателя, региона и ограничений видеосервиса.
 

@@ -105,3 +105,63 @@ export function indexReleases(rows, index, rank, names={}, key=id=>id, related=n
     }
   };
 }
+
+// Match the release directory to the installed MovieLens snapshot. The index
+// used by scene search may have additional, directly accessible publications.
+// Only public movie IDs are cached here, never a viewer's votes or exclusions.
+export function catalogInventory(releases, client) {
+  const ids=releases.eligible([]);
+  const invalid=()=>{throw Object.assign(Error('Не удалось сверить справочник с каталогом.'),{status:503})};
+  async function project(){
+    // One count is sufficient for the extended snapshot. Only a smaller
+    // catalogue needs a membership check to keep per-film counts accurate.
+    if(!ids.length)return {...releases,contains:()=>false};
+    const check=await client.movies({eligibleIds:ids,mode:'popular',limit:1});
+    if(check.total<0||check.total>ids.length||(!check.available&&check.total))invalid();
+    if(check.total===ids.length)return {...releases,contains:id=>releases.get(id).length>0};
+    const present=new Set();
+    let sceneCount=0, recent=0;
+    for(let start=0;check.total && start<ids.length;start+=100) {
+      const lookup=ids.slice(start,start+100);
+      const {available,items,total}=await client.movies({lookup});
+      if(!available||total!==items.length)invalid();
+      for(const {id,year} of items){
+        if(!lookup.includes(id)||present.has(id))invalid();
+        present.add(id);
+        sceneCount+=releases.get(id).length;
+        if(year>=2020)recent++;
+      }
+    }
+    const members=ids.filter(id=>present.has(id));
+    const filmCount=members.length;
+    if(filmCount!==check.total)invalid();
+    return {
+      filmCount, sceneCount, recent, directory:{films:ids.length,scenes:releases.sceneCount},
+      contains:id=>present.has(id),
+      eligible(hidden){
+        if(!hidden.length)return members.slice();
+        const blocked=new Set(hidden.map(h=>h.filmKey));
+        return members.filter(id=>!blocked.has('movie:'+id));
+      },
+      annotate(page){
+        return {...releases.annotate(page),officialTotal:filmCount,officialScenes:sceneCount,directoryTotal:ids.length};
+      }
+    };
+  }
+  let last;
+  return async function inventory(){
+    const version=client.catalogVersion();
+    if(!last||last.version!==version){
+      const record={version};
+      record.pending=project().then(result=>{
+        if(version!==client.catalogVersion())invalid();
+        return result;
+      }).catch(error=>{
+        if(last===record)last=undefined;
+        throw error;
+      });
+      last=record;
+    }
+    return last.pending;
+  };
+}
