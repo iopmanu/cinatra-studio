@@ -16,6 +16,7 @@ import {renderPromo} from './promo.mjs';
 import {createRanker} from './ranker.mjs';
 import {createOrderPreview} from './learned.mjs';
 import {createEngagement} from './engagement.mjs';
+import {createDirectorySearch,directoryRevision} from './public-search.mjs';
 import {indexReleases} from './official.mjs';
 import {readManifest} from './manifest.mjs';
 import {createCinema} from './cinema.mjs';
@@ -101,6 +102,10 @@ const hasEncoder=queryDir&&['tokenizer.json','onnx/model_quint8_avx2.onnx','2_De
   .every(name=>existsSync(join(queryDir,name)));
 const encoder=createEncoder({folder:hasEncoder?queryDir:null,python:env.PYTHON||'python3'});
 const search=createSearch({client,encoder,visibility,load,shown:views.shown});
+const revision=directoryRevision(join(base,'library'));
+const textEncoder=createEncoder({folder:hasEncoder&&env.CINATRA_TEXT_MODEL?env.CINATRA_DOCUMENT_SHARD:null,
+  directoryRevision:revision,python:env.PYTHON||'python3'});
+const directory=createDirectorySearch({client,releases,titles:publicTitles,visibility,encoder:textEncoder,revision});
 const cinema=createCinema(db,{releases,titles:publicTitles,visibility,discovery,manual});
 function purge(id) {
   analyses.delete(id);
@@ -307,12 +312,14 @@ const server=createServer(async(req,res)=>{
     if(!read)ensure(req.headers['sec-fetch-site']!=='cross-site',403,'Недопустимый источник.');
     if(read && route==='/api/live')return reply({status:'ok'});
     if(read && route==='/api/health'){
-      const {ready,orderPreview,search:find}=await client.health();
+      const {ready,orderPreview,search:find,documents}=await client.health();
       return reply({status:ready?'ok':'degraded',ranker:ready,speech:speechEnabled,demo:!!demoMeta(),
+        directorySearch:directory.enabled(documents),directoryWorker:textEncoder.status(),
         sceneSearch:!!find&&encoder.configured,similarScenes:!!find,searchWorker:encoder.status(),
         orderPreview:!!previewOrder&&orderPreview===true,transport:client.state()},ready?200:503);
     }
     const owner=session(req,res);
+    if(route==='/api/search/directory'&&method==='POST')return reply(await directory.find(owner,await json(req,2048)));
     if(route==='/api/search'&&method==='POST')return reply(await search.find(owner,await json(req,2048)));
     if(route==='/api/movies'&&read)return reply(await discover(owner,url.searchParams));
     if(route==='/api/movies/order'&&read&&previewOrder)return reply(await previewOrder(owner,url.searchParams));
@@ -524,11 +531,21 @@ const server=createServer(async(req,res)=>{
     if(!res.destroyed&&!res.headersSent)reply({error:e.status?e.message:'Внутренняя ошибка. Попробуйте ещё раз.'},e.status||500);
   }
 });
-server.listen(Number(env.PORT||3000),env.HOST||'127.0.0.1',()=>console.log('CINATRA Studio',server.address()));
+server.listen(Number(env.PORT||3000),env.HOST||'127.0.0.1',()=>{
+  console.log('CINATRA Studio',server.address());
+  // Optional startup pass in each worker. No sessions, HTTP requests, profile
+  // changes or readiness dependency on the private text models.
+  if(env.CINATRA_WARM_SEARCH==='1'){
+    for(const worker of [encoder,textEncoder]){
+      if(worker.configured)worker.encode('прогрев').catch(()=>{});
+    }
+  }
+});
 
 function shutdown(){
   server.close();
   encoder.stop();
+  textEncoder.stop();
   jobs.stop();
 }
 process.once('SIGTERM',shutdown);

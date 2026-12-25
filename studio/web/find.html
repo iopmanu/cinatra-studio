@@ -30,7 +30,13 @@
   </header>
   <main class="wrap">
     <section class="lead" aria-labelledby="title">
-      <h1 id="title">Поиск сцен</h1>
+      <div class="where">
+        <h1 id="title">Поиск сцен</h1>
+        <div id="scope" role="group" aria-label="Где искать">
+          <button id="local" aria-pressed="true">В студии</button>
+          <button id="cinema" aria-pressed="false">В кино</button>
+        </div>
+      </div>
       <form id="search" role="search">
         <label><svg aria-hidden="true"><use href="#lens"/></svg>
           <input id="description" aria-label="Опишите сцену" type="search" autocomplete="off" required minlength="2" maxlength="240" placeholder="Что происходит в кадре?">
@@ -53,12 +59,19 @@
         </div>
         <button id="return" hidden>К описанию</button>
       </div>
+      <div id="rules" hidden>
+        <label><input id="literal" type="checkbox">Только по словам</label>
+        <span>Карточка фильма откроется на выбранной сцене. Видео можно посмотреть на YouTube.</span>
+      </div>
       <div id="results" aria-busy="true"></div>
+      <div id="directory" hidden aria-busy="false"></div>
+      <button id="moreScenes" hidden>Показать ещё <svg aria-hidden="true"><use href="#arrow"/></svg></button>
       <div id="empty" hidden>
         <p id="reason"></p>
         <button id="again">Повторить</button><a href="/movies/?official=1">Каталог фильмов</a>
       </div>
-      <p class="footnote">Поиск сравнивает кадры доступных здесь видео. Совпадения приблизительные. <a href="/movies/?official=1">Официальные ролики на YouTube</a> ищите по названию фильма в каталоге.</p>
+      <p class="footnote" id="note">Поиск сравнивает кадры доступных здесь видео. Совпадения приблизительные. <a href="/find.html?scope=cinema">Искать по названиям сцен в кино</a></p>
+      <p class="footnote" id="publicNote" hidden>Сравниваем названия фильмов и описания сцен на русском и английском. Скрытые фильмы исключены. <a href="/movies/?official=1">Все фильмы со сценами</a></p>
     </section>
   </main>
   <template id="result">

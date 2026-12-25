@@ -72,11 +72,122 @@ function similar(item) {
   run({like}, item.jobTitle);
   window.scrollTo(0,0);
 }
+const examples = {
+  local: prompts.map(p=>p.textContent),
+  cinema: ['Матрица','Красная таблетка','Космический сигнал','Интерстеллар','Полёт дракона'],
+};
+let scope = 'local', nextPage;
+function changeScope(key, reuse = true) {
+  if (dialog.open) dialog.close();
+  const sample = examples[scope].includes(input.value);
+  const value = reuse && !sample && input.value.trim().length >= 2 ? input.value : examples[key][0];
+  scope = key;
+  const isCinema = key === 'cinema';
+  for (const name of ['cinema','local']) $(name).setAttribute('aria-pressed',String(name === scope));
+  $('results').hidden = $('note').hidden = isCinema;
+  $('directory').hidden = $('rules').hidden = $('publicNote').hidden = !isCinema;
+  $('moreScenes').hidden = true;
+  $('sources').textContent = isCinema ? 'Все сцены' : 'Все эпизоды';
+  input.placeholder = isCinema ? 'Название фильма или сцены' : 'Что происходит в кадре?';
+  prompts.forEach((btn,i) => { btn.textContent=examples[key][i]; });
+  $('prompts').scrollLeft = 0;
+  byText(value);
+}
+function textElement(tag,style,value) {
+  const el=document.createElement(tag);
+  el.className=style;
+  el.textContent=value;
+  return el;
+}
+function release({movieId,title,scene,literal}) {
+  const a = document.createElement('a');
+  a.className='release';
+  a.href='/movies/?'+new URLSearchParams({official:1,movie:movieId,scene:scene.videoId});
+  const basis=literal?'По словам':'По смыслу';
+  a.append(textElement('span','film',title),textElement('span',literal?'basis exact':'basis',basis),
+    textElement('strong','',scene.name||scene.caption||scene.title),
+    textElement('small','',[scene.seconds&&stamp(scene.seconds),scene.studio].filter(Boolean).join(' · ')),
+    document.querySelector('#search button svg').cloneNode(true));
+  return a;
+}
+async function directory(query, page) {
+  const more = $('moreScenes'), grid = $('directory');
+  const body = {query,distinct:!episodes,literalOnly:$('literal').checked,limit:8,...page};
+  if (active) active.abort();
+  const controller = active = new AbortController();
+  const timer = setTimeout(() => controller.abort(),20000);
+  retry = () => byText(query);
+  $('return').hidden = true;
+  $('modes').hidden = false;
+  for (const button of prompts) button.setAttribute('aria-pressed',String(query === button.textContent));
+  $('sources').setAttribute('aria-pressed',String(episodes));
+  $('library').setAttribute('aria-pressed',String(!episodes));
+  if (!page) {
+    $('results').replaceChildren();
+    grid.replaceChildren();
+    more.hidden=true;
+    nextPage=null;
+    $('heading').textContent='Сцены из кино';
+    $('status').textContent='Ищем по названиям и описаниям…';
+  }
+  more.disabled=true;
+  $('empty').hidden=true;
+  grid.setAttribute('aria-busy','true');
+  try {
+    const response=await fetch('/api/search/directory',{
+      method:'POST',cache:'no-store',signal:controller.signal,
+      headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
+    });
+    const data=await response.json();
+    if (active!==controller) return;
+    if (!response.ok) throw new Error(data.error || 'Поиск временно недоступен.');
+    const rows=data.items.map(release);
+    grid.append(...rows);
+    if (page && rows.length) rows[0].focus();
+    const fmt = n=>n.toLocaleString('ru-RU');
+    const suffix=(!data.dense&&!body.literalOnly?' · Сейчас доступен только поиск по словам':'');
+    $('heading').textContent=(episodes?'Сцены':'Фильмы')+' · '+fmt(data.total);
+    $('status').textContent='В базе '+fmt(data.scope.movies)+' фильмов и '+fmt(data.scope.scenes)+' сцен'+suffix;
+    more.hidden=!data.more;
+    nextPage=data.more?{offset:data.offset+rows.length,token:data.token}:null;
+    if (!rows.length) {
+      $('empty').hidden=false;
+      $('reason').textContent=body.literalOnly
+        ? 'По этим словам сцен нет. Снимите галочку или попробуйте другое название.'
+        : 'Сцен не найдено. Попробуйте название фильма или опишите действие иначе.';
+    }
+  } catch (error) {
+    if (active!==controller) return;
+    nextPage=null;
+    more.hidden=true;
+    grid.replaceChildren();
+    $('status').textContent='';
+    $('empty').hidden=false;
+    $('reason').textContent=controller.signal.aborted || error instanceof TypeError || error instanceof SyntaxError
+      ? 'Поиск не отвечает. Проверьте подключение и повторите.' : error.message;
+  } finally {
+    clearTimeout(timer);
+    if (active===controller) {
+      grid.setAttribute('aria-busy','false');
+      more.disabled=false;
+      active=null;
+    }
+  }
+}
+$('local').onclick=() => changeScope('local');
+$('cinema').onclick=() => changeScope('cinema');
+$('literal').onchange=() => byText(input.value.trim().length>=2?input.value:previous);
+$('moreScenes').onclick=() => { if(nextPage&&!active) directory(previous,nextPage); };
+
 function byText(value) {
   const query = value.trim();
   if (query.length < 2) { input.focus(); return; }
-  history.replaceState(null,'','/find.html');
   input.value = previous = query;
+  if (scope === 'cinema') {
+    history.replaceState(null,'','/find.html?scope=cinema');
+    return directory(query);
+  }
+  history.replaceState(null,'','/find.html');
   run({query,episodes});
 }
 async function run(body, title) {
@@ -134,6 +245,16 @@ for (const id of ['sources','library']) $(id).onclick = () => {
 };
 const params = new URLSearchParams(location.search);
 if (params.has('like')) run({like:{jobId:params.get('like'),id:params.get('clip')}});
+else if (params.get('scope') === 'cinema') changeScope('cinema',false);
 else byText(defaultQuery);
+let pendingRefresh=false;
+const changes=typeof BroadcastChannel==='function'?new BroadcastChannel('cinatra:feed:change'):null;
+changes?.addEventListener('message', () => {
+  if (document.hidden) pendingRefresh=true;
+  else retry();
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && pendingRefresh) { pendingRefresh=false; retry(); }
+});
 // Recheck visibility after restoring a page from the back/forward cache.
 window.addEventListener('pageshow', e => { if (e.persisted) { if (dialog.open) dialog.close(); retry(); } });

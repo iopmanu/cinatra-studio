@@ -2,6 +2,7 @@
 !requirements.txt
 !analyze.py
 !semantic.py
+!public_search.py
 !transcribe.py
 !requirements-speech.txt
 !draft_check.py

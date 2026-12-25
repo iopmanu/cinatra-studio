@@ -239,7 +239,9 @@ function render() {
   $('coverage').hidden=!scope;
   if (scope) {
     $('all-films').firstElementChild.textContent=scope.catalog?'Все фильмы · '+number(scope.catalog):'Все фильмы';
-    $('with-scenes').firstElementChild.textContent='Сцены на YouTube · '+number(scope.films);
+    const caption='Сцены на YouTube · '+number(scope.films);
+    $('with-scenes').firstElementChild.textContent=caption;
+    $('with-scenes').setAttribute('aria-label',caption+'. Найти фильм с официальными сценами');
     $('available').textContent='В подборке · '+number(selectionSize);
     const hidden=scope.hidden, seen=scope.seen;
     const unavailable=Math.max(0,scope.films-hidden-seen-(scope.rated||0)-selectionSize);

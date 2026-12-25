@@ -41,6 +41,8 @@ const initial = new URLSearchParams(location.search);
 const releaseYear = key => /^[1-9]\d{3}$/.test(initial.get(key)) ? initial.get(key) : '';
 const since = releaseYear('since'), until = releaseYear('until');
 let linkedMovie = initial.get('movie');
+const sceneParam = initial.get('scene');
+const linkedScene = /^[A-Za-z0-9_-]{11}$/.test(sceneParam || '') ? sceneParam : null;
 const state = {
   q: (initial.get('q') || '').slice(0, 90), genre: initial.get('genre') || '',
   period: (since || until) && !(since && until && since > until) ? since + ':' + until : '',
@@ -599,7 +601,7 @@ function still(id) {
   img.src = 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
   return img;
 }
-function officialGallery(links) {
+function officialGallery(links, matchId) {
   const block = element('section','official-list');
   const heading = element('h3','','Сцены на YouTube · ' + links.length);
   const header = element('div','official-heading');
@@ -623,12 +625,17 @@ function officialGallery(links) {
     list.replaceChildren(...rows.map(({studio,title,videoId,name,caption,seconds,plainRank},i)=>{
       const a = element('a','official-release');
       a.href = 'https://www.youtube.com/watch?v=' + videoId;
+      if (matchId === videoId) {
+        a.classList.add('matched');
+        a.setAttribute('aria-current','true');
+      }
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
       a.title = title;
       const label = element('span','');
       const meta=[seconds&&sceneTime(seconds),!neutral&&plainRank>i+1&&('Было № '+plainRank),
         studio,'Открыть на YouTube'].filter(Boolean).join(' · ');
+      if(matchId===videoId)label.append(element('b','match-label','Из поиска'));
       label.append(element('strong','',name||caption||title),element('small','',meta));
       if (state.official) a.append(still(videoId));
       a.append(label);
@@ -777,8 +784,21 @@ async function loadScenes(view, poster, status) {
     const mode = state.mode === 'popular' ? '?mode=popular' : '';
     const {clips,personalized,official=[]} = await api('/api/movies/' + encodeURIComponent(movie.id) + '/clips' + mode);
     if (!status.isConnected || !$('details').open) return;
+    if (view.scene && !official.some(item => item.videoId === view.scene)) {
+      delete view.scene;
+      updateAddress();
+      notify('Этой сцены в фильме нет. Показаны доступные фрагменты.');
+    }
     if (official.length) {
-      status.before(officialGallery(official));
+      const block = officialGallery(official,view.scene);
+      status.before(block);
+      if (view.scene && view.scroll == null) requestAnimationFrame(() => {
+        if (!block.isConnected || currentView !== view || !$('details').open) return;
+        const link = block.querySelector('.matched');
+        if (!link) return;
+        link.scrollIntoView({block:'center'});
+        link.focus({preventScroll:true});
+      });
       if (!clips.length) {
         $('detailsKind').textContent = 'Официальные сцены · YouTube';
         const upload = element('a','text','Загрузить свой отрывок в студию');
@@ -1285,6 +1305,7 @@ function updateAddress() {
   else if (state.onlyClips) params.set('onlyClips', '1');
   if (state.mode !== 'personal') params.set('mode', state.mode);
   if (currentView?.movie?.id) params.set('movie', currentView.movie.id);
+  if (currentView?.movie?.id && currentView.scene) params.set('scene', currentView.scene);
   history.replaceState(null, '', location.pathname + (params.size ? '?' + params : ''));
 }
 async function refresh(append = false) {
@@ -1336,7 +1357,7 @@ async function refresh(append = false) {
         }
       }
       if (token !== reading) return;
-      if (!currentView && movie) details(movie);
+      if (!currentView && movie) navigate({movie,scene:linkedScene});
       else if (!movie) notify('Не удалось открыть фильм. Проверьте ссылку или найдите его в каталоге.');
     }
     updateAddress();

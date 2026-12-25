@@ -1,5 +1,41 @@
 # CINATRA Studio на одном сервере
 
+## Поиск в кино
+
+Для [поиска в публичных описаниях](../evaluation/DOCUMENTS.md) нужен дополнительный снимок на сервере. Используйте версию [ранкера с программой documents](https://github.com/iopmanu/cinatra/commit/8f384872f603991c71683aee4245b88406800036) или более новую. Команды ниже выполняются из каталога `studio` с установленными зависимостями из `requirements.txt`. Поскольку сборщик проверяет хеши весов, подготовку можно выполнить на отдельной машине. В каталог результата записываются только публичные метаданные, векторы и контрольная сумма.
+
+Для режима по словам достаточно выполнить следующие команды. Выберите пустой путь для нового снимка. У пользователя контейнера должен быть доступ на чтение.
+
+```bash
+export CINATRA_DOCUMENT_SHARD="$PWD/../documents-words-1"
+python public_search.py --lexical --models "$CINATRA_DOCUMENT_SHARD"
+docker compose -f deploy/compose.yaml -f deploy/documents.yaml config -q
+```
+
+Для режима по смыслу дополнительно нужны две модели. Первая уже есть в стандартном образе web. Для сборки снимка обе модели нужны локально. Во время работы веса читаются с диска.
+
+```bash
+export CINATRA_QUERY_MODEL="$PWD/../models/query"
+export CINATRA_TEXT_MODEL="$PWD/../models/e5"
+export CINATRA_DOCUMENT_SHARD="$PWD/../documents-hybrid-1"
+python semantic.py --download --models "$CINATRA_QUERY_MODEL"
+python public_search.py --download --models "$CINATRA_TEXT_MODEL"
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python public_search.py --build --models "$CINATRA_DOCUMENT_SHARD"
+docker compose -f deploy/compose.yaml -f deploy/documents.yaml -f deploy/document-model.yaml config -q
+```
+
+Добавьте соответствующие файлы `-f` к своей команде `docker compose` с остальными настройками и запустите `up -d --build`. Сервис ranker монтирует справочник только для чтения. Сервис web видит тот же снимок и каталог весов E5. В режиме по смыслу `CINATRA_WARM_SEARCH=1` запускает обе модели в фоне сразу после открытия HTTP-порта. При ограниченной памяти можно выставить `0` и загружать каждую модель по первому запросу. Учитывайте около 640 МБ RSS процесса поиска по описаниям и 230 МБ процесса поиска по кадрам в тестовой конфигурации Linux. Эти числа не включают ранкер, web и обработку загрузок.
+
+После замены `official-scenes.json`, `titles-ru.json`, `labels-ru.json` или `descriptions.json` соберите снимок в новом каталоге, обновите путь, синхронно обновите web и ranker. Проверка после запуска
+
+```bash
+curl -fsS http://127.0.0.1:3000/api/health
+curl -fsS http://127.0.0.1:3000/api/search/directory -H 'Content-Type: application/json' \
+  -d '{"query":"Матрица таблетка","limit":2}'
+```
+
+В первом ответе ожидается `directorySearch: true`. При работающем смысловом поиске `directoryWorker` переходит в `ready`, во втором ответе `dense: true`. Если модель недоступна, остаётся поиск по словам. При несовпадении версий метаданных запрос вернёт 503. Загрузки и локальный поиск работают независимо.
+
 ## Поиск сцен
 
 Образ web загружает через `semantic.py` три файла мультиязычной модели, около 139 МБ. На этапе сборки проверяются размер и SHA-256, а при первом запросе они проверяются повторно. В контейнере задан `CINATRA_QUERY_MODEL=/app/models/query`. Для сборки без дополнительной модели используйте `docker compose build --build-arg WITH_SCENE_SEARCH=0 web`. Поиск визуально похожих сцен остаётся доступен по векторам, полученным при анализе видео. Нужен ранжировщик с `/v2/search` и `search.pbtxt`.

@@ -30,14 +30,14 @@ def verify(path, length, digest):
             raise ValueError("Unexpected model checksum")
 
 
-def models(folder, download=False):
-    for name, (length, digest) in FILES.items():
+def models(folder, download=False, *, repository=MODEL, revision=REV, files=FILES):
+    for name, (length, digest) in files.items():
         path = folder/name
         if download and not path.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(dir=path.parent) as stage:
                 tmp = Path(stage)/"artifact"
-                with urlopen(f"https://huggingface.co/{MODEL}/resolve/{REV}/{name}", timeout=180) as r, tmp.open("xb") as f:
+                with urlopen(f"https://huggingface.co/{repository}/resolve/{revision}/{name}", timeout=180) as r, tmp.open("xb") as f:
                     if not r.url.startswith("https://"):
                         raise ValueError("Expected HTTPS")
                     while piece := r.read(1024*1024):
@@ -66,8 +66,8 @@ def normalize(vector):
     return vector/norm
 
 
-def pack(vector):
-    if vector.shape != (512,) or not np.isfinite(vector).all() or not vector.any():
+def pack(vector, width=512):
+    if vector.shape != (width,) or not np.isfinite(vector).all() or not vector.any():
         raise ValueError("Invalid query vector")
     # Match Math.round on both sides of zero in ranker.mjs.
     values = np.floor(.5+127*vector.astype(np.float64)/np.abs(vector).max()).astype(np.int8)

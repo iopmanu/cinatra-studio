@@ -133,12 +133,29 @@ export function createRanker(url,request=fetch){
     return {...transport.state(),...(profileOnly?{profileOnly:true}:{}),...(profileSearch?{profileSearch:true}:{}),...(handle?{indexedScenes:active?handle.size:0}:{})};
   }
   function invoke(path,payload,validate){
-    const engine={'/v2/search':'cinatra-core/search-v1','/v2/movies':'cinatra-core/movies-v2','/v2/draft':'cinatra-core/draft-v1',
+    const engine={'/v2/documents':'documents-v1','/v2/search':'cinatra-core/search-v1','/v2/movies':'cinatra-core/movies-v2','/v2/draft':'cinatra-core/draft-v1',
       [learnedPath]:'cinatra-core/movies-learned-v1','/v2/discovery':'cinatra-core/discovery-v1',
       '/v2/clips':'cinatra-core/scenes-v2'}[path];
     return transport.invoke(path,payload,result=>{
       requireReply(result.engine===engine&&Array.isArray(result.items));
       validate(result);
+    });
+  }
+  async function documents(payload){
+    return invoke('/v2/documents',payload,r=>{
+      const {revision,vector,offset,limit}=payload;
+      requireReply(r.revision===revision&&r.dense===!!vector&&Number.isSafeInteger(r.total)
+        &&r.total>=0&&r.total<=16384&&r.items.length===Math.max(0,Math.min(limit,r.total-offset))
+        &&r.more===(offset+r.items.length<r.total));
+      const seen=new Set();
+      let prev=Infinity;
+      for(const row of r.items){
+        requireReply(typeof row?.id==='string'&&/^[a-zA-Z0-9_-]{11}$/.test(row.id)
+          &&!seen.has(row.id)&&typeof row.literal==='boolean'&&(r.dense||row.literal)
+          &&Number.isFinite(row.score)&&row.score>0&&row.score<=prev);
+        seen.add(row.id);
+        prev=row.score;
+      }
     });
   }
   async function discover(payload){
@@ -370,5 +387,5 @@ export function createRanker(url,request=fetch){
     const {signals,ageSeconds,gapSeconds}=(await examples)[profile];
     return {signals:signals.map(({id,weight})=>({id,weight})),ageSeconds,gapSeconds};
   }
-  return {lexicon,exampleProfile,source,lookupMovies,movies,learned,scenes,search,descriptions,draft,discover,health,state,mountLibrary};
+  return {documents,lexicon,exampleProfile,source,lookupMovies,movies,learned,scenes,search,descriptions,draft,discover,health,state,mountLibrary};
 }

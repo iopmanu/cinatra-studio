@@ -613,3 +613,5 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
   #filmScope { font-size:12px }
   #filmScope button { margin-left:8px }
 }
+.official-release.matched { margin: 4px 0; padding: 12px; border-radius: 10px; background: #26311e; box-shadow: inset 0 0 0 1px #6e874c; scroll-margin-block: 80px }
+.official-release.matched .match-label { display: block; color: var(--lime); font-size: 12px; margin-bottom: 4px }

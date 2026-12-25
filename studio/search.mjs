@@ -11,7 +11,8 @@ const validId=id=>typeof id==='string'&&/^[a-z0-9-]{1,64}$/.test(id);
 
 // One read-only local encoder. Never store the raw query, put it on a
 // command line or log it. A dead worker cannot desynchronize later responses.
-export function createEncoder({folder,python='python3',launch=spawn,timeout=12000}={}){
+export function createEncoder({folder,python='python3',launch=spawn,timeout=12000,directoryRevision}={}){
+  const format=directoryRevision?/^[A-Za-z0-9+/]{1195}=$/:/^[A-Za-z0-9+/]{683}=$/;
   let child,ready=false,closed=false,retryAt=0;
   const waiting=[];
   function fail(proc){
@@ -26,7 +27,7 @@ export function createEncoder({folder,python='python3',launch=spawn,timeout=1200
     }
   }
   function start(){
-    const proc=launch(python,['-B',join(import.meta.dirname,'semantic.py'),'--serve','--models',folder],{
+    const proc=launch(python,['-B',join(import.meta.dirname,directoryRevision?'public_search.py':'semantic.py'),'--serve','--models',folder],{
       stdio:['pipe','pipe','ignore'],
       env:{...process.env,OPENBLAS_NUM_THREADS:'1',OMP_NUM_THREADS:'1',TOKENIZERS_PARALLELISM:'false'}
     });
@@ -42,11 +43,11 @@ export function createEncoder({folder,python='python3',launch=spawn,timeout=1200
       let response;
       try{response=JSON.parse(line)}catch{return fail(proc)}
       if(!ready){
-        if(response?.ready!==true)return fail(proc);
+        if(response?.ready!==true||(directoryRevision&&response.revision!==directoryRevision))return fail(proc);
         ready=true;
         return;
       }
-      if(!waiting.length||typeof response?.vector!=='string'||!/^[A-Za-z0-9+/]{683}=$/.test(response.vector))
+      if(!waiting.length||typeof response?.vector!=='string'||!format.test(response.vector))
         return fail(proc);
       const task=waiting.shift();
       clearTimeout(task.timer);
