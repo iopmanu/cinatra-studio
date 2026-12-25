@@ -211,3 +211,16 @@ docker compose -f compose.yaml -f scene-shard.yaml -f affinity.yaml -f neighbors
 ```
 
 Пример включает индексы сцен и модели по истории из предыдущего раздела. Файл монтируется только в `ranker` для чтения. При смене файла пересоздайте контейнер. Ошибка формата или контрольной суммы препятствует запуску. Чтобы временно отключить новый источник, уберите `-f neighbors.yaml` и пересоздайте `ranker`. [Проверка качества и ограничений](../evaluation/RETURNING.md).
+
+### Первые оценки
+
+Для профиля с одной–тремя оценками можно подключить [отдельный индекс](../evaluation/STARTS.md). Подготовьте `starts.bin` и `neighbors.bin` из одной сборки `current`. Сохраняйте все флаги вашего развёртывания. В примере ниже показаны только два индекса соседства.
+
+```sh
+export CINATRA_NEIGHBORS=/data/cinatra/neighbors.bin
+export CINATRA_START_NEIGHBORS=/data/cinatra/starts.bin
+docker compose -f compose.yaml -f neighbors.yaml -f starts.yaml config --quiet
+docker compose -f compose.yaml -f neighbors.yaml -f starts.yaml up -d --build
+```
+
+Файл доступен только сервису ранжирования в режиме чтения. Для возврата к основному индексу уберите `-f starts.yaml` и пересоздайте `ranker`. Модель для общего каталога не меняет область поиска, список опубликованных сцен и права доступа.
