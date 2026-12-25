@@ -1,134 +1,134 @@
 {
   "initial": {
     "films": 675,
-    "rankable": 436,
-    "tasks": 175,
-    "testedFilms": 158,
-    "checkedScores": 482,
+    "rankable": 565,
+    "tasks": 252,
+    "testedFilms": 227,
+    "checkedScores": 739,
     "byGenre": {
       "Action": {
-        "tasks": 86,
-        "plain": 38,
-        "profile": 78
+        "tasks": 118,
+        "plain": 60,
+        "profile": 102
       },
       "Sci-Fi": {
-        "tasks": 8,
-        "plain": 5,
-        "profile": 8
+        "tasks": 12,
+        "plain": 8,
+        "profile": 11
       },
       "Horror": {
-        "tasks": 10,
-        "plain": 1,
-        "profile": 9
+        "tasks": 14,
+        "plain": 3,
+        "profile": 13
       },
       "Romance": {
-        "tasks": 24,
-        "plain": 9,
-        "profile": 19
+        "tasks": 42,
+        "plain": 16,
+        "profile": 35
       },
       "Fantasy": {
-        "tasks": 8,
+        "tasks": 13,
         "plain": 2,
-        "profile": 8
+        "profile": 12
       },
       "Crime": {
-        "tasks": 20,
-        "plain": 6,
-        "profile": 18
+        "tasks": 28,
+        "plain": 11,
+        "profile": 23
       },
       "War": {
-        "tasks": 11,
-        "plain": 2,
-        "profile": 10
+        "tasks": 13,
+        "plain": 4,
+        "profile": 11
       },
       "Comedy": {
-        "tasks": 4,
-        "plain": 1,
-        "profile": 4
+        "tasks": 5,
+        "plain": 2,
+        "profile": 5
       },
       "Western": {
-        "tasks": 3,
-        "plain": 2,
-        "profile": 2
+        "tasks": 4,
+        "plain": 3,
+        "profile": 3
       },
       "Mystery": {
-        "tasks": 1,
-        "plain": 0,
-        "profile": 1
+        "tasks": 3,
+        "plain": 2,
+        "profile": 3
       }
     },
-    "plain": 66,
-    "profile": 157,
-    "pairAccuracy": 0.93286,
+    "plain": 111,
+    "profile": 218,
+    "pairAccuracy": 0.91369,
     "gain95": [
-      0.43429,
-      0.6
+      0.34836,
+      0.49807
     ]
   },
   "additional": {
     "films": 2319,
-    "rankable": 1387,
-    "tasks": 308,
-    "testedFilms": 278,
-    "checkedScores": 616,
+    "rankable": 2253,
+    "tasks": 778,
+    "testedFilms": 680,
+    "checkedScores": 2321,
     "byGenre": {
       "Action": {
-        "tasks": 107,
-        "plain": 56,
-        "profile": 97
+        "tasks": 278,
+        "plain": 103,
+        "profile": 234
       },
       "Sci-Fi": {
-        "tasks": 16,
-        "plain": 5,
-        "profile": 14
+        "tasks": 38,
+        "plain": 11,
+        "profile": 27
       },
       "Horror": {
-        "tasks": 27,
-        "plain": 11,
-        "profile": 24
+        "tasks": 69,
+        "plain": 31,
+        "profile": 59
       },
       "Romance": {
-        "tasks": 75,
-        "plain": 34,
-        "profile": 72
+        "tasks": 176,
+        "plain": 57,
+        "profile": 161
       },
       "Fantasy": {
-        "tasks": 15,
-        "plain": 5,
-        "profile": 14
+        "tasks": 41,
+        "plain": 12,
+        "profile": 37
       },
       "Crime": {
-        "tasks": 44,
-        "plain": 19,
-        "profile": 44
+        "tasks": 107,
+        "plain": 37,
+        "profile": 104
       },
       "War": {
-        "tasks": 11,
-        "plain": 5,
-        "profile": 11
+        "tasks": 29,
+        "plain": 7,
+        "profile": 29
       },
       "Comedy": {
-        "tasks": 6,
-        "plain": 4,
-        "profile": 6
+        "tasks": 19,
+        "plain": 8,
+        "profile": 19
       },
       "Western": {
-        "tasks": 3,
-        "plain": 1,
-        "profile": 2
+        "tasks": 9,
+        "plain": 2,
+        "profile": 8
       },
       "Mystery": {
-        "tasks": 4,
-        "plain": 1,
-        "profile": 4
+        "tasks": 12,
+        "plain": 2,
+        "profile": 11
       }
     },
-    "plain": 141,
-    "profile": 288,
-    "pairAccuracy": 0.93506,
+    "plain": 270,
+    "profile": 689,
+    "pairAccuracy": 0.92674,
     "gain95": [
-      0.41503,
-      0.54072
+      0.49871,
+      0.57962
     ]
   }
 }
