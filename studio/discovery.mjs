@@ -23,6 +23,13 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
         skipped,ageSec:Math.max(0,Math.floor((now-at)/1000))}];
     });
   }
+  // A single web request can otherwise occupy multiple entries in the
+  // bounded ranker queue. Preserve parallelism while there is spare capacity.
+  async function pair(first,second){
+    if(client.state?.().queued>0)return [await first(),await second()];
+    return Promise.all([first(),second()]);
+  }
+
   async function snapshot(owner,{personal=true,mixed=false,focus=null,paging,collection=null,wholeFilm=false,profileOnly=false,
       votes=manual(owner)}={}){
     const events=history(owner);
@@ -66,7 +73,7 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     });
     checkGrants();
     if(profileOnly)return {page:fetchPage,signals,checkGrants,checkHidden,
-      playableCount:()=>new Set(jobs.filter(j=>j.sourceId&&visibleScenes(j,load(j.id)).length).map(j=>j.sourceId)).size};
+      playableIds:()=>new Set(jobs.filter(j=>j.sourceId&&visibleScenes(j,load(j.id)).length).map(j=>j.sourceId))};
     const metadata=client.lookupMovies([...eligible,...signals.map(s=>s.id)]);
     async function page(filters){
       if(!filters.directory&&!filters.query&&!filters.genre&&!filters.since&&!filters.until&&!filters.channel&&filters.offset===0){
@@ -174,20 +181,27 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     // This tab never displays the local shelf. Resolve its count without scoring
     // every scene, or sending unrelated sources and playback URLs to the browser.
     // Opening a particular film always requests its full, permission-checked gallery.
-    const directory=filters.directory!=null;
-    const view=await snapshot(owner,{personal:filters.mode==='personal',profileOnly:directory});
-    const [data,ranked,metadata]=await Promise.all([view.page(filters),
-      directory?{showcase:[]}:view.rank(),
-      directory?client.lookupMovies(view.signals.map(s=>s.id)):view.metadata]);
+    const omitShelf=filters.directory!=null||filters.cardsOnly;
+    const view=await snapshot(owner,{personal:filters.mode==='personal',profileOnly:omitShelf});
+    const getPage=()=>view.page(filters);
+    let data,metadata,ranked={showcase:[]};
+    if(omitShelf){
+      [data,metadata]=await pair(getPage,()=>client.lookupMovies(view.signals.map(s=>s.id)));
+    }else{
+      // rank() awaits the metadata request already in flight.
+      [ranked,data]=await pair(view.rank,getPage);
+      metadata=await view.metadata;
+    }
     // A filtered catalog request may finish after the scene ranking.
     view.checkGrants();
     view.checkHidden();
     const {showcase,videoRanking}=ranked;
-    const available=new Set(showcase.map(j=>j.sourceId).filter(Boolean));
+    const available=omitShelf?view.playableIds():new Set(showcase.map(j=>j.sourceId).filter(Boolean));
     const byId=new Map(metadata.map(m=>[m.id,m]));
     const profile=view.signals.filter(s=>byId.has(s.id)).map(s=>({...byId.get(s.id),...s}));
     if(filters.onlyClips)data.items=data.items.filter(m=>available.has(m.id));
-    const clipsTotal=data.available?(directory?view.playableCount():available.size):0;
+    const clipsTotal=data.available?available.size:0;
+    if(filters.cardsOnly)return {...data,mode:filters.mode,profile,clipsTotal};
     return {...data,mode:filters.mode,profile,showcase,videoRanking,clipsTotal};
   }
 
@@ -279,8 +293,9 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     // writeOpinions inserts in selection order. The most recent row goes first
     // when multiple rows are written within the same millisecond.
     const after=[...proposed.toReversed(),...before].slice(0,MAX_MOVIE_SIGNALS);
-    const views=await Promise.all([before,after].map(votes=>snapshot(owner,{profileOnly:true,votes})));
-    const pages=await Promise.all(views.map(view=>view.page({limit:10})));
+    const loadView=votes=>snapshot(owner,{profileOnly:true,votes});
+    const views=await pair(()=>loadView(before),()=>loadView(after));
+    const pages=await pair(()=>views[0].page({limit:10}),()=>views[1].page({limit:10}));
     for(const view of views){
       view.checkGrants();
       view.checkHidden();

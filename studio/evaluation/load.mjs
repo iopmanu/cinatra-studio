@@ -64,6 +64,9 @@ const routes={
   rank:'/v2/clips',discover:'/v2/discovery',feed:'/api/feed?limit=12',
   movies:'/api/movies?limit=24',official:'/api/movies?official=1&limit=24',
   gallery:'/api/movies/80834/clips',editor:'/api/jobs/sintel/clips',
+  second:'/api/movies?limit=24&offset=24',secondCards:'/api/movies?limit=24&offset=24&view=cards',
+  hints:'/api/movies?q=the&limit=6',hintsCards:'/api/movies?q=the&limit=6&view=cards',
+  compare:'/api/movies?limit=10',compareCards:'/api/movies?limit=10&view=cards',
   cinema:'/api/feed/cinema?limit=9',
   next:'/api/feed?limit=12',modern:'/api/feed?limit=12&collection=modern'
 };
@@ -112,6 +115,10 @@ function check(kind,data,s) {
   }
   if(kind==='cinema')return keys.length===9 && rows.every(x=>x.scenes?.length>0 && x.display?.length===32);
   if(kind==='movies'||kind==='official')return keys.length===24;
+  const projection=kind.endsWith('Cards');
+  const size={second:24,hints:6,compare:10}[kind.replace(/Cards$/,'')];
+  if(size)return keys.length===size&&Array.isArray(data.showcase)!==projection&&Array.isArray(data.profile)&&
+    (projection?!Object.hasOwn(data,'videoRanking'):Object.hasOwn(data,'videoRanking'));
   return true;
 }
 async function one(kind,i){

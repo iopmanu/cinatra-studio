@@ -74,8 +74,9 @@ async function api(path, options = {}) {
   profileTag ||= res.headers.get('x-feed-profile');
   return data;
 }
-async function catalog({ q = state.q, genre = state.genre, mode = state.mode, limit = 24, offset = 0, channel, signal } = {}) {
+async function catalog({ q = state.q, genre = state.genre, mode = state.mode, limit = 24, offset = 0, channel, signal, cardsOnly = false } = {}) {
   const params = new URLSearchParams({q, genre, mode, limit, offset});
+  if (cardsOnly) params.set('view','cards');
   includePeriod(params);
   if (channel) {
     params.delete('q');
@@ -190,7 +191,7 @@ function chooseSpotlight(job, jobs, explicit = true) {
     const info = button('spotlight-title', job.title, async () => {
       info.disabled = true;
       try {
-        const data = await catalog({q: job.sourceId, genre: '', limit: 1});
+        const data = await catalog({q: job.sourceId, genre: '', limit: 1, cardsOnly:true});
         if (!info.isConnected) return;
         const movie = data.items.find(m => m.id === job.sourceId);
         if (movie) details(movie, job.lead.jobId, job.clipId);
@@ -1122,7 +1123,7 @@ async function loadChannel(view) {
   channelList.setAttribute('aria-busy', 'true');
   status.textContent = 'Загружаем фильмы…';
   try {
-    const data = await catalog({channel: view.id, offset, limit: 60, signal: view.controller.signal});
+    const data = await catalog({channel: view.id, offset, limit: 60, signal: view.controller.signal, cardsOnly:true});
     if (currentChannel !== view || !channelDialog.open) return;
     // Ratings may change in another tab between pages. Never splice two rankings together.
     if (profileKey(data.profile) !== view.profile || JSON.stringify(data.retrieval) !== view.retrieval
@@ -1325,12 +1326,26 @@ async function refresh(append = false) {
     await sceneWrites;
     if (token !== reading) return;
     sceneHistoryDirty = false;
-    const data = await catalog({offset});
+    const data = await catalog({offset, cardsOnly:append});
     if (token !== reading) return;
+    // Never attach a page from a different ranking or a changed media library.
+    // This also protects browsers where the cross-tab channel is unavailable.
+    if (append) {
+      const seen = new Set(state.items.map(movie => movie.id));
+      const changed = state.total !== data.total || profileKey(state.profile) !== profileKey(data.profile)
+        || state.clipsTotal !== data.clipsTotal || data.items.some(m => seen.has(m.id))
+        || data.items.length !== new Set(data.items.map(m => m.id)).size;
+      if (changed) {
+        notify('Подборка изменилась. Обновляем список с начала.');
+        return refresh();
+      }
+    } else {
+      state.clipsTotal = data.clipsTotal;
+      state.showcase = data.showcase.filter(job => /^\/media\/[a-z\d_-]+\/[a-z\d_-]+\.jpg$/i.test(job.poster));
+      state.videoRanking = data.videoRanking;
+    }
     state.total = data.total;
     state.profile = data.profile;
-    state.showcase = data.showcase.filter(job => /^\/media\/[a-z\d_-]+\/[a-z\d_-]+\.jpg$/i.test(job.poster));
-    state.videoRanking = data.videoRanking;
     if ($('saved').open && $('savedList').getAttribute('aria-busy') === 'false' && savedMovies.size) renderSaved();
     if (append) {
       state.items.push(...data.items);
@@ -1633,7 +1648,7 @@ $('compare').onclick = async () => {
   $('sides').replaceChildren();
   $('comparison').showModal();
   try {
-    const [personal, popular] = await Promise.all(['personal', 'popular'].map(mode => catalog({mode, limit: 10})));
+    const [personal, popular] = await Promise.all(['personal', 'popular'].map(mode => catalog({mode, limit: 10, cardsOnly:true})));
     if (token !== compareRequest) return;
     $('difference').textContent = diff(personal.items) + ' Цветом отмечены новые фильмы. Стрелки показывают, на сколько мест переместился фильм с учётом ваших предпочтений.';
     $('sides').replaceChildren(comparisonList('Для меня', personal.items, true), comparisonList('Без истории', popular.items, false));
@@ -1673,7 +1688,7 @@ function suggest() {
   const token = hintRequest;
   suggestionTimer = setTimeout(async () => {
     try {
-      const data = await catalog({q, genre: '', limit: 6});
+      const data = await catalog({q, genre: '', limit: 6, cardsOnly:true});
       if (token !== hintRequest) return;
       hints = data.items;
       suggestions.replaceChildren(...hints.map((movie,i) => {

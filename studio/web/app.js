@@ -739,7 +739,7 @@ $('searchMovie').oninput=async()=>{
   if(searchVersion!==version)return;
   const list=$('matches');
   try{
-    const {items,available}=await request('/api/movies?mode=popular&limit=5&q='+encodeURIComponent(q));
+    const {items,available}=await request('/api/movies?mode=popular&limit=5&view=cards&q='+encodeURIComponent(q));
     if(searchVersion!==version)return;
     list.hidden=false;
     list.replaceChildren();

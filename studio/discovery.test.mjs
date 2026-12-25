@@ -308,3 +308,73 @@ test('preview detects a concurrent rating, hide or loss of permission during eit
     await assert.rejects(service.preview('viewer',[{id:'2571',weight:1}]),{status:409},change);
   }
 });
+
+test('card-only requests use the correct library, cancel on a hide and never rank the video shelf',async()=>{
+  for(const profileOnly of [true,false]){
+    const hidden=['movie:3'];
+    const {service,client,requests}=setup([demo,share,{...demo,id:'part-2'},example('hidden','3')],{hidden});
+    client.state=()=>({profileOnly,queued:1});
+    client.discover=async payload=>{
+      assert.equal(payload.mode,profileOnly?'profile':'personal');
+      assert.deepEqual(payload.eligible,[]);
+      return {items:[{id:'8',origin:'manual',weight:1}]};
+    };
+    const calls=[];
+    client.lookupMovies=async ids=>{
+      calls.push('lookup');
+      assert.deepEqual(ids,['8']);
+      return [{id:'8'}];
+    };
+    client.movies=async options=>{
+      assert.deepEqual(options.eligibleIds,['1','2']);
+      assert.deepEqual(options.blockedIds,['3']);
+      assert.equal(options.offset,1);
+      await new Promise(resolve=>setImmediate(resolve));
+      calls.push('movies');
+      return {available:true,total:2,items:[{id:'2'}]};
+    };
+    const filters={mode:'personal',onlyClips:true,offset:1,limit:1,cardsOnly:true};
+    const page=await service.catalog('viewer',filters);
+    assert.deepEqual(calls,['movies','lookup']);
+    assert.equal(page.clipsTotal,2);
+    assert.deepEqual(page.items,[{id:'2'}]);
+    assert.deepEqual(page.profile,[{id:'8',origin:'manual',weight:1}]);
+    assert.deepEqual(requests,[]);
+    assert(!Object.hasOwn(page,'showcase')&&!Object.hasOwn(page,'videoRanking'));
+    const lookup=client.lookupMovies;
+    client.lookupMovies=async ids=>{
+      hidden.push('movie:2');
+      return lookup(ids);
+    };
+    await assert.rejects(service.catalog('viewer',filters),{status:409});
+  }
+});
+
+test('when requests are queued the shelf and the page take turns, then grants are checked again',async()=>{
+  const {service,client,requests,revoked}=setup([share]);
+  client.state=()=>({queued:1});
+  client.movies=async()=>{
+    assert.equal(requests.length,1);
+    revoked.add(share.id);
+    return {available:true,items:[{id:'2'}]};
+  };
+  await assert.rejects(service.catalog('viewer',{mode:'personal',query:'film',offset:0,limit:6}),{status:409});
+});
+
+test('queue pressure serializes both stages of the favorites preview',async()=>{
+  const {service,client}=previewSetup();
+  client.state=()=>({profileOnly:true,queued:7});
+  let active=0;
+  for(const action of ['discover','movies']){
+    const fn=client[action];
+    client[action]=async opts=>{
+      assert.equal(++active,1);
+      await new Promise(resolve=>setImmediate(resolve));
+      const result=await fn(opts);
+      active--;
+      return result;
+    };
+  }
+  const preview=await service.preview('viewer',[{id:'2571',weight:1}]);
+  assert.deepEqual(preview.items.map(m=>m.id),['2','4','1']);
+});

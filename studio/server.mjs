@@ -248,7 +248,9 @@ async function discover(owner,params){
   ensure(['personal','popular'].includes(mode)&&Number.isInteger(limit)&&limit>=1&&limit<=60
     &&Number.isInteger(offset)&&offset>=0&&offset<=100000,400,'Проверьте режим и размер страницы.');
   const official=params.get('official')==='1';
-  const page=await discovery.catalog(owner,{query:search,genre,mode,limit,offset,channel:movieChannel(params),...movieYears(params),
+  const cardsOnly=params.get('view')==='cards';
+  ensure(!params.has('view')||(cardsOnly&&params.getAll('view').length===1),400,'Неизвестный вид каталога.');
+  const page=await discovery.catalog(owner,{query:search,genre,mode,limit,offset,cardsOnly,channel:movieChannel(params),...movieYears(params),
     directory:official?releases.eligible(visibility.hidden(owner)):undefined,
     onlyClips:!official&&params.get('onlyClips')==='1'});
   return releases.annotate(page);
