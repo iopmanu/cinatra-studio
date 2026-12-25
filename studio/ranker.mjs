@@ -1,3 +1,4 @@
+import {createMovieKeys} from './movie-keys.mjs';
 import {validKey} from './web/release.js';
 import {publicSnapshot,projectSelection} from './scene-index.mjs';
 import {createRankTransport} from './rank-transport.mjs';
@@ -113,7 +114,7 @@ export function candidate(job,c,mode) {
   return row;
 }
 
-export function createRanker(url,request=fetch){
+export function createRanker(url,request=fetch,keys=createMovieKeys()){
   const transport=createRankTransport(url,request);
   let handle,active=false,allowPreview=false,profileOnly=false,profileSearch;
   let mountedSelection;
@@ -122,8 +123,27 @@ export function createRanker(url,request=fetch){
     handle=publicSnapshot(jobs,load,candidate).handle;
     active=false;
   }
+  let version,updating;
+  async function syncKeys({count,revision}){
+    const token=revision+'/'+count;
+    if(version===token)return;
+    if(updating)await updating;
+    if(version===token)return;
+    const refresh=async()=>{
+      if(count)await transport.invoke('/v2/movies/aliases',undefined,groups=>keys.install(groups,count));
+      else keys.install([],0);
+      version=token;
+      cache.clear();
+    };
+    updating=refresh().finally(()=>{updating=undefined});
+    await updating;
+  }
   async function health(){
     const result=await transport.health();
+    if(result.ready){
+      try {await syncKeys(result.aliases??{count:0,revision:0})}
+      catch {return {ready:false,orderPreview:false}}
+    }
     allowPreview=result.scenePreview===true;
     profileOnly=result.profileOnly===true;
     profileSearch=result.profileSearch===true;
@@ -229,6 +249,10 @@ export function createRanker(url,request=fetch){
         seen.add(m.id);
       }
     });
+    for(const row of data.items){
+      const group=keys.members(row.id);
+      if(group.length>1)row.aliases=group;
+    }
     return data;
   }
 

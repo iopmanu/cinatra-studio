@@ -1,3 +1,4 @@
+import {createMovieKeys} from './movie-keys.mjs';
 const DAY=86400000;
 export const filmKey=job=>job.sourceId?'movie:'+job.sourceId:'file:'+(job.groupId||job.id);
 export const allows=(job,clipId)=>job?.status==='ready'&&(!job.allowed||job.allowed.includes(clipId));
@@ -6,7 +7,7 @@ const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
 
 // The owner's project and the viewer-facing selection have different capabilities.
 // A share never grants access to the project, source metadata or the unselected media.
-export function createVisibility(db,examples,{delayMs=60000,clock=Date.now,publicTitles={},ratings}={}){
+export function createVisibility(db,examples,{delayMs=60000,clock=Date.now,publicTitles={},ratings,identity=createMovieKeys()}={}){
   if(!Number.isSafeInteger(delayMs)||delayMs<1000||delayMs>=DAY)throw new Error('Invalid publication delay');
   const q=sql=>db.prepare(sql);
   const upgrade=!q("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hidden_films'").get();
@@ -25,13 +26,17 @@ export function createVisibility(db,examples,{delayMs=60000,clock=Date.now,publi
       serverNow,delayMs,expiresAt:row.at+DAY,availableAt:row.availableAt,
       title:row.title??'',clipIds:live?JSON.parse(row.clipIds):[]};
   }
-  const ownerView=row=>({...JSON.parse(row.meta),publication:publication(row)});
+  const ownerView=row=>{
+    const meta=JSON.parse(row.meta);
+    if(meta.sourceId)meta.sourceId=identity.id(meta.sourceId);
+    return {...meta,publication:publication(row)};
+  };
   function sharedView(row,owner){
     if(!row||row.availableAt==null||row.availableAt>clock()||row.at+DAY<=clock())return null;
     const {status,sourceId}=JSON.parse(row.meta);
     if(status!=='ready')return null;
     const allowed=JSON.parse(row.clipIds);
-    return {id:row.id,title:row.title,sourceId:sourceId||null,status,shared:row.owner!==owner,
+    return {id:row.id,title:row.title,sourceId:identity.id(sourceId)||null,status,shared:row.owner!==owner,
       allowed,count:allowed.length,version:row.availableAt};
   }
   function getJob(owner,id){
@@ -93,7 +98,7 @@ export function createVisibility(db,examples,{delayMs=60000,clock=Date.now,publi
     const titles=new Map(library(owner).map(j=>[filmKey(j),j.title]));
     const negatives=new Set(ratings?.rejected(owner)??[]);
     const keys=new Set(q('SELECT filmKey FROM hidden_films WHERE owner=? AND at>? ORDER BY at DESC,rowid DESC')
-      .all(owner,clock()-7*DAY).map(r=>r.filmKey));
+      .all(owner,clock()-7*DAY).map(r=>identity.film(r.filmKey)));
     // A rating is an independent veto, with its own expiry and undo. Do not
     // copy it into hidden_films or turn a catalogue-only vote into a dead card.
     for(const id of negatives)if(titles.has('movie:'+id)||Object.hasOwn(publicTitles,id))keys.add('movie:'+id);
@@ -106,7 +111,7 @@ export function createVisibility(db,examples,{delayMs=60000,clock=Date.now,publi
   function excludedIds(owner){
     const ids=new Set(ratings?.rejected(owner)??[]);
     for(const row of q("SELECT filmKey FROM hidden_films WHERE owner=? AND at>? AND filmKey LIKE 'movie:%'")
-      .all(owner,clock()-7*DAY))ids.add(row.filmKey.slice(6));
+      .all(owner,clock()-7*DAY))ids.add(identity.id(row.filmKey.slice(6)));
     return [...ids];
   }
   // The caller owns a transaction. An earlier hide/undo may arrive after a
@@ -125,11 +130,15 @@ export function createVisibility(db,examples,{delayMs=60000,clock=Date.now,publi
   function restore(owner,key){
     if(typeof key!=='string'||! /^(?:movie:\d{1,10}|file:[a-z0-9-]{1,64})$/.test(key))
       fail(400,'Проверьте идентификатор фильма.');
-    const row=q('SELECT jobId,clipId FROM hidden_films WHERE owner=? AND filmKey=?').get(owner,key);
-    if(!row)return false;
-    q("DELETE FROM events WHERE owner=? AND jobId=? AND clipId=? AND type='dislike'").run(owner,row.jobId,row.clipId);
-    q('DELETE FROM hidden_films WHERE owner=? AND filmKey=?').run(owner,key);
-    return true;
+    let changed=false;
+    for(const member of identity.films(key)){
+      const row=q('SELECT jobId,clipId FROM hidden_films WHERE owner=? AND filmKey=?').get(owner,member);
+      if(!row)continue;
+      q("DELETE FROM events WHERE owner=? AND jobId=? AND clipId=? AND type='dislike'").run(owner,row.jobId,row.clipId);
+      q('DELETE FROM hidden_films WHERE owner=? AND filmKey=?').run(owner,member);
+      changed=true;
+    }
+    return changed;
   }
   function receive(owner,requestId,at) {
     if(typeof requestId!=='string'||!/^[a-f0-9]{32}$/.test(requestId))fail(400,'Некорректное действие.');

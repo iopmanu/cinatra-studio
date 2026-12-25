@@ -8,7 +8,7 @@ import {createCinemaActivity} from './cinema-activity.mjs';
 const day=86_400_000, receiptTTL=3_600_000;
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
 
-export function createCinema(db,{releases,titles,visibility,discovery,client,manual=()=>[],clock=Date.now}){
+export function createCinema(db,{releases,titles,visibility,discovery,client,manual=()=>[],clock=Date.now,keyFor=id=>id}){
   const paginate=createFeedPages({clock});
   db.exec(`CREATE TABLE IF NOT EXISTS cinema_receipts(
     token TEXT PRIMARY KEY,owner TEXT,movie TEXT,issued INTEGER,shown INTEGER);
@@ -120,9 +120,9 @@ export function createCinema(db,{releases,titles,visibility,discovery,client,man
     const source=await client.source(id);
     if(!source)fail(404,'Фильм не найден в каталоге.');
     const choices=()=>{
-      if(visibility.excludedIds(owner).includes(id))return [];
+      if(visibility.excludedIds(owner).includes(keyFor(id)))return [];
       const recent=ids(owner);
-      return releases.eligible(visibility.hidden(owner)).filter(key=>key!==id&&!recent.has(key));
+      return releases.eligible(visibility.hidden(owner)).filter(key=>key!==keyFor(id)&&!recent.has(key));
     };
     const eligibleIds=choices();
     if(!eligibleIds.length)return {items:[]};

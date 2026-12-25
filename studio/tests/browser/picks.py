@@ -43,7 +43,7 @@ def check(browser, width, height):
     layout('initial')
     find('#pick-more').click()
     expect(fields).to_have_count(6)
-    if req.get(base+'/api/feed/favorites').json()['catalogSize'] >= 87989:
+    if req.get(base+'/api/feed/favorites').json()['catalogSize'] >= 87980:
         search.fill('Дюна 2021')
         expect(choose('254726')).to_be_visible()
         expect(choose('2021')).to_have_count(0)

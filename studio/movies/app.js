@@ -54,7 +54,7 @@ const state = {
   profile: [], showcase: [], items: [], total: 0
 };
 let spotlight, reading = 0, saving = false, toastTimer, compareRequest = 0;
-const manual = movie => state.profile.find(p => p.id === movie.id && p.origin === 'manual')?.weight || 0;
+const manual = movie => state.profile.find(p => (p.id === movie.id || p.aliases?.includes(movie.id)) && p.origin === 'manual')?.weight || 0;
 const footage = movie => state.showcase.find(job => String(job.sourceId) === movie.id);
 const clipCount = movie => state.showcase.reduce((n, job) =>
   n + (String(job.sourceId) === movie.id ? job.count : 0), 0);
@@ -289,7 +289,7 @@ function cover(movie, small = false) {
   const title = nameOf(movie);
   const label = element('span', 'label', title);
   if (seed % 3 === 1) label.classList.add('serif');
-  if (title.length > 22) label.classList.add('long');
+  if (title.length > 22 || title.split(/\s+/u).some(word => word.length >= 13)) label.classList.add('long');
   const badges = element('span', 'badges');
   if (movie.rating != null) {
     const score = element('b', '', rating(movie));
@@ -1310,8 +1310,19 @@ function renderSummary(data) {
   pressed($('onlyClips'), state.onlyClips);
   const withClips = data.clipsTotal ?? new Set(state.showcase.map(j => j.sourceId).filter(Boolean)).size;
   $('clipsTotal').textContent = count(withClips);
-  $('onlyClips').setAttribute('aria-label', 'С клипами · ' + plural(withClips,'фильм','фильма','фильмов') + ' MovieLens');
-  $('emptyHint').textContent = state.official
+  $('onlyClips').setAttribute('aria-label', 'В плеере · ' + plural(withClips,'фильм','фильма','фильмов') + ' MovieLens');
+  $('official').setAttribute('aria-label', 'По ссылке · ' + plural(data.officialTotal || 0,'фильм','фильма','фильмов') + ' на YouTube и Rotten Tomatoes');
+  const reuse = state.q.length >= 2 && /[\p{L}\p{N}]/u.test(state.q);
+  const find = $('findScene');
+  find.hidden = !state.official && !reuse;
+  find.classList.toggle('primary', reuse && !data.total);
+  $('choose-taste').hidden = searching;
+  $('noTitles').textContent = searching ? 'Фильмов по запросу нет' : 'Ничего не найдено';
+  find.href = '/find.html?scope=cinema' + (reuse ? '#' + new URLSearchParams({q:state.q}) : '');
+  find.querySelector('span').textContent = reuse ? 'Искать в сценах' : 'Найти сцену';
+  $('emptyHint').textContent = searching && !state.period && !state.genre && !state.onlyClips
+    ? 'Проверьте написание названия или попробуйте поиск по описаниям сцен.'
+    : state.official
     ? 'В этой выборке пока нет ссылок на сцены с официальных каналов. Поищите те же фильмы во всём каталоге.'
     : state.onlyClips ? 'По этим условиям нет фильмов с локальными клипами. Можно сохранить фильтры и поискать во всём каталоге.'
     : 'Измените запрос или сбросьте фильтры.';
@@ -1323,18 +1334,18 @@ function renderSummary(data) {
   $('orderPreview').hidden = !orderEnabled || searching || state.period || state.onlyClips || state.official || !personal;
   const text = $('explain');
   if (searching) {
-    text.textContent = '«' + state.q + '» · Найдено ' + count(data.total) + '. ';
+    text.textContent = '«' + state.q + '» · ' + (data.total ? plural(data.total,'фильм','фильма','фильмов') : 'нет совпадений в названиях') + '. ';
     text.append(button('text', 'К рекомендациям', resetSearch));
   } else if (!data.total) {
     text.textContent = 'Нет фильмов по выбранным условиям.';
   } else if (state.official) {
-    text.textContent = plural(data.total,'фильм','фильма','фильмов') + ' в подборке. Выберите фильм, чтобы открыть сцену на сайте издателя.';
+    text.textContent = plural(data.total,'фильм','фильма','фильмов') + ' в подборке. Сцены откроются на YouTube или Rotten Tomatoes.';
   } else if (state.onlyClips) {
-    text.textContent = 'Откройте карточку фильма, чтобы посмотреть доступные сцены.';
+    text.textContent = 'Выберите фильм, чтобы посмотреть клипы в плеере CINATRA.';
   } else if (!personal) {
     text.textContent = 'По оценкам зрителей MovieLens. Уже оценённые фильмы скрыты в обоих списках.';
   } else if (!state.profile.length) {
-    text.textContent = 'Пока показываем популярное. Оцените знакомый фильм и нажмите «Сравнить списки», чтобы увидеть изменения.';
+    text.textContent = 'Весь каталог MovieLens, включая фильмы без видео. Оцените знакомый фильм, чтобы изменить порядок.';
   } else {
     const genre = data.retrieval?.focusGenre;
     const focused = !state.genre && Object.hasOwn(categories, genre) && data.retrieval.channels?.some(c => c.id === 'focus' && c.count > 0);
@@ -1366,7 +1377,47 @@ function updateAddress() {
   if (currentView?.movie?.id && currentView.scene) params.set('scene', currentView.scene);
   history.replaceState(null, '', location.pathname + (params.size ? '?' + params : ''));
 }
+// A submitted phrase may name an action rather than a film. Offer only
+// literal hits, separately from the movie total and the ranked film list.
+let sceneMatchRequest;
+async function matchDescription(token) {
+  const query=state.q.trim();
+  if (state.onlyClips || state.period || state.genre || query.length<3 || !/\p{L}/u.test(query)) return;
+  const controller = new AbortController();
+  sceneMatchRequest = controller;
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const data = await api('/api/search/directory', {
+      method:'POST', headers:{'Content-Type':'application/json'}, signal:controller.signal,
+      body: JSON.stringify({query, literalOnly:true, distinct:true, limit:3})
+    });
+    if (controller.signal.aborted || token !== reading || state.total || !data.items?.length) return;
+    const links = data.items.filter(row => row.literal && validKey(row.scene?.videoId)).map(({movieId,title,scene}) => {
+      const link = element('a', 'scene-match');
+      link.href = '/movies/?' + new URLSearchParams({official:1, movie:movieId, scene:scene.videoId});
+      const copy = element('span');
+      copy.append(element('small','',title + ' · ' + siteName(scene)),
+        element('strong','',scene.name || scene.caption || scene.title));
+      link.append(copy, icon('right'));
+      return link;
+    });
+    if (!links.length) return;
+    $('noTitles').textContent = 'Совпадения в сценах';
+    $('emptyHint').textContent = 'Выберите результат, чтобы открыть выделенную сцену в карточке фильма.';
+    $('findScene').querySelector('span').textContent = 'Искать по смыслу';
+    $('sceneMatches').replaceChildren(...links);
+    $('sceneMatches').hidden = false;
+  } catch {
+    // The optional scene index can be absent. Keep title search and filters usable.
+  } finally {
+    clearTimeout(timer);
+    if(sceneMatchRequest===controller) sceneMatchRequest=undefined;
+  }
+}
 async function refresh(append = false) {
+  sceneMatchRequest?.abort();
+  $('sceneMatches').hidden = true;
+  $('sceneMatches').replaceChildren();
   if (channelDialog.open) {
     channelDialog.close();
     if (document.activeElement !== $('extension')) $('retrieval').querySelector('summary').focus({preventScroll:true});
@@ -1434,6 +1485,7 @@ async function refresh(append = false) {
     }
     updateAddress();
     $('empty').hidden = state.total > 0;
+    if (!append && state.q && !state.total) matchDescription(token);
     $('more').hidden = state.items.length >= state.total || !data.items.length;
     if (append) {
       $('live').textContent = 'Показано ' + state.items.length + ' из ' + state.total;

@@ -18,7 +18,7 @@ function validateIndex(index,rows) {
   }
 }
 
-export function indexReleases(rows, index, rank, names={}) {
+export function indexReleases(rows, index, rank, names={}, key=id=>id) {
   if (!Array.isArray(rows)) throw new Error('Invalid official release directory');
   if (index) validateIndex(index,rows);
   const videos = new Set(), movies = new Map();
@@ -40,7 +40,7 @@ export function indexReleases(rows, index, rank, names={}) {
     throw Error('Invalid translated scene label');
   if (movies.size > 4096) throw new Error('Too many titles in directory');
   async function order(ids, signals) {
-    const result = new Map(ids.map(id=>[id,movies.get(id)??[]]));
+    const result = new Map(ids.map(id=>[id,movies.get(key(id))??[]]));
     const votes = signals.map(({id,weight})=>({id,weight}));
     if(!index||!rank||!votes.some(s=>s.weight===1))return result;
     // A single request can score several films, but cannot change a film's
@@ -82,7 +82,7 @@ export function indexReleases(rows, index, rank, names={}) {
   return {
     order,filmCount: movies.size,
     sceneCount: videos.size,
-    get: id => movies.get(id) ?? [],
+    get: id => movies.get(key(id)) ?? [],
     eligible: hidden => {
       const blocked = new Set(hidden.map(h => h.filmKey));
       return [...movies.keys()].filter(id => !blocked.has('movie:' + id));
@@ -91,7 +91,7 @@ export function indexReleases(rows, index, rank, names={}) {
       // Avoid sending every source to every viewer or mutating cached movie metadata.
       return {...page, officialTotal: movies.size, officialScenes: videos.size,
         items: page.items.map(m => {
-          const entries = movies.get(m.id);
+          const entries = movies.get(key(m.id));
           if (!entries) return m;
           const first=entries.find(scene=>!scene.site);
           return {...m, officialCount:entries.length, officialPlatform:platform(entries),

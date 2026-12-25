@@ -14,6 +14,7 @@
   <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="7.6"/><path d="m16 16 5 5"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5 19 19M5 19 19 5"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M9 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M13 3h8v8M21 3 10 14"/></symbol>
     <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
     <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
@@ -33,7 +34,8 @@
       <a class="brand" href="/movies/" aria-label="CINATRA, каталог фильмов"><i></i>CINATRA</a>
       <nav aria-label="Разделы">
         <a href="/movies/" aria-current="page">Фильмы</a>
-        <a href="/feed/">Клипы</a>
+        <a href="/feed/">Лента</a>
+        <a href="/feed/cinema.html" title="Сцены из кино">Кино</a>
         <a href="/">Студия</a>
       </nav>
       <div class="search">
@@ -68,11 +70,11 @@
         <h1 id="title">Что посмотреть</h1>
         <div class="formats" role="group" aria-label="Где доступны сцены">
           <button class="action" id="allFilms" aria-pressed="true" aria-controls="results" title="Весь каталог MovieLens">Все фильмы<span id="allTotal"></span></button>
-          <button class="action" id="onlyClips" aria-pressed="false" aria-controls="results" title="Только фильмы с доступными клипами">
-            <svg aria-hidden="true"><use href="#i-play"/></svg>С клипами<span id="clipsTotal"></span>
+          <button class="action" id="onlyClips" aria-pressed="false" aria-controls="results" title="Фильмы с клипами в плеере CINATRA">
+            <svg aria-hidden="true"><use href="#i-play"/></svg>В плеере<span id="clipsTotal"></span>
           </button>
           <button hidden class="action" id="official" aria-pressed="false" aria-controls="results" title="Сцены на YouTube и Rotten Tomatoes">
-            <svg aria-hidden="true"><use href="#i-play"/></svg>Со сценами<span id="officialTotal"></span>
+            <svg aria-hidden="true"><use href="#i-external"/></svg>По ссылке<span id="officialTotal"></span>
           </button>
         </div>
         <div id="mode" role="group" aria-label="Учитывать ли оценки">
@@ -83,6 +85,9 @@
       <div id="taste" hidden></div>
       <div class="context">
         <p id="explain"></p>
+        <a id="findScene" hidden class="action" href="/find.html?scope=cinema">
+          <svg aria-hidden="true"><use href="#i-search"/></svg><span>Найти сцену</span>
+        </a>
         <button class="action" id="choose-taste" aria-haspopup="dialog" aria-controls="taste-dialog">
           <svg aria-hidden="true"><use href="#i-heart"/></svg>Мой вкус
         </button>
@@ -130,8 +135,9 @@
       <p class="sr" id="live" aria-live="polite"></p>
       <div id="results"></div>
       <div id="empty" class="empty" hidden>
-        <h2>Ничего не найдено</h2>
+        <h2 id="noTitles">Ничего не найдено</h2>
         <p id="emptyHint">Попробуйте другое название или снимите фильтр жанра.</p>
+        <div id="sceneMatches" aria-label="Совпадения в описаниях сцен" aria-live="polite" hidden></div>
         <button class="action" id="allSources" hidden>Искать во всём каталоге</button>
         <button class="action" id="resetSearch">Показать все фильмы</button>
       </div>

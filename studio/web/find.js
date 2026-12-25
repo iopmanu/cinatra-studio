@@ -77,10 +77,10 @@ const examples = {
   cinema: ['Матрица','Красная таблетка','Космический сигнал','Интерстеллар','Полёт дракона'],
 };
 let scope = 'local', nextPage;
-function changeScope(key, reuse = true) {
+function changeScope(key, reuse = true, initial) {
   if (dialog.open) dialog.close();
   const sample = examples[scope].includes(input.value);
-  const value = reuse && !sample && input.value.trim().length >= 2 ? input.value : examples[key][0];
+  const value = initial || (reuse && !sample && input.value.trim().length >= 2 ? input.value : examples[key][0]);
   scope = key;
   const isCinema = key === 'cinema';
   for (const name of ['cinema','local']) $(name).setAttribute('aria-pressed',String(name === scope));
@@ -245,7 +245,12 @@ for (const id of ['sources','library']) $(id).onclick = () => {
 };
 const params = new URLSearchParams(location.search);
 if (params.has('like')) run({like:{jobId:params.get('like'),id:params.get('clip')}});
-else if (params.get('scope') === 'cinema') changeScope('cinema',false);
+else if (params.get('scope') === 'cinema') {
+  // Accept an explicit handoff from title search. byText removes the
+  // fragment before searching, so the phrase never goes into GET logs.
+  const q = new URLSearchParams(location.hash.slice(1)).get('q')?.trim() || '';
+  changeScope('cinema', false, q.length>=2 && q.length<=90 && /[\p{L}\p{N}]/u.test(q) ? q : '');
+}
 else byText(defaultQuery);
 let pendingRefresh=false;
 const changes=typeof BroadcastChannel==='function'?new BroadcastChannel('cinatra:feed:change'):null;

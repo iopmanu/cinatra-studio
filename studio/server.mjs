@@ -13,6 +13,7 @@ import {createVisibility,allows,filmKey} from './visibility.mjs';
 import {prepareDraft,compileLexicon} from './draft.mjs';
 import {speechEnabled,transcribe} from './speech.mjs';
 import {renderPromo} from './promo.mjs';
+import {createMovieKeys} from './movie-keys.mjs';
 import {createRanker} from './ranker.mjs';
 import {createOrderPreview} from './learned.mjs';
 import {createEngagement} from './engagement.mjs';
@@ -27,7 +28,9 @@ const env=process.env, base=import.meta.dirname;
 const storage=resolve(env.STUDIO_DIR || join(base,'.data'));
 const demo=resolve(env.STUDIO_DEMO || join(base,'demo'));
 const rank=env.RANK_URL || 'http://127.0.0.1:8791';
-const client=createRanker(rank);
+const publicTitles=JSON.parse(readFileSync(join(base,'library/official/titles-ru.json'),'utf8'));
+const identity=createMovieKeys(publicTitles);
+const client=createRanker(rank,fetch,identity);
 const library=resolve(env.STUDIO_SHOWCASE||join(base,'showcase'));
 const manifest=join(library,'manifest.json');
 const samples=readManifest(existsSync(manifest)?JSON.parse(readFileSync(manifest,'utf8')):[]);
@@ -81,21 +84,20 @@ function examples(){
 }
 if(env.STUDIO_SCENE_SHARD==='1'){
   client.mountLibrary([...examples().values()].filter(j=>!j.studioOnly),load);
-  await client.health();
 }
-const publicTitles=JSON.parse(readFileSync(join(base,'library/official/titles-ru.json'),'utf8'));
+await client.health();
 const visibility=createVisibility(db,examples,{
-  delayMs:Number(env.PUBLICATION_DELAY_MS||60000),publicTitles,
+  delayMs:Number(env.PUBLICATION_DELAY_MS||60000),publicTitles,identity,
   ratings:{
     rejected:owner=>manual(owner).filter(v=>v.weight===-1).map(v=>v.id),
-    removeRejection:(owner,id)=>query('DELETE FROM opinions WHERE owner=? AND movie=? AND weight=-1').run(owner,id)
+    removeRejection:removeOpinion
   }
 });
 const {getJob,listJobs,viewerJob}=visibility;
 const views=createEngagement(db,{viewerJob,load});
 const releases=indexReleases(JSON.parse(readFileSync(join(base,'library/official-scenes.json'),'utf8')),
   JSON.parse(readFileSync(join(base,'library/official/descriptions.json'),'utf8')),client.descriptions,
-  JSON.parse(readFileSync(join(base,'library/official/labels-ru.json'),'utf8')));
+  JSON.parse(readFileSync(join(base,'library/official/labels-ru.json'),'utf8')),identity.id);
 const discovery=createDiscovery({client,visibility,history,manual,load,engagement:views.history,shown:views.shown});
 const queryDir=env.CINATRA_QUERY_MODEL;
 const hasEncoder=queryDir&&['tokenizer.json','onnx/model_quint8_avx2.onnx','2_Dense/model.safetensors']
@@ -106,7 +108,7 @@ const revision=directoryRevision(join(base,'library'));
 const textEncoder=createEncoder({folder:hasEncoder&&env.CINATRA_TEXT_MODEL?env.CINATRA_DOCUMENT_SHARD:null,
   directoryRevision:revision,python:env.PYTHON||'python3'});
 const directory=createDirectorySearch({client,releases,titles:publicTitles,visibility,encoder:textEncoder,revision});
-const cinema=createCinema(db,{releases,titles:publicTitles,visibility,discovery,client,manual});
+const cinema=createCinema(db,{releases,titles:publicTitles,visibility,discovery,client,manual,keyFor:identity.id});
 function purge(id) {
   analyses.delete(id);
   visibility.drop(id);
@@ -156,6 +158,7 @@ async function metadata({name,title,description,sourceId}){
   ensure([title,description,sourceId].every(s=>s==null||typeof s==='string'),400,'Проверьте данные видео.');
   sourceId=cleanText(sourceId,32);
   ensure(!sourceId||/^\d{1,10}$/.test(sourceId),400,'Нужен числовой MovieLens ID.');
+  sourceId=identity.id(sourceId);
   const source=sourceId?await client.source(sourceId):null;
   ensure(!sourceId||source,400,'Фильм не найден в каталоге. Проверьте привязку.');
   return {id:randomUUID(),title:cleanText(title,100)||cleanText(name,100),
@@ -192,8 +195,12 @@ function history(owner){
     .all(owner,Date.now()-7*day);
 }
 function manual(owner){
-  return query('SELECT movie AS id,weight FROM opinions WHERE owner=? AND at>? ORDER BY at DESC,rowid DESC LIMIT ?')
-    .all(owner,Date.now()-7*day,MAX_MOVIE_SIGNALS);
+  return identity.recent(query('SELECT movie AS id,weight FROM opinions WHERE owner=? AND at>? ORDER BY at DESC,rowid DESC LIMIT ?')
+    .all(owner,Date.now()-7*day,MAX_MOVIE_SIGNALS));
+}
+function removeOpinion(owner,id) {
+  const remove=query('DELETE FROM opinions WHERE owner=? AND movie=?');
+  for(const key of identity.members(id))remove.run(owner,key);
 }
 function writeOpinions(owner,votes) {
   // New rowids preserve selection order even when an expired rating returns.
@@ -202,7 +209,10 @@ function writeOpinions(owner,votes) {
   const now=Date.now();
   db.exec('BEGIN IMMEDIATE');
   try{
-    for(const {id,weight} of votes)upsert.run(owner,id,weight,now);
+    for(const {id,weight} of votes){
+      if(identity.members(id).length>1)removeOpinion(owner,id);
+      upsert.run(owner,identity.id(id),weight,now);
+    }
     limit.run(owner,MAX_MOVIE_SIGNALS);
     db.exec('COMMIT');
   }catch(error){db.exec('ROLLBACK');throw error}
@@ -210,6 +220,8 @@ function writeOpinions(owner,votes) {
 async function favorites(owner,ids,preview=false) {
   ensure(Array.isArray(ids)&&ids.length>=1&&ids.length<=3&&new Set(ids).size===ids.length
     &&ids.every(id=>typeof id==='string'&&/^[1-9]\d{0,9}$/.test(id)),400,'Выберите от одного до трёх разных фильмов.');
+  ids=ids.map(identity.id);
+  ensure(new Set(ids).size===ids.length,400,'Выберите разные фильмы.');
   ensure((await client.lookupMovies(ids)).length===ids.length,404,'Фильм недоступен.');
   // Recheck after the asynchronous lookup. A stale picker or a retry must
   // never override a later negative vote, a hide, or the age of an existing like.
@@ -250,7 +262,7 @@ async function discover(owner,params){
   const official=params.get('official')==='1';
   const cardsOnly=params.get('view')==='cards';
   ensure(!params.has('view')||(cardsOnly&&params.getAll('view').length===1),400,'Неизвестный вид каталога.');
-  const page=await discovery.catalog(owner,{query:search,genre,mode,limit,offset,cardsOnly,channel:movieChannel(params),...movieYears(params),
+  const page=await discovery.catalog(owner,{query:official?identity.id(search):search,genre,mode,limit,offset,cardsOnly,channel:movieChannel(params),...movieYears(params),
     directory:official?releases.eligible(visibility.hidden(owner)):undefined,
     onlyClips:!official&&params.get('onlyClips')==='1'});
   return releases.annotate(page);
@@ -338,7 +350,7 @@ const server=createServer(async(req,res)=>{
       const mode=url.searchParams.get('mode')??'personal';
       ensure(['personal','popular'].includes(mode),400,'Проверьте режим.');
       const links=await releases.order([movieId],mode==='personal'?manual(owner):[]);
-      return reply({...await discovery.gallery(owner,movieId,mode==='personal'),official:links.get(movieId)});
+      return reply({...await discovery.gallery(owner,identity.id(movieId),mode==='personal'),movieId,official:links.get(movieId)});
     }
     if(route==='/api/movies/saved' && read){
       const ids=(url.searchParams.get('ids')||'').split(',');
@@ -353,13 +365,13 @@ const server=createServer(async(req,res)=>{
       const blockedIds=visibility.excludedIds(owner);
       const {items}=await client.movies({similarTo:id,limit:10,...(blockedIds.length?{blockedIds}:{})});
       const current=new Set(visibility.excludedIds(owner));
-      ensure(items.every(m=>!current.has(m.id)),409,'Список изменился. Откройте фильм заново.');
+      ensure(items.every(m=>!current.has(identity.id(m.id))),409,'Список изменился. Откройте фильм заново.');
       return reply({items});
     }
     if(route==='/api/movies/signals'&&method==='POST'){
       const {id,weight}=await json(req);
       ensure(typeof id==='string'&&/^[1-9]\d{0,9}$/.test(id)&&[-1,0,1].includes(weight),400,'Проверьте фильм и оценку.');
-      if(weight===0)query('DELETE FROM opinions WHERE owner=? AND movie=?').run(owner,id);
+      if(weight===0)removeOpinion(owner,id);
       else{
         ensure(await client.source(id),404,'Нет такого фильма.');
         writeOpinions(owner,[{id,weight}]);
@@ -404,7 +416,7 @@ const server=createServer(async(req,res)=>{
     }
     if(route==='/api/feed/cinema/hide'&&method==='POST'){
       const {id,requestId}=await json(req,512);
-      visibility.hideTitle(owner,id,requestId);
+      visibility.hideTitle(owner,identity.id(id),requestId);
       return reply({ok:true});
     }
     if(route==='/api/feed'&&read){
@@ -423,7 +435,8 @@ const server=createServer(async(req,res)=>{
       return reply({ok:true});
     }
     if(route==='/api/feed/restore'&&method==='POST'){
-      const {filmKey:key,showCard,displays,previousDisplay,surface,clearRating}=await json(req);
+      const {filmKey:raw,showCard,displays,previousDisplay,surface,clearRating}=await json(req);
+      const key=identity.film(raw);
       let display,replacements=[];
       db.exec('BEGIN IMMEDIATE');
       try{

@@ -593,6 +593,27 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
   .card .badges:has(.online-count) { flex-direction: row; align-items: center }
 }
 
+#sceneMatches { margin:0 auto 20px; display:grid; max-width:590px; gap:8px }
+#empty:has(#sceneMatches:not([hidden])) { padding:18px 0 32px }
+#empty:has(#sceneMatches:not([hidden])) h2 { font-size:20px }
+.scene-match { border:1px solid var(--edge); border-radius:12px; padding:14px 16px;
+  background:var(--pane); color:var(--text); display:flex; align-items:center;
+  text-align:left; justify-content:space-between; gap:12px; text-decoration:none; line-height:1.4 }
+.scene-match:hover,.scene-match:focus-visible { border-color:var(--lime) }
+.scene-match small { display:block; color:var(--sub); margin-bottom:4px }
+.scene-match span { min-width:0; overflow-wrap:anywhere }
+.scene-match svg { flex:none; width:18px; color:var(--lime) }
+#findScene { flex:none; white-space:nowrap; text-decoration:none }
+@media(min-width:821px) and (max-width:1130px) {
+  .nav { gap:14px }
+  .nav nav { gap:13px }
+  .nav nav a { font-size:14px }
+  .nav .search { min-width:116px; flex:1 }
+  .nav .personal-tools button>span:first-of-type { display:none }
+}
+@media(max-width:370px) {
+  .nav nav { justify-content:space-between; gap:10px }
+}
 .formats { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-right:auto }
 .formats button { font-variant-numeric: tabular-nums; gap:7px; white-space:nowrap }
 .formats #onlyClips[aria-pressed=false] { background:#202226; color:var(--text); border-color:var(--edge) }

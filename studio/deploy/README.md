@@ -44,7 +44,7 @@ curl -fsS http://127.0.0.1:3000/api/search/directory -H 'Content-Type: applicati
 
 ## Расширенная библиотека
 
-Можно оставить базовый каталог или [собрать каталог latest-small, 25M и 32M](https://github.com/iopmanu/cinatra/blob/cinatra/clip-ranking/offline-processing/catalog/README.md). Перед запуском задайте абсолютный путь к объединённой папке через `CINATRA_MOVIELENS`, а к [собранной библиотеке](../library/SILENT_FILMS.md) через `STUDIO_SHOWCASE`. Если используете расширенный набор, пропустите команды подготовки latest-small ниже. Для исходной съёмки Земли нужен также `STUDIO_DEMO`. Обновите обе части приложения вместе. В базовом наборе остаётся 9 742 фильма, в каталоге 25M доступно 62 711, с дополнением 32M — 87 989. Базовая модель использует 100 836 оценок из latest-small. [Индекс для персонального ранжирования](https://github.com/iopmanu/cinatra/blob/cinatra/clip-ranking/offline-processing/catalog/AFFINITY.md) собирается отдельно на данных 25M.
+Можно оставить базовый каталог или [собрать каталог latest-small, 25M и 32M](https://github.com/iopmanu/cinatra/blob/cinatra/clip-ranking/offline-processing/catalog/README.md). Перед запуском задайте абсолютный путь к объединённой папке через `CINATRA_MOVIELENS`, а к [собранной библиотеке](../library/SILENT_FILMS.md) через `STUDIO_SHOWCASE`. Если используете расширенный набор, пропустите команды подготовки latest-small ниже. Для исходной съёмки Земли нужен также `STUDIO_DEMO`. Обновите обе части приложения вместе. С файлом `links.csv` в каталоге с дополнениями 25M и 32M доступно 87 980 карточек из 87 989 записей. Базовая модель использует 100 836 оценок из latest-small. [Индекс для персонального ранжирования](https://github.com/iopmanu/cinatra/blob/cinatra/clip-ranking/offline-processing/catalog/AFFINITY.md) собирается отдельно на данных 25M.
 
 Пользователь открывает веб-приложение. Node.js принимает видео, запускает локальный Python-процесс с FFmpeg и CLIP, ведёт историю в SQLite и вызывает приватный Java-сервис через HTTP. Java получает признаки клипов и сигналы предпочтений, загружает MovieLens и формирует обе выдачи. Только веб-приложение слушает порт хоста, по умолчанию `127.0.0.1:3000`. У ранжировщика нет порта на хосте и нет доступа к внешней сети.
 
@@ -231,6 +231,12 @@ docker compose -f compose.yaml -f neighbors.yaml -f starts.yaml up -d --build
 
 ```bash
 jq -c '[.[].movieId | tonumber] | unique' ../library/official-scenes.json > "$data/members.json"
+```
+
+Список ID берётся из текущего справочника Studio. Для сборки в переменной `data` укажите абсолютный путь к рабочей папке. Из каталога `studio/deploy` выполните команду
+
+```bash
+jq 'map(.movieId | tonumber) | unique' ../library/official-scenes.json > "$data/members.json"
 ```
 
 По [инструкции сборщика](https://github.com/iopmanu/cinatra/blob/a7376f7/offline-processing/catalog/NEIGHBORS.md) создайте файл для текущего каталога. При смене списка фильмов пересоберите его. В рабочее окружение передаётся только готовый NBR1.
