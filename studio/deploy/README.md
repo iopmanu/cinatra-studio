@@ -136,6 +136,12 @@ docker compose exec -T web sh -ec '
 ' < /path/to/sample.mp4
 ```
 
+## Очередь запросов к ранжировщику
+
+У сервиса шесть мест для одновременного расчёта. По умолчанию 18 запросов могут ждать освобождения места до 120 мс. Увеличить очередь до 30 мест для сравнения можно командой `CLIP_RANKER_PENDING=30 docker compose up -d ranker` с тем же набором файлов конфигурации, который используется при запуске. Для постоянной настройки значение можно задать в локальном файле окружения Compose. Диапазон от 0 до 64. Выход за пределы очереди или времени ожидания даёт HTTP 503 и `Retry-After: 1`. Лимит изменяет количество ожидающих запросов, объём вычислений в единицу времени по-прежнему зависит от CPU и размера графа.
+
+При выборе значения измеряйте процент отказов вместе с p95 всей выдачи. У локального сервиса есть отдельные замеры `dispatch`, `queue`, `read`, `decode_rank` и `encode` в заголовке `Server-Timing`. Порт ранжирования остаётся во внутренней сети. [Методика и пример нагрузки](../evaluation/INVENTORY.md).
+
 ## Внешняя конфигурация рекомендаций
 
 По умолчанию сервис берёт файлы конфигурации из JAR. Для экспериментов можно подключить каталог с копиями всех файлов. Выполните из папки `deploy`, предварительно собрав образы.
@@ -227,24 +233,20 @@ docker compose -f compose.yaml -f neighbors.yaml -f starts.yaml up -d --build
 
 ### Похожие фильмы в подборке со сценами
 
-Для карточек без видео и подборок с одним ориентиром доступен [дополнительный индекс](../evaluation/ALTERNATIVES.md). Подготовьте список ID из той же версии каталога ссылок. Запускайте из `studio/deploy`.
+Для карточек без видео и подборок с одним ориентиром доступен [дополнительный индекс](../evaluation/ALTERNATIVES.md). Подготовьте список ID из той же версии каталога ссылок. Запускайте из `studio/deploy`. Укажите в переменной `data` абсолютный путь к рабочей папке.
 
 ```bash
 jq -c '[.[].movieId | tonumber] | unique' ../library/official-scenes.json > "$data/members.json"
 ```
 
-Список ID берётся из текущего справочника Studio. Для сборки в переменной `data` укажите абсолютный путь к рабочей папке. Из каталога `studio/deploy` выполните команду
+Путь `data` должен вести в закрытую рабочую папку. По [инструкции сборщика](https://github.com/iopmanu/cinatra/blob/92fb9da/offline-processing/catalog/NEIGHBORS.md#подготовка) подготовьте снимки для [каталога с дополненными жанрами](https://github.com/iopmanu/cinatra/blob/92fb9da/offline-processing/catalog/GENRES.md). Обоим сборщикам передайте один список числовых ID. В среду показа попадают только два NBR1. Список и файлы обновляются вместе со справочником.
 
 ```bash
-jq 'map(.movieId | tonumber) | unique' ../library/official-scenes.json > "$data/members.json"
+export CINATRA_MOVIELENS="$data/catalog-genres"
+export CINATRA_SCOPED_NEIGHBORS="$data/scoped.bin"
+export CINATRA_PERIOD_NEIGHBORS="$data/period.bin"
+docker compose -f compose.yaml -f scoped.yaml -f period.yaml config --quiet
+docker compose -f compose.yaml -f scoped.yaml -f period.yaml up -d --build
 ```
 
-По [инструкции сборщика](https://github.com/iopmanu/cinatra/blob/a7376f7/offline-processing/catalog/NEIGHBORS.md) создайте файл для текущего каталога. При смене списка фильмов пересоберите его. В рабочее окружение передаётся только готовый NBR1.
-
-```bash
-export CINATRA_SCOPED_NEIGHBORS=/data/cinatra/scoped.bin
-docker compose -f compose.yaml -f scoped.yaml config --quiet
-docker compose -f compose.yaml -f scoped.yaml up -d --build
-```
-
-Если используете и другие файлы Compose, добавьте `-f scoped.yaml` к существующему набору. Без этого файла работает обычное ранжирование среди фильмов со сценами.
+При использовании других файлов Compose добавьте `-f scoped.yaml -f period.yaml` к существующему набору. Первый файл подключает связи между фильмами. Второй помогает распределять предложения одного десятилетия среди фильмов без жанров. Оба опциональны. Без них доступны обычное ранжирование, фильтр по годам и проверка доступности каждой ссылки в справочнике. [Проверка карточек](../evaluation/ROUTES.md).

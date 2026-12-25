@@ -103,17 +103,25 @@ with sync_playwright() as p:
     with page.expect_response(recent) as first:
         page.goto(cinema + "?since=2020")
     body = first.value.json()
-    assert body["scope"]["period"]["since"] == 2020 and body["page"]["total"] >= 149
+    assert body["scope"]["period"]["since"] == 2020 and body["page"]["total"] >= 151
     assert all(r["year"] >= 2020 for r in body["items"])
     assert body["scope"]["films"] == body["scope"]["period"]["excluded"] + body["page"]["total"]
     expect(page.locator("#recent")).to_be_checked()
     expect(page.locator("#recent")).to_be_enabled()
     link = page.locator("#current .primary")
-    expect(link).to_have_attribute(
-        "href", re.compile(r"^https://www\.rottentomatoes\.com/m/[a-z0-9_-]+/videos/[-\w]{12}$")
-    )
-    assert link.get_attribute("href") == page.locator("#current .poster").get_attribute("href")
-    assert not page.locator("#current img").count()
+    # The first eligible release can be from either directory. Check the exact
+    # destination against the API and reject any externally supplied host.
+    release = body["items"][0]["scenes"][0]
+    if release.get("site") == "rt":
+        assert re.fullmatch(r"[a-z0-9_-]{1,120}", release["slug"])
+        assert re.fullmatch(r"[A-Za-z0-9_-]{12}", release["videoId"])
+        expected = f"https://www.rottentomatoes.com/m/{release['slug']}/videos/{release['videoId']}"
+        assert not page.locator("#current img").count()
+    else:
+        assert "site" not in release and re.fullmatch(r"[A-Za-z0-9_-]{11}", release["videoId"])
+        expected = "https://www.youtube.com/watch?v=" + release["videoId"]
+    expect(link).to_have_attribute("href", expected)
+    expect(page.locator("#current .poster")).to_have_attribute("href", expected)
     before = set(shown(page))
     layout(page, "feed")
     with page.expect_response(lambda r: r.url.startswith(recent + "&cursor=")) as later:

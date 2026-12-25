@@ -378,3 +378,29 @@ test('queue pressure serializes both stages of the favorites preview',async()=>{
   const preview=await service.preview('viewer',[{id:'2571',weight:1}]);
   assert.deepEqual(preview.items.map(m=>m.id),['2','4','1']);
 });
+
+test('a browsing reference restricts the pool and never becomes a stored signal',async()=>{
+  for(const signals of [[],[{id:'7',weight:1,origin:'manual'}]]){
+    const {service,client}=setup([demo,share]);
+    const calls=[];
+    client.discover=async()=>({items:signals});
+    client.movies=async payload=>{
+      calls.push(payload);
+      const ids=payload.signals[0].id==='14'?['2','1','3']:['3','2'];
+      return {items:ids.map(id=>({id})),total:3};
+    };
+    const period={since:2000,until:2009};
+    const answer=await service.directory('viewer',['1','2','3','4'],2,period,'14');
+    assert.deepEqual(answer.signals,signals);
+    assert.deepEqual(calls[0],{...period,signals:[{id:'14',weight:1}],
+      eligibleIds:['1','2','3','4'],blockedIds:['14'],limit:32});
+    assert.deepEqual(answer.items.map(m=>m.id),signals.length?['3','2']:['2','1']);
+    if(signals.length){
+      assert.deepEqual(calls[1].signals,signals);
+      assert.deepEqual(calls[1].eligibleIds,['2','1','3']);
+      assert.equal(calls[1].since,2000);
+      assert.equal(calls[1].until,2009);
+    }
+    assert.equal(calls.length,1+signals.length);
+  }
+});

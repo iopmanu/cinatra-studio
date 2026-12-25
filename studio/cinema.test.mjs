@@ -395,3 +395,64 @@ test('release dates restrict the ranked shelf before pagination and scope the cu
   for(const suffix of ['since=2020&surface=feed','since=200','since=2000&since=2000','until=','until=1998&since=2011'])
     await assert.rejects(read(suffix),invalid(400));
 });
+
+test('a sparse card offers a separate decade shelf without a false similarity or a receipt',async t=>{
+  const client={
+    source:async id=>({id,year:2018,genres:[]}),
+    movies:async args=>({items:args.eligibleIds.map(id=>({id,genres:['Drama']}))})
+  };
+  const {service,discovery,visibility,read,db}=fixture(t,9,()=>[],client);
+  const page=await read();
+  service.show(viewer,page.items[0].display);
+  const prior=discovery.directory;
+  let calls=0;
+  discovery.directory=async(owner,eligible,limit,period,reference)=>{
+    assert.equal(owner,viewer);
+    assert.equal(reference,'8');
+    assert.deepEqual(period,calls<2?{since:2010,until:2019}:{since:1000});
+    assert.ok(!eligible.includes('1')&&!eligible.includes('8'));
+    const result=await prior(owner,eligible,limit,period);
+    if(!calls++)visibility.hideTitle(viewer,'2','e'.repeat(32));
+    return {...result,items:result.items.map(m=>({...m,year:2016+Number(m.id)}))
+      .concat([{id:'1',year:2017},{id:'5',year:2021},{id:'8',year:2018}])};
+  };
+  const receipts=()=>db.prepare('SELECT count(*) AS n FROM cinema_receipts').get().n;
+  const before=receipts();
+  const {items,period}=await service.alternatives(viewer,'8');
+  assert.deepEqual(items,[]);
+  assert.deepEqual(ids(period),['3']);
+  assert.deepEqual([period.since,period.until],[2010,2019]);
+  const [film]=period.items;
+  assert.ok(film.officialCount===1&&!film.display&&!film.reason&&!film.channels);
+  assert.equal(receipts(),before);
+  visibility.hideTitle(viewer,'3','d'.repeat(32));
+  const otherYears=await service.alternatives(viewer,'8');
+  assert.equal(otherYears.period,undefined);
+  assert.deepEqual(otherYears.items,[]);
+  assert.deepEqual(otherYears.other.map(m=>m.id),['4','5','6']);
+  assert.equal(receipts(),before);
+  visibility.hideTitle(viewer,'8','f'.repeat(32));
+  assert.deepEqual(await service.alternatives(viewer,'8'),{items:[]});
+  assert.equal(calls,3);
+});
+
+test('undated sources use a clearly separate shelf and a concurrent veto still wins',async t=>{
+  const client={
+    source:async id=>({id,year:null,genres:[]}),
+    movies:async()=>({items:[]})
+  };
+  const {service,visibility,discovery,db}=fixture(t,6,()=>[],client);
+  discovery.directory=async(owner,eligible,limit,range,reference)=>{
+    assert.equal(reference,'6');
+    assert.deepEqual(range,{since:1000});
+    assert(!eligible.includes('6'));
+    visibility.hideTitle(viewer,'3','b'.repeat(32));
+    return {items:eligible.map(id=>({id,year:id==='2'?null:1982,genres:['Drama'],reasonMovieId:'6'}))};
+  };
+  const result=await service.alternatives(viewer,'6');
+  assert.deepEqual(result.items,[]);
+  assert.equal(result.period,undefined);
+  assert.deepEqual(result.other.map(m=>m.id),['1','4','5']);
+  assert.ok(result.other.every(m=>!m.reasonMovieId&&!m.reason&&!m.channels&&!m.display));
+  assert.equal(db.prepare('SELECT count(*) AS n FROM cinema_receipts').get().n,0);
+});

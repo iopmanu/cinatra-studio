@@ -8,7 +8,9 @@ const [server,resource]=process.argv.slice(2);
 assert.match(server,/^http:\/\/(127\.0\.0\.1|localhost):[0-9]+$/);
 const rows=readFileSync(0,'utf8').trim().split('\n').map(line=>JSON.parse(line));
 const series=JSON.parse(readFileSync(resource,'utf8'));
-const eligibleIds=[...new Set(JSON.parse(readFileSync(new URL('../library/official/evidence.json',import.meta.url),'utf8')).map(s=>s.movieId))];
+// This experiment predates the later TMDB additions. Preserve its original inventory.
+const original=JSON.parse(readFileSync(new URL('../library/official/evidence.json',import.meta.url),'utf8')).slice(0,1413);
+const eligibleIds=[...new Set(original.map(s=>s.movieId))];
 assert.equal(eligibleIds.length,675);
 const client=createRanker(server);
 await client.health();

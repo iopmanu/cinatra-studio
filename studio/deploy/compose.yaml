@@ -9,6 +9,7 @@ services:
         java_src: ${CINATRA_RANKER_REPO:-../../../ranker}
     environment:
       CLIP_RANKER_HOST: 0.0.0.0
+      CLIP_RANKER_PENDING: "${CLIP_RANKER_PENDING:-18}"
       CINATRA_MOVIELENS: /catalog
     volumes:
       - type: bind

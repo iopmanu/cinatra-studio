@@ -135,8 +135,31 @@ export function createCinema(db,{releases,titles,visibility,discovery,client,man
       &&(m.reasonMovieId===id||m.genres.some(g=>labels.has(g)))).slice(0,3);
     // Discard contextual evidence so navigating to the card cannot attribute
     // a preference to a viewer who only opened a title.
-    return {items:releases.annotate({items:selected.map(({id,title,ruTitle,genres,year,rating,ratingsCount})=>
-      ({id,title,ruTitle,genres,year,rating,ratingsCount}))}).items};
+    const cards=movies=>releases.annotate({items:movies.map(({id,title,ruTitle,genres,year,rating,ratingsCount})=>
+      ({id,title,ruTitle,genres,year,rating,ratingsCount}))}).items;
+    if(selected.length||!current.size)return {items:cards(selected)};
+    // Offer alternatives for browsing without attributing similarity. Always
+    // check the previous and current permissions after an asynchronous call.
+    const dated=Number.isInteger(source.year)&&source.year>=1000&&source.year<=9999;
+    const since=dated?source.year-source.year%10:null, until=dated?since+9:null;
+    async function browse(range){
+      const candidateIds=choices().filter(key=>current.has(key));
+      if(!candidateIds.length)return {items:[],total:0};
+      const page=await discovery.directory(owner,candidateIds,6,range,id);
+      const allowed=new Set(choices());
+      return {total:page.total,items:page.items.filter(m=>allowed.has(m.id)&&current.has(m.id)
+        &&Number.isInteger(m.year)&&m.year>=range.since&&m.year<=(range.until??9999)
+        &&releases.get(m.id).length).slice(0,3)};
+    }
+    if(dated){
+      const period=await browse({since,until});
+      if(period.items.length)return {items:[],period:{since,until,items:cards(period.items)}};
+      if(period.total)return {items:[]};
+    }
+    // The source year is absent or no release is available in its decade.
+    // Ask for the whole dated inventory and label the wider scope explicitly.
+    const other=await browse({since:1000});
+    return other.items.length?{items:[],other:cards(other.items)}:{items:[]};
   }
   function reset(owner){q('DELETE FROM cinema_receipts WHERE owner=?').run(owner)}
   return {show,page,alternatives,expire,restore,reset,record:activity.record,summary:activity.summary};

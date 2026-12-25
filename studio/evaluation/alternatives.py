@@ -52,7 +52,10 @@ def sample(films, counts):
 
 
 def validate(profile, i, counts):
-    rows = profile.api("movies/" + i + "/alternatives")["items"]
+    return validate_cards(profile.api("movies/" + i + "/alternatives")["items"], i, counts)
+
+
+def validate_cards(rows, i, counts):
     order = [m["id"] for m in rows]
     if (
         len(rows) > 3

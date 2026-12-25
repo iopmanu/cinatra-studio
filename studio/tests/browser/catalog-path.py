@@ -1,4 +1,6 @@
 """Browse a film or continue a failed title query with the same scene description."""
+import json
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from common import arguments, launch
@@ -45,7 +47,10 @@ with sync_playwright() as pw:
     page.goto(base + "/movies/?official=1")
     expect(page.locator("#official")).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#allTotal")).to_have_text("87 980")
-    expect(page.locator("#officialTotal")).to_have_text("3 155")
+    references = json.loads((Path(__file__).resolve().parents[2] / "library/official-scenes.json").read_text())
+    count = len({r["movieId"] for r in references})
+    assert count >= 3178
+    expect(page.locator("#officialTotal")).to_have_text(f"{count:,}".replace(",", " "))
     expect(page.locator("#onlyClips")).to_contain_text("В плеере")
     expect(page.locator("#official")).to_contain_text("По ссылке")
     expect(page.locator("#findScene")).to_have_attribute("href", "/find.html?scope=cinema")

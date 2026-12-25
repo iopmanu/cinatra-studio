@@ -311,9 +311,17 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     return {items,entered:items.filter(m=>m.previousPosition===null).length};
   }
 
-  async function directory(owner,ids,limit,period={}){
+  async function directory(owner,ids,limit,period={},reference=null){
     const view=await snapshot(owner,{mixed:true,profileOnly:true});
-    const result=await view.page({directory:ids,limit,offset:0,since:period.since,until:period.until});
+    const filters={since:period.since,until:period.until};
+    // Keep the temporary browsing key out of the viewer's preferences.
+    // The ranker first selects candidates, then applies any real profile
+    // to that restricted list. An anonymous viewer keeps the first order.
+    const shortlist=reference&&await client.movies({...filters,signals:[{id:reference,weight:1}],
+      eligibleIds:ids,blockedIds:[reference],limit:32});
+    const result=shortlist&&(!view.signals.length||!shortlist.items.length)
+      ? {...shortlist,items:shortlist.items.slice(0,limit)}
+      : await view.page({...filters,directory:shortlist?shortlist.items.map(m=>m.id):ids,limit,offset:0});
     view.checkGrants();
     view.checkHidden();
     return {...result,signals:view.signals};

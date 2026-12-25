@@ -10,7 +10,7 @@ base, out = arguments()
 if urlsplit(base).port in (None, 3000):
     raise SystemExit("Use an isolated test instance with the full demo")
 errors = []
-movie = "254726"
+movie = "217465"
 detail = base + "/movies/?movie=" + movie
 path = base + "/api/movies/" + movie + "/alternatives"
 

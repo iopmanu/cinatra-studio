@@ -683,13 +683,25 @@ async function alternatives(view, panel, restore = false) {
   panel.setAttribute('aria-busy', 'true');
   const heading = element('h3', '', 'Похожие фильмы со сценами');
   try {
-    const {items} = await api('/api/movies/' + encodeURIComponent(view.movie.id) + '/alternatives');
+    const {items, period, other} = await api('/api/movies/' + encodeURIComponent(view.movie.id) + '/alternatives');
     if (!current()) return;
-    panel.hidden = !items.length;
-    panel.replaceChildren(heading, ...items.map(alternativeRow));
+    const explore = !items.length && period?.items?.length;
+    const wider = !items.length && !explore && other?.length;
+    const choices = explore ? period.items : wider ? other : items;
+    panel.hidden = !choices.length;
+    if (explore) heading.textContent = 'Сцены из фильмов ' + period.since + '–' + period.until + ' годов';
+    if (wider) heading.textContent = 'Другие фильмы со сценами';
+    panel.setAttribute('aria-label', heading.textContent);
+    panel.replaceChildren(heading, ...choices.map(alternativeRow));
+    if (explore || wider) {
+      const link = element('a', 'period-link text', explore ? 'Все фильмы этого периода со сценами' : 'Все фильмы со сценами по ссылке');
+      link.href = explore ? '/movies/?' + new URLSearchParams({official:1, since:period.since, until:period.until}) : '/movies/?official=1';
+      panel.append(link);
+    }
   } catch (err) {
     if (!current()) return;
     panel.hidden = false;
+    panel.setAttribute('aria-label', heading.textContent);
     panel.replaceChildren(heading, element('span', '', 'Не удалось найти фильмы. '),
       button('text', 'Повторить поиск', () => alternatives(view, panel)));
   }

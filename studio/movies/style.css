@@ -239,6 +239,7 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
 .other-scenes .profile-open { padding: 6px 3px; gap: 10px }
 .other-scenes .name b { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
 .other-scenes .name small { color: var(--sub) }
+.other-scenes .period-link { display: inline-flex; align-items: center; line-height: 1.4; white-space: normal; text-align: left }
 .other-count { color: var(--lime); font-weight: 600; font-size: 12px; white-space: nowrap }
 .movie-scenes,.movie-details { min-width: 0 }
 #sceneVideo { display: block; background: #08090b; width: 100%; aspect-ratio: 16/9; border-radius: 10px }
