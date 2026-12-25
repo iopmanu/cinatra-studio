@@ -168,3 +168,24 @@ dialog::backdrop {background:#0009;backdrop-filter:blur(6px)}
 .unrated input:focus-visible {outline:2px solid var(--lime);outline-offset:3px}
 .unrated:has(input:checked) {color:var(--lime)}
 .unrated:has(input:disabled) {cursor:progress}
+
+/* On short screens put the scene list beneath the poster and title. */
+@media (min-width:550px) and (max-height:615px) {
+  .bar {min-height:52px}
+  .intro {margin:12px 0}
+  .intro h1 {font-size:22px}
+  #summary {margin-top:3px;font-size:13px}
+  #coverage {margin:0 0 10px;gap:0 16px;font-size:13px}
+  #exclusions {margin-left:0}
+  #current {grid-template-columns:1fr minmax(0,1fr);gap:6px 16px;padding:12px;align-items:center}
+  .copy {display:contents}
+  .copy h2 {font-size:clamp(22px,3vw,31px);overflow-wrap:anywhere}
+  .poster {grid-row:1/5;align-self:stretch;min-height:clamp(150px,40vh,240px);aspect-ratio:auto;border-radius:10px}
+  .channel {top:10px;font-size:12px}
+  .credit {bottom:10px;font-size:12px}
+  .play {width:48px;height:48px}
+  .reason {font-size:13px;line-height:1.35}
+  .scene-set,.controls {grid-column:1/-1;margin-top:6px}
+  .primary {width:auto;padding-inline:12px}
+  .controls .less {flex:0 1 auto}
+}

@@ -456,3 +456,91 @@ test('undated sources use a clearly separate shelf and a concurrent veto still w
   assert.ok(result.other.every(m=>!m.reasonMovieId&&!m.reason&&!m.channels&&!m.display));
   assert.equal(db.prepare('SELECT count(*) AS n FROM cinema_receipts').get().n,0);
 });
+
+test('a quick poster visit suppresses only the visible film across refresh and restart',async t=>{
+  const {service,read,tick,open,db}=fixture(t,7);
+  const first=await read();
+  const {display}=first.items[0];
+  assert.throws(()=>service.visible(other,display),invalid(410));
+  assert.throws(()=>service.visible(viewer,'malformed'),invalid(400));
+  service.visible(viewer,display);
+  assert.deepEqual(ids(await read()),['2','3','4']);
+  assert.deepEqual(ids(await read(other)),['1','2','3']);
+  assert.equal(service.summary(viewer).cinema.cards,0);
+  const later=await read(viewer,first.page.nextCursor);
+  assert.deepEqual(ids(later),['4','5','6']);
+  assert.equal(later.page.total,7);
+  assert.equal(later.scope.seen,0);
+  tick(1_000);
+  const reopened=open();
+  reopened.visible(viewer,display);
+  tick(3_600_000);
+  reopened.expire();
+  assert.equal(reopened.summary(viewer).cinema.cards,0);
+  assert.throws(()=>reopened.visible(viewer,display),invalid(410));
+  assert.equal((await read()).scope.seen,1);
+  tick(day-3_601_001);
+  assert.equal((await read()).scope.seen,1);
+  tick(1);
+  reopened.expire();
+  assert.equal((await read()).scope.seen,0);
+  assert.equal(db.prepare('SELECT count(*) n FROM cinema_activity WHERE token=?').get(display).n,0);
+});
+
+test('qualified and rapid acknowledgements arrive in either order without prolonging the first visit',async t=>{
+  const {service,read,tick}=fixture(t,7);
+  const [a,b,c]=(await read()).items.map(m=>m.display);
+  service.visible(viewer,a);
+  service.show(viewer,b);
+  service.visible(viewer,c);
+  tick(1100);
+  service.show(viewer,a);
+  service.visible(viewer,b);
+  service.visible(viewer,c);
+  assert.equal(service.summary(viewer).cinema.cards,2);
+  assert.equal((await read()).scope.seen,3);
+  tick(day-1100);
+  service.expire();
+  assert.equal((await read()).scope.seen,0);
+  assert.equal(service.summary(viewer).cinema.cards,1);
+  tick(1100);
+  service.expire();
+  assert.equal(service.summary(viewer).cinema.cards,0);
+});
+
+test('opening a pre-visibility database preserves qualified impressions and supports old receipts',async t=>{
+  const {db,open,read,tick}=fixture(t,7);
+  const [x,y]=(await read()).items;
+  db.prepare('UPDATE cinema_receipts SET shown=issued WHERE token=?').run(x.display);
+  db.exec('DROP INDEX cinema_visible;ALTER TABLE cinema_receipts DROP COLUMN visibleAt');
+  const migrated=open();
+  assert.equal(migrated.summary(viewer).cinema.cards,1);
+  assert.equal((await read()).scope.seen,1);
+  tick(2000);
+  migrated.visible(viewer,x.display);
+  migrated.visible(viewer,y.display);
+  assert.equal(open().summary(viewer).cinema.cards,1);
+  tick(day-2000);
+  assert.equal((await read()).scope.seen,1);
+  assert.equal(migrated.summary(viewer).cinema.cards,0);
+  tick(2000);
+  assert.equal((await read()).scope.seen,0);
+});
+
+test('undo invalidates a delayed quick receipt and reissues an independent delivery',async t=>{
+  const {service,visibility,read}=fixture(t,7);
+  const movie=(await read()).items[0];
+  service.visible(viewer,movie.display);
+  visibility.hideTitle(viewer,movie.id,'e'.repeat(32));
+  const key='movie:'+movie.id;
+  assert.equal(visibility.restore(viewer,key),true);
+  const next=service.restore(viewer,key,true,movie.display);
+  assert.throws(()=>service.visible(viewer,movie.display),invalid(410));
+  assert.throws(()=>service.show(viewer,movie.display),invalid(410));
+  assert.equal((await read()).scope.seen,0);
+  service.visible(viewer,next);
+  assert.equal((await read()).scope.seen,1);
+  assert.equal(service.summary(viewer).cinema.cards,0);
+  service.reset(viewer);
+  assert.throws(()=>service.visible(viewer,next),invalid(410));
+});

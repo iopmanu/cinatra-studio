@@ -250,7 +250,7 @@ function render() {
     const hidden=scope.hidden, seen=scope.seen;
     const unavailable=Math.max(0,scope.films-hidden-seen-(scope.rated||0)-selectionSize);
     $('why-count').textContent=sceneCount(scope.scenes)+' на YouTube и Rotten Tomatoes. '+
-      'За последние сутки уже показано — '+number(seen)+'. Скрыто на 7 дней — '+number(hidden)+'.'+
+      'За сутки уже появилось на экране — '+number(seen)+'. Скрыто на 7 дней — '+number(hidden)+'.'+
       (unrated?' Фильтр исключил ещё '+number(scope.rated||0)+' с вашими оценками.':'')+
       (scope.period?' За пределами периода или каталога — '+number(scope.period.excluded)+'.':
         unavailable?' Нет в текущем каталоге — '+number(unavailable)+'.':'')+

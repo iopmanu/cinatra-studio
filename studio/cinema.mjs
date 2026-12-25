@@ -11,15 +11,23 @@ const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
 export function createCinema(db,{releases,titles,visibility,discovery,client,manual=()=>[],clock=Date.now,keyFor=id=>id}){
   const paginate=createFeedPages({clock});
   db.exec(`CREATE TABLE IF NOT EXISTS cinema_receipts(
-    token TEXT PRIMARY KEY,owner TEXT,movie TEXT,issued INTEGER,shown INTEGER);
+    token TEXT PRIMARY KEY,owner TEXT,movie TEXT,issued INTEGER,shown INTEGER,visibleAt INTEGER);
     CREATE INDEX IF NOT EXISTS cinema_owner ON cinema_receipts(owner,issued);
     CREATE INDEX IF NOT EXISTS cinema_shown ON cinema_receipts(owner,shown);`);
   const q=sql=>db.prepare(sql);
-  const seen=q('SELECT DISTINCT movie FROM cinema_receipts WHERE owner=? AND shown>?');
+  // The first visible frame suppresses a repeat. The one-second impression
+  // or deliberate interaction remains a separate fact for activity metrics.
+  // Old rows have only shown. A late receipt never extends their lifetime.
+  if(!q('PRAGMA table_info(cinema_receipts)').all().some(row=>row.name==='visibleAt'))
+    db.exec('ALTER TABLE cinema_receipts ADD COLUMN visibleAt INTEGER');
+  db.exec('CREATE INDEX IF NOT EXISTS cinema_visible ON cinema_receipts(owner,coalesce(visibleAt,shown))');
+  const seen=q('SELECT DISTINCT movie FROM cinema_receipts WHERE owner=? AND coalesce(visibleAt,shown)>?');
   const insert=q('INSERT INTO cinema_receipts(token,owner,movie,issued) VALUES(?,?,?,?)');
   const confirm=q('UPDATE cinema_receipts SET shown=coalesce(shown,?) WHERE token=? AND owner=? AND issued>?');
+  const arrived=q(`UPDATE cinema_receipts SET visibleAt=coalesce(visibleAt,shown,?)
+    WHERE token=? AND owner=? AND issued>?`);
   const trim=q(`DELETE FROM cinema_receipts WHERE rowid IN (
-    SELECT rowid FROM cinema_receipts WHERE owner=? AND shown IS NULL ORDER BY issued DESC,rowid DESC LIMIT -1 OFFSET 512)`);
+    SELECT rowid FROM cinema_receipts WHERE owner=? AND shown IS NULL AND visibleAt IS NULL ORDER BY issued DESC,rowid DESC LIMIT -1 OFFSET 512)`);
   const ids=owner=>new Set(seen.all(owner,clock()-day).map(r=>r.movie));
   const activity=createCinemaActivity(db,{clock,day,receiptTTL,show});
   function issueCard(owner,id,surface='cinema',scenes=releases.get(id)){
@@ -28,10 +36,16 @@ export function createCinema(db,{releases,titles,visibility,discovery,client,man
     activity.attach(display,surface,scenes);
     return display;
   }
-  function show(owner,token){
+  function acknowledge(owner,token,statement){
     if(typeof token!=='string'||! /^[A-Za-z0-9_-]{32}$/.test(token))fail(400,'Неверная карточка фильма.');
     const now=clock();
-    if(!confirm.run(now,token,owner,now-receiptTTL).changes)fail(410,'Карточка фильма устарела.');
+    if(!statement.run(now,token,owner,now-receiptTTL).changes)fail(410,'Карточка фильма устарела.');
+  }
+  function show(owner,token){
+    acknowledge(owner,token,confirm);
+  }
+  function visible(owner,token){
+    acknowledge(owner,token,arrived);
   }
   async function page(owner,params,issue=true){
     const surface=params.get('surface')??'cinema';
@@ -98,7 +112,8 @@ export function createCinema(db,{releases,titles,visibility,discovery,client,man
   }
   function expire(){
     const now=clock();
-    q('DELETE FROM cinema_receipts WHERE (shown IS NULL AND issued<=?) OR shown<=?').run(now-receiptTTL,now-day);
+    q(`DELETE FROM cinema_receipts WHERE (shown IS NULL AND visibleAt IS NULL AND issued<=?)
+      OR coalesce(shown,visibleAt)<=?`).run(now-receiptTTL,now-day);
   }
   function restore(owner,key,reissue=false,previousDisplay,surface='cinema'){
     if(!['feed','cinema'].includes(surface))fail(400,'Неизвестный раздел.');
@@ -162,5 +177,5 @@ export function createCinema(db,{releases,titles,visibility,discovery,client,man
     return other.items.length?{items:[],other:cards(other.items)}:{items:[]};
   }
   function reset(owner){q('DELETE FROM cinema_receipts WHERE owner=?').run(owner)}
-  return {show,page,alternatives,expire,restore,reset,record:activity.record,summary:activity.summary};
+  return {show,visible,page,alternatives,expire,restore,reset,record:activity.record,summary:activity.summary};
 }

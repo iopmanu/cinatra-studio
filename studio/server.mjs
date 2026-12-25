@@ -409,6 +409,11 @@ const server=createServer(async(req,res)=>{
       cinema.record(owner,await json(req,512));
       return reply({ok:true});
     }
+    if(route==='/api/feed/cinema/visible'&&method==='POST'){
+      const {display}=await json(req,512);
+      cinema.visible(owner,display);
+      return reply({ok:true});
+    }
     if(route==='/api/feed/cinema/shown'&&method==='POST'){
       const {display}=await json(req,512);
       cinema.show(owner,display);

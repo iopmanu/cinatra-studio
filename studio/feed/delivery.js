@@ -16,8 +16,9 @@ export function createDelivery(api, profile) {
     try { localStorage.removeItem(key); } catch { /* Storage may be disabled. */ }
   }
   async function transmit(key, item) {
-    const shown = item.kind === 'shown' || item.kind === 'cinema-shown';
-    const path = item.kind === 'cinema-shown' ? '/api/feed/cinema/shown' :
+    const shown = item.kind === 'shown' || item.kind === 'cinema-shown' || item.kind === 'cinema-visible';
+    const path = item.kind === 'cinema-visible' ? '/api/feed/cinema/visible' :
+      item.kind === 'cinema-shown' ? '/api/feed/cinema/shown' :
       item.kind === 'cinema-hide' ? '/api/feed/cinema/hide' : shown ? '/api/feed/shown' : '/api/events';
     // A retry must not be able to target arbitrary endpoints or event types.
     const body = shown ? {display: item.display} : item.kind === 'cinema-hide'
@@ -39,7 +40,8 @@ export function createDelivery(api, profile) {
   }
 
   function submit(item) {
-    const key = prefix + (item.requestId || item.display);
+    // Two events for the same display can be in flight at the same time.
+    const key = prefix + (item.kind === 'cinema-visible' ? 'visible:' : '') + (item.requestId || item.display);
     item.profile = profile();
     item.at = Date.now();
     try {
@@ -60,7 +62,7 @@ export function createDelivery(api, profile) {
       try { item = JSON.parse(localStorage.getItem(key)); } catch { discard(key); continue; }
       if (!item || !/^[a-f0-9]{24}$/.test(item.profile) || !Number.isFinite(item.at) ||
           item.at < Date.now() - ageLimit || item.at > Date.now() + ageLimit ||
-          !['shown', 'dislike', 'cinema-hide', 'cinema-shown'].includes(item.kind)) {
+          !['shown', 'dislike', 'cinema-hide', 'cinema-shown', 'cinema-visible'].includes(item.kind)) {
         discard(key);
         continue;
       }
@@ -71,6 +73,7 @@ export function createDelivery(api, profile) {
   }
 
   return {
+    visibleMovie: display => submit({kind:'cinema-visible', display}).catch(() => false),
     showMovie: display => submit({kind:'cinema-shown', display}).catch(() => false),
     hideMovie: movie => submit({kind:'cinema-hide', movie, requestId:requestId()}),
     show: display => submit({kind: 'shown', display}).catch(() => false),

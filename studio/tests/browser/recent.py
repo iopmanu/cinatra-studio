@@ -150,7 +150,8 @@ with sync_playwright() as p:
     ctx.close()
     ctx, page = view(b)
     page.goto(base + "/find.html?scope=cinema")
-    expect(page.locator("#directory")).to_have_attribute("aria-busy", "false")
+    # A fresh server can load the multilingual index on the first request.
+    expect(page.locator("#directory")).to_have_attribute("aria-busy", "false", timeout=18000)
     box = page.locator("#description")
     box.fill("Погоня за Пингвином")
     with page.expect_response(base + "/api/search/directory") as response:

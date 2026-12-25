@@ -136,13 +136,46 @@ def test_undo_again(browser):
         page.on('pageerror', lambda e: errors.append(str(e)))
         job = read(page.request)['clips'][0]['jobId']
         url = base + '/feed/' + ('?job='+job if scoped else '')
+        acknowledgements = {}
+        def remember(response):
+            if response.url == endpoint + '/shown':
+                acknowledgements[response.request.post_data_json['display']] = response.ok
+        page.on('response', remember)
+        if not scoped:
+            # Deliver the next card's receipt during undo, before restore
+            # returns. It cannot stand in for a receipt on the original clip.
+            page.add_init_script("""(() => {
+              const send = window.fetch.bind(window);
+              let release, count = 0;
+              const gate = new Promise(resolve => { release = resolve });
+              addEventListener('click', e => { if (e.target.closest('#undo')) release(); }, true);
+              window.fetch = async (url, options) => {
+                if (url === '/api/feed/shown' && ++count === 2) {
+                  window.hasNeighbourReceipt = true;
+                  await gate;
+                }
+                return send(url, options);
+              };
+            })()""")
         seen = visit(page, lambda: page.goto(url))
+        previous = next(iter(acknowledgements))
         assert seen not in keys(read(page.request))
         visible(page).locator('.dislike').click()
         expect(page.locator('#undo')).to_be_visible()
+        if not scoped:
+            page.wait_for_function('window.hasNeighbourReceipt === true')
         with page.expect_response(endpoint + '/restore') as restored:
-            again = visit(page, lambda: page.click('#undo'))
-        assert restored.value.json()['replacements'] and again == seen
+            page.click('#undo')
+        replacements = {r['previous']:r['current'] for r in restored.value.json()['replacements']}
+        token = replacements[previous]
+        assert token != previous
+        if token not in acknowledgements:
+            with page.expect_response(lambda r: r.url == endpoint + '/shown' and
+                                      r.request.post_data_json['display'] == token):
+                pass
+        assert acknowledgements[token]
+        again = visible(page)
+        assert (again.get_attribute('data-job'), again.get_attribute('data-id')) == seen
         assert seen not in keys(read(page.request))
         page.reload()
         assert seen not in keys(read(page.request))
