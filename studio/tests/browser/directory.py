@@ -1,6 +1,6 @@
 """Search public scenes, paginate, open one exact result and reject it across tabs."""
 
-from urllib.parse import urlsplit, parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 from common import arguments, launch
 from playwright.sync_api import expect, sync_playwright
@@ -54,12 +54,19 @@ with sync_playwright() as p:
     page = ctx.new_page()
     page.on("pageerror", lambda err: errors.append(str(err)))
     page.goto(base + "/feed/cinema.html")
-    page.locator(".search").click()
+    # The previous page can finish navigation before the deferred search
+    # script has sent its first query. Check the actual initial response.
+    with page.expect_response(route) as initial:
+        page.locator(".search").click()
+    assert initial.value.ok
     ready(page)
     expect(page.locator("#cinema")).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#description")).to_have_value("Матрица")
     first = pager(page)
-    assert len(first) == 8 and first[0]["movie"] == ["2571"]
+    assert len(first) == 8 and first[0]["movie"] == ["2571"], first
+    assert [r["scene"][0] for r in first] == [
+        r["scene"]["videoId"] for r in initial.value.json()["items"]
+    ]
     for width in [1366, 1024, 960, 911, 720, 391, 320]:
         page.set_viewport_size({"width": width, "height": 840})
         ready(page)

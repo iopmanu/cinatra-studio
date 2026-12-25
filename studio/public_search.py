@@ -5,6 +5,7 @@ metadata, text-search vectors and scene context vectors, never user data.
 """
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -172,6 +173,58 @@ def seal(folder):
     return h.hexdigest()
 
 
+# The service accepts the two sealed files up to this combined size.
+MAX_INDEX_BYTES = 48 << 20
+
+
+def candidate_table(rows, width, *, per_row=512, budget=2_000_000):
+    """Conservative, complete range joins on the same signed bytes as serving.
+
+    Compute in blocks, in original row order. Oversized lists fall back to an
+    exact scan at query time. Never write the first k hits of an incomplete row.
+    """
+    positions = [i for i, row in enumerate(rows) if "related" in row]
+    if not positions:
+        return None
+    coords = np.asarray(positions)
+    values = np.empty((len(positions), width), np.float64)
+    for i, pos in enumerate(positions):
+        raw = base64.b64decode(rows[pos]["related"], validate=True)
+        if len(raw) != width:
+            raise ValueError("Wrong vector size")
+        values[i] = np.frombuffer(raw, np.int8)
+    norms = np.linalg.norm(values, axis=1)
+    if np.any(norms == 0):
+        raise ValueError("Empty context vector")
+    values /= norms[:, None]
+    floor = 0.30
+    table = {}
+    for start in range(0, len(values), 192):
+        # The margin covers differences from the serving cosine kernel.
+        hits = values[start : start + 192] @ values.T >= floor - 0.001
+        for i, match in enumerate(hits, start):
+            count = int(np.count_nonzero(match))
+            if count <= min(per_row, budget):
+                table[rows[positions[i]]["id"]] = coords[match].tolist()
+                budget -= count
+        if budget == 0:
+            break
+    return {"floor": floor, "rows": table} if table else None
+
+
+def encode_index(manifest, query):
+    def serialize(obj):
+        return json.dumps(obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
+
+    meta, index = serialize(query), serialize(manifest)
+    if len(meta) + len(index) > MAX_INDEX_BYTES and "neighbors" in manifest:
+        del manifest["neighbors"]
+        index = serialize(manifest)
+    if len(meta) + len(index) > MAX_INDEX_BYTES:
+        raise ValueError("Public index exceeds serving size limit")
+    return {"entries.json": index, "centers.json": meta}
+
+
 def build(library, folder, model):
     if folder.exists():
         raise FileExistsError(folder)
@@ -192,15 +245,15 @@ def build(library, folder, model):
         add_contexts(rows, contexts, model, cache, center)
     summary = {"revision": revision, "width": WIDTH if model else 0}
     manifest = {**summary, "version": 1, "rows": rows}
+    neighbors = candidate_table(rows, summary["width"])
+    if neighbors:
+        manifest["neighbors"] = neighbors
     query = {**summary, "method": METHOD if model else None, "center": center.tolist() if model else []}
     with tempfile.TemporaryDirectory(dir=folder.parent) as stage:
         target = Path(stage) / "public"
         target.mkdir()
-        for file, content in (("entries.json", manifest), ("centers.json", query)):
-            (target / file).write_text(
-                json.dumps(content, ensure_ascii=False, separators=(",", ":"), allow_nan=False),
-                encoding="utf8",
-            )
+        for file, content in encode_index(manifest, query).items():
+            (target / file).write_bytes(content)
         (target / "sha256").write_text(seal(target), encoding="ascii")
         target.rename(folder)
     return {
@@ -208,6 +261,7 @@ def build(library, folder, model):
         "size": len(rows),
         "vectors": sum("vector" in r for r in rows),
         "references": sum("related" in r for r in rows),
+        "indexedReferences": len(manifest.get("neighbors", {}).get("rows", {})),
     }
 
 
@@ -223,7 +277,7 @@ def serve(folder):
     for line in sys.stdin:
         try:
             response = {"vector": project(encoder.raw(json.loads(line)), center)}
-        except Exception:
+        except Exception:  # noqa: BLE001 - keep the worker alive and never echo a private query
             response = {"error": True}
         print(json.dumps(response), flush=True)
 
