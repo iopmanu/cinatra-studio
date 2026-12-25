@@ -248,3 +248,63 @@ test('preference search removes manual votes and active hides before slicing, in
   };
   await assert.rejects(service.choices('viewer','Дюна',0,6),{status:409});
 });
+
+function previewSetup({manual=[],hidden=[],jobs=[]}={}) {
+  const stub=setup(jobs,{manual,hidden});
+  const calls=[];
+  stub.client.state=()=>({profileOnly:true});
+  stub.client.discover=async payload=>{
+    assert.equal(payload.mode,'profile');
+    assert.deepEqual(payload.eligible,[]);
+    calls.push(payload.votes);
+    return {items:payload.votes};
+  };
+  stub.client.movies=async payload=>{
+    assert.equal(payload.limit,10);
+    assert.equal(payload.mode,'personal');
+    assert.equal(payload.eligibleIds,undefined);
+    const ids=payload.signals[0]?.id==='2571'?['2','4','1']:['1','2','3'];
+    return {available:true,catalogSize:100,items:ids.map(id=>(
+      {id,title:id,year:2000,ruTitle:'Фильм '+id,genres:[],privateToken:'session',score:7}
+    ))};
+  };
+  return {...stub,calls};
+}
+
+test('preview predicts the exact SQL insertion order, stops at the profile bound and returns no private fields', async()=>{
+  const manual=Array.from({length:320},(_,i)=>({id:String(700+i),weight:i%2?1:-1}));
+  const {service,calls,requests}=previewSetup({manual});
+  const proposed=[{id:'502',weight:1},{id:'2571',weight:1}];
+  const snapshot=structuredClone({manual,proposed});
+  const {items,entered}=await service.preview('viewer',proposed);
+  assert.deepEqual({manual,proposed},snapshot);
+  assert.deepEqual(calls,[manual,[...proposed.toReversed(),...manual.slice(0,318)]]);
+  assert.deepEqual(requests,[]);
+  assert.equal(entered,1);
+  assert.deepEqual(items.map(m=>[m.id,m.previousPosition]),[['2',2],['4',null],['1',1]]);
+  assert.deepEqual(items[1],{id:'4',title:'4',year:2000,ruTitle:'Фильм 4',genres:[],previousPosition:null});
+});
+
+test('preview rejects selections hidden or already rated before a query',async()=>{
+  const {service,calls}=previewSetup({manual:[{id:'1',weight:-1},{id:'2',weight:1}],hidden:['movie:3']});
+  for(const id of ['1','2','3'])await assert.rejects(service.preview('viewer',[{id,weight:1}]),{status:409});
+  assert.deepEqual(calls,[]);
+});
+
+test('preview detects a concurrent rating, hide or loss of permission during either ranking call',async()=>{
+  for(const change of ['vote','hide','revoke']){
+    const manual=[],hidden=[];
+    const {service,client,revoked}=previewSetup({manual,hidden,jobs:[share]});
+    const movies=client.movies;
+    client.movies=async payload=>{
+      const page=await movies(payload);
+      if(payload.signals.length){
+        if(change==='vote')manual.push({id:'2',weight:-1});
+        else if(change==='hide')hidden.push('movie:2');
+        else revoked.add(share.id);
+      }
+      return page;
+    };
+    await assert.rejects(service.preview('viewer',[{id:'2571',weight:1}]),{status:409},change);
+  }
+});

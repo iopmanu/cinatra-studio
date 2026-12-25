@@ -64,7 +64,7 @@ function syncTabs() {
   }
 }
 changes?.addEventListener('message', event => {
-  if (profile && event.data === profile) { stale = true; syncTabs(); }
+  if (profile && event.data === profile) { stale = true; picks.changed(); syncTabs(); }
 });
 document.addEventListener('visibilitychange', syncTabs);
 document.addEventListener('close', syncTabs, true);
@@ -1048,7 +1048,7 @@ function counts(node, rows) {
   }
 }
 
-const picks = tastePicker(api, async count => {
+const picks = tastePicker(async (path, options) => (await api(path, options)).json(), async count => {
   changes?.postMessage(profile);
   stale = false;
   const ok = await reload();

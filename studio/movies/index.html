@@ -7,6 +7,7 @@
   <link rel="icon" href="data:,">
   <title>Фильмы · CINATRA</title>
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="/feed/taste.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -82,6 +83,9 @@
       <div id="taste" hidden></div>
       <div class="context">
         <p id="explain"></p>
+        <button class="action" id="choose-taste" aria-haspopup="dialog" aria-controls="taste-dialog">
+          <svg aria-hidden="true"><use href="#i-heart"/></svg>Мой вкус
+        </button>
         <button class="action" id="extension" aria-haspopup="dialog" aria-controls="channelDialog" hidden>
           Ещё по вкусу · <b id="extensionTotal"></b><svg aria-hidden="true"><use href="#i-right"/></svg>
         </button>
@@ -235,5 +239,14 @@
     <button id="dismiss" class="icon" aria-label="Закрыть уведомление"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
   <noscript>Для работы с каталогом включите JavaScript.</noscript>
+  <dialog id="taste-dialog" aria-labelledby="taste-title" class="catalog-taste">
+    <div class="dialog-head">
+      <h2 id="taste-title">Мой вкус</h2>
+      <button class="icon" id="close-taste" aria-label="Закрыть настройку" autofocus>
+        <svg aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <section id="taste-picker" aria-label="Оценить фильмы"></section>
+  </dialog>
 </body>
 </html>

@@ -196,7 +196,8 @@ function manual(owner){
     .all(owner,Date.now()-7*day,MAX_MOVIE_SIGNALS);
 }
 function writeOpinions(owner,votes) {
-  const upsert=query('INSERT INTO opinions VALUES(?,?,?,?) ON CONFLICT(owner,movie) DO UPDATE SET weight=excluded.weight,at=excluded.at');
+  // New rowids preserve selection order even when an expired rating returns.
+  const upsert=query('INSERT OR REPLACE INTO opinions VALUES(?,?,?,?)');
   const limit=query('DELETE FROM opinions WHERE rowid IN (SELECT rowid FROM opinions WHERE owner=? ORDER BY at DESC,rowid DESC LIMIT -1 OFFSET ?)');
   const now=Date.now();
   db.exec('BEGIN IMMEDIATE');
@@ -206,7 +207,7 @@ function writeOpinions(owner,votes) {
     db.exec('COMMIT');
   }catch(error){db.exec('ROLLBACK');throw error}
 }
-async function addFavorites(owner,ids) {
+async function favorites(owner,ids,preview=false) {
   ensure(Array.isArray(ids)&&ids.length>=1&&ids.length<=3&&new Set(ids).size===ids.length
     &&ids.every(id=>typeof id==='string'&&/^[1-9]\d{0,9}$/.test(id)),400,'Выберите от одного до трёх разных фильмов.');
   ensure((await client.lookupMovies(ids)).length===ids.length,404,'Фильм недоступен.');
@@ -216,6 +217,10 @@ async function addFavorites(owner,ids) {
   const hidden=new Set(visibility.hidden(owner).map(row=>row.filmKey));
   ensure(ids.every(id=>!hidden.has('movie:'+id)&&current.get(id)!==-1),409,'Список изменился. Выберите фильмы заново.');
   const votes=ids.filter(id=>!current.has(id)).map(id=>({id,weight:1}));
+  if(preview){
+    ensure(votes.length===ids.length,409,'Оценки изменились. Выберите фильмы заново.');
+    return discovery.preview(owner,votes);
+  }
   if(votes.length)writeOpinions(owner,votes);
   return {added:votes.length};
 }
@@ -375,8 +380,8 @@ const server=createServer(async(req,res)=>{
       ensure(Number.isSafeInteger(offset)&&offset>=0&&offset<=100000,400,'Неверная страница выбора.');
       return reply(await discovery.choices(owner,cleanText(url.searchParams.get('q'),100),offset,6));
     }
-    if(route==='/api/feed/favorites'&&method==='POST'){
-      return reply(await addFavorites(owner,(await json(req,512))?.ids));
+    if(method==='POST'&&(route==='/api/feed/favorites'||route==='/api/feed/favorites/preview')){
+      return reply(await favorites(owner,(await json(req,512))?.ids,route.endsWith('/preview')));
     }
     if(route==='/api/feed/cinema'&&read){
       const loadPage=()=>cinema.page(owner,url.searchParams,method==='GET');

@@ -1,4 +1,5 @@
 import {decorate} from './covers.js';
+import {tastePicker} from '/feed/taste.js';
 import {categories} from '../genres.js';
 'use strict';
 
@@ -69,7 +70,7 @@ async function api(path, options = {}) {
   let res = await send();
   if (res.status === 428 && !expected && !options.method) res = await send();
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Не удалось получить ответ. Попробуйте ещё раз.');
+  if (!res.ok) throw Object.assign(new Error(data.error || 'Не удалось получить ответ. Попробуйте ещё раз.'), {status:res.status});
   profileTag ||= res.headers.get('x-feed-profile');
   return data;
 }
@@ -1414,6 +1415,7 @@ async function syncProfile() {
 changes?.addEventListener('message', event => {
   if (profileTag && event.data === profileTag) {
     staleProfile = true;
+    picks.changed();
     invalidateRelated();
     syncProfile();
   }
@@ -1772,8 +1774,24 @@ window.addEventListener('pageshow', event => {
     refreshRelated(currentView);
   }
 });
+const picks = tastePicker(api, async count => {
+  staleProfile = false;
+  if (profileTag) changes?.postMessage(profileTag);
+  invalidateRelated();
+  await refresh();
+  notify(count ? 'Сохранили оценки на неделю' : 'Оценки уже в профиле');
+}, 'Сохранить оценки');
+$('choose-taste').onclick = () => {
+  if (saving || document.querySelector('dialog[open]')) return;
+  hideHints();
+  $('taste-dialog').showModal();
+  picks.open();
+};
+$('close-taste').onclick = () => $('taste-dialog').close();
+
 let orderEnabled = false;
 refresh().then(async () => {
+  if (initial.get('taste') === '1' && !initial.has('movie')) $('choose-taste').click();
   try {
     const health = await api('/api/health');
     orderEnabled = health.orderPreview === true;

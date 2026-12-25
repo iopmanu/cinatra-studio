@@ -1,7 +1,7 @@
 import {allows,filmKey,visibleScenes} from './visibility.mjs';
 import {candidate,reviewSignals} from './ranker.mjs';
 import {createSceneInputs} from './scene-inputs.mjs';
-import {observations} from './catalog.mjs';
+import {observations,MAX_MOVIE_SIGNALS} from './catalog.mjs';
 import {MAX_EXCLUSIONS} from './pages.mjs';
 
 const unique=values=>[...new Set(values.filter(Boolean))];
@@ -23,8 +23,9 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
         skipped,ageSec:Math.max(0,Math.floor((now-at)/1000))}];
     });
   }
-  async function snapshot(owner,{personal=true,mixed=false,focus=null,paging,collection=null,wholeFilm=false,profileOnly=false}={}){
-    const events=history(owner),votes=manual(owner);
+  async function snapshot(owner,{personal=true,mixed=false,focus=null,paging,collection=null,wholeFilm=false,profileOnly=false,
+      votes=manual(owner)}={}){
+    const events=history(owner);
     const recent=personal?events:[];
     const opinions=personal?votes:[];
     let hiddenFilms=visibility.hidden(owner);
@@ -268,6 +269,33 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
       ({id,title,ruTitle,year,genres}))};
   }
 
+  // Run the catalog's real first page twice. No film impressions, feed cursors,
+  // selections or engagement events are created by this comparison.
+  async function preview(owner,proposed){
+    const before=manual(owner).map(({id,weight})=>({id,weight}));
+    const existing=new Set(before.map(s=>s.id));
+    const hidden=new Set(visibility.hidden(owner).map(row=>row.filmKey));
+    ensure(proposed.every(v=>!existing.has(v.id)&&!hidden.has('movie:'+v.id)),409);
+    // writeOpinions inserts in selection order. The most recent row goes first
+    // when multiple rows are written within the same millisecond.
+    const after=[...proposed.toReversed(),...before].slice(0,MAX_MOVIE_SIGNALS);
+    const views=await Promise.all([before,after].map(votes=>snapshot(owner,{profileOnly:true,votes})));
+    const pages=await Promise.all(views.map(view=>view.page({limit:10})));
+    for(const view of views){
+      view.checkGrants();
+      view.checkHidden();
+    }
+    const current=manual(owner);
+    ensure(current.length===before.length&&current.every((v,i)=>
+      v.id===before[i].id&&v.weight===before[i].weight),409);
+    const [prior,next]=pages;
+    ensure(prior.available&&next.available&&prior.catalogSize===next.catalogSize);
+    const ranks=new Map(prior.items.map((m,i)=>[m.id,i+1]));
+    const items=next.items.map(({id,title,ruTitle,year,genres})=>
+      ({id,title,ruTitle,year,genres,previousPosition:ranks.get(id)??null}));
+    return {items,entered:items.filter(m=>m.previousPosition===null).length};
+  }
+
   async function directory(owner,ids,limit){
     const view=await snapshot(owner,{mixed:true,profileOnly:true});
     const result=await view.page({directory:ids,limit,offset:0});
@@ -275,5 +303,5 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     view.checkHidden();
     return {...result,signals:view.signals};
   }
-  return {catalog,feed,gallery,editor,directory,choices};
+  return {catalog,feed,gallery,editor,directory,choices,preview};
 }

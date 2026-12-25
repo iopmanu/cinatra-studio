@@ -9,6 +9,7 @@
   <link rel="icon" href="data:,">
   <title>CINATRA · Лента сцен</title>
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./taste.css">
   <script src="./app.js" type="module"></script>
 </head>
 <body>
@@ -138,18 +139,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M6 18 18 6"/></svg>
       </button>
     </div>
-    <section id="taste-picker" aria-label="Оценить фильмы">
-      <p>Выберите до трёх любимых фильмов. Сохраним оценки «Нравится» на неделю и обновим ленту.</p>
-      <label id="pick-size" for="pick-search">Весь каталог</label>
-      <input id="pick-search" type="search" maxlength="100" autocomplete="off" aria-label="Найти фильм в MovieLens" placeholder="Например, Матрица">
-      <div id="pick-chosen" aria-label="Выбрано"></div>
-      <div id="pick-options" aria-label="Фильмы"></div>
-      <div id="pick-info" role="status"></div>
-      <div class="picker-actions">
-        <button id="pick-more">Другие фильмы</button>
-        <button id="pick-save" disabled>Обновить ленту</button>
-      </div>
-    </section>
+    <section id="taste-picker" aria-label="Оценить фильмы"></section>
     <section class="taste-mode" aria-labelledby="taste-heading">
       <h3 id="taste-heading">Любимые жанры</h3>
       <p id="taste-status"></p>

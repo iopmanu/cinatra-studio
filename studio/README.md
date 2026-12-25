@@ -8,7 +8,7 @@
 
 [Найти сцену из фильма](http://127.0.0.1:3000/find.html?scope=cinema) · [Как сравнивали поиск по словам, CLIP и E5](evaluation/DOCUMENTS.md)
 
-[Проверка первых трёх оценок](evaluation/STARTS.md) · [Подключение индексов](deploy/README.md#первые-оценки)
+[Увидеть рекомендации до сохранения оценок](http://127.0.0.1:3000/movies/?taste=1) · [Проверка первых трёх оценок](evaluation/STARTS.md) · [Подключение индексов](deploy/README.md#первые-оценки)
 
 [Кино без моих оценок](http://127.0.0.1:3000/feed/cinema.html?unrated=1) · [Что меняет фильтр и как проверили расширенную подборку](evaluation/WINDOWS.md)
 
