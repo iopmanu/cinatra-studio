@@ -8,7 +8,7 @@ import {createVisibility} from './visibility.mjs';
 const day=86400000, viewer='one', other='two';
 const ids=result=>result.items.map(m=>m.id);
 const invalid=status=>err=>err.status===status;
-function fixture(t,n=7,manual=()=>[]){
+function fixture(t,n=7,manual=()=>[],client){
   const db=new DatabaseSync(':memory:');
   t.after(()=>db.close());
   db.exec(`CREATE TABLE jobs(id TEXT PRIMARY KEY,owner TEXT,at INTEGER,meta TEXT);
@@ -26,7 +26,7 @@ function fixture(t,n=7,manual=()=>[]){
     return {items:eligible.slice(0,limit).map(id=>({id,title:'Unknown',genres:[],channels:['history']})),
       total:eligible.length,signals:[{origin:'manual',id:'1',weight:1},{origin:'watch',id:'2',weight:.7}]};
   }};
-  const open=()=>createCinema(db,{clock,releases,titles,visibility,discovery,manual});
+  const open=()=>createCinema(db,{clock,releases,titles,visibility,discovery,client,manual});
   const service=open();
   const read=(owner=viewer,cursor,limit=3,issue=true)=>service.page(owner,
     new URLSearchParams({limit,...(cursor?{cursor}:{})}),issue);
@@ -317,4 +317,56 @@ test('an in-flight unrated request never issues a card for a concurrently rated 
   };
   await assert.rejects(service.page(viewer,new URLSearchParams('limit=1&unrated=1')),invalid(409));
   assert.equal(db.prepare('SELECT count(*) AS n FROM cinema_receipts').get().n,0);
+});
+
+test('related releases obey exposure and title vetoes without recording a vote or impression',async t=>{
+  const calls=[];
+  const client={
+    source:async id=>id==='99'?null:{id,genres:['Action']},
+    async movies(opts){
+      calls.push(opts);
+      return {items:opts.eligibleIds.map(id=>({id,title:'Title '+id,genres:['Action'],
+        reasonMovieId:'8',reason:'From a temporary reference',channels:['history']}))};
+    }
+  };
+  const {service,read,tick,visibility,db}=fixture(t,7,()=>[],client);
+  const page=await read();
+  service.show(viewer,page.items[0].display);
+  visibility.hideTitle(viewer,'2','c'.repeat(32));
+  const before=Number(db.prepare('SELECT total_changes() AS n').get().n);
+  const result=await service.alternatives(viewer,'8');
+  assert.deepEqual(ids(result),['3','4','5']);
+  assert(result.items.every(m=>m.officialCount===1&&m.officialPreview&&!m.reason&&!m.channels&&!m.display));
+  assert.deepEqual(calls[0],{eligibleIds:['3','4','5','6','7'],signals:[{id:'8',weight:1}],blockedIds:['8'],limit:10});
+  assert.deepEqual(ids(await service.alternatives(other,'8')),['1','2','3']);
+  assert.deepEqual(ids(await service.alternatives(viewer,'2')),[]);
+  await assert.rejects(service.alternatives(viewer,'99'),invalid(404));
+  assert.equal(calls.length,2);
+  assert.equal(Number(db.prepare('SELECT total_changes() AS n').get().n),before);
+  tick(day);
+  assert.deepEqual(ids(await service.alternatives(viewer,'8')),['1','3','4']);
+  tick(6*day);
+  assert.deepEqual(ids(await service.alternatives(viewer,'8')),['1','2','3']);
+});
+
+test('a veto during retrieval wins, unrelated fallback items are dropped and the reference is excluded',async t=>{
+  const client={
+    source:async id=>({id,genres:['Drama','IMAX']}),
+    async movies({eligibleIds}){
+      assert.deepEqual(eligibleIds,['1','2','3','4']);
+      visibility.hideTitle(viewer,'1','4'.repeat(32));
+      return {items:[
+        {id:'1',genres:['Drama']},{id:'2',genres:['IMAX','Action']},
+        {id:'3',genres:['Drama']},{id:'4',genres:['Comedy'],reasonMovieId:'5'}
+      ]};
+    }
+  };
+  const {service,visibility}=fixture(t,5,()=>[],client);
+  assert.deepEqual(ids(await service.alternatives(viewer,'5')),['3','4']);
+});
+
+test('an empty release shelf needs no ranker call',async t=>{
+  const client={source:async id=>({id,genres:[]}),movies:()=>assert.fail('empty shelf')};
+  const {service}=fixture(t,1,()=>[],client);
+  assert.deepEqual(await service.alternatives(viewer,'1'),{items:[]});
 });

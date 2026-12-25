@@ -554,7 +554,7 @@ function renderView(view) {
   $('backToMovie').hidden = !trail.length;
   $('detailsKind').hidden = !!trail.length;
   $('detailsKind').textContent = 'Фильм';
-  dialog.classList.remove('with-scenes');
+  dialog.classList.remove('with-scenes', 'without-scenes');
   dialog.classList.toggle('related', !!view.related);
   if (view.related) renderRelated(view);
   else renderMovie(view);
@@ -647,13 +647,59 @@ function officialGallery(links, matchId) {
   draw();
   return block;
 }
-function noScenes(movie) {
+function noScenes(movie, related) {
   const panel = element('div', 'missing-clips');
   const upload = element('a', 'action', 'Загрузить свой отрывок');
   upload.href = '/?upload=1&movie=' + encodeURIComponent(movie.id);
-  panel.append(element('p', '', 'В MovieLens есть сведения о фильме и оценки зрителей. Видео к этому фильму ещё не добавили.'),
-    upload, button('text', 'Фильмы с клипами', showClipsOnly));
+  const actions = element('div', 'missing-actions');
+  actions.append(upload, button('text', 'Фильмы с клипами', showClipsOnly));
+  panel.append(element('p', '', 'У этого фильма пока нет сцен.'), related, actions);
   return panel;
+}
+function alternativeRow(movie) {
+  const row = element('div', 'alternative');
+  row.dataset.id = movie.id;
+  const open = button('profile-open', null, () => details(movie));
+  const count = plural(movie.officialCount, 'сцена', 'сцены', 'сцен');
+  open.title = nameOf(movie);
+  open.setAttribute('aria-label', 'Открыть «' + nameOf(movie) + '» · ' + count);
+  const subtitle = [movie.year, ...movie.genres.slice(0, 2).map(g => categories[g] || g)].filter(Boolean).join(' · ');
+  open.append(cover(movie, true), shortName(movie, subtitle), element('span', 'other-count', count));
+  row.append(open);
+  return row;
+}
+async function alternatives(view, panel, restore = false) {
+  if (!panel || !$('details').open || view !== currentView) return;
+  const pending = Symbol();
+  const dialog = $('details');
+  const active = document.activeElement;
+  const focusId = restore ? view.focus : panel.contains(active) && active.closest('[data-id]')?.dataset.id;
+  const scroll = restore ? view.scroll : dialog.scrollTop;
+  const current = () => panel.isConnected && dialog.open && currentView === view && view.pending === pending;
+  view.pending = pending;
+  panel.setAttribute('aria-busy', 'true');
+  const heading = element('h3', '', 'Похожие фильмы со сценами');
+  try {
+    const {items} = await api('/api/movies/' + encodeURIComponent(view.movie.id) + '/alternatives');
+    if (!current()) return;
+    panel.hidden = !items.length;
+    panel.replaceChildren(heading, ...items.map(alternativeRow));
+  } catch (err) {
+    if (!current()) return;
+    panel.hidden = false;
+    panel.replaceChildren(heading, element('span', '', 'Не удалось найти фильмы. '),
+      button('text', 'Повторить поиск', () => alternatives(view, panel)));
+  }
+  panel.removeAttribute('aria-busy');
+  if ((focusId && document.activeElement === active) || (active && !active.isConnected && dialog.open)) {
+    const item = [...panel.querySelectorAll('[data-id]')].find(n => n.dataset.id === focusId);
+    (item?.querySelector('button') || $('findSimilar')).focus({preventScroll:true});
+    dialog.scrollTop = scroll || 0;
+  }
+}
+function refreshAlternatives() {
+  const panel = $('movie').querySelector('.other-scenes');
+  if (panel && !document.hidden) alternatives(currentView, panel);
 }
 function sceneTime(seconds) {
   const ticks = Math.round(seconds * 10);
@@ -809,7 +855,14 @@ async function loadScenes(view, poster, status) {
         return;
       }
     }
-    if (!clips.length) return status.replaceWith(noScenes(movie));
+    if (!clips.length) {
+      const related = element('section', 'other-scenes');
+      related.setAttribute('aria-label', 'Похожие фильмы со сценами');
+      related.hidden = true;
+      $('details').classList.add('without-scenes');
+      status.replaceWith(noScenes(movie, related));
+      return alternatives(view, related, true);
+    }
     poster.replaceWith(sceneGallery(clips, view, personalized));
     status.remove();
     $('details').classList.add('with-scenes');
@@ -1431,11 +1484,13 @@ changes?.addEventListener('message', event => {
   if (profileTag && event.data === profileTag) {
     staleProfile = true;
     picks.changed();
+    refreshAlternatives();
     invalidateRelated();
     syncProfile();
   }
 });
 document.addEventListener('visibilitychange', syncProfile);
+document.addEventListener('visibilitychange', refreshAlternatives);
 document.addEventListener('close', syncProfile, true);
 
 async function save(options, success, undo) {
@@ -1787,6 +1842,7 @@ window.addEventListener('pageshow', event => {
     invalidateRelated();
     refresh();
     refreshRelated(currentView);
+    refreshAlternatives();
   }
 });
 const picks = tastePicker(api, async count => {

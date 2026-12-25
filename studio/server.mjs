@@ -106,7 +106,7 @@ const revision=directoryRevision(join(base,'library'));
 const textEncoder=createEncoder({folder:hasEncoder&&env.CINATRA_TEXT_MODEL?env.CINATRA_DOCUMENT_SHARD:null,
   directoryRevision:revision,python:env.PYTHON||'python3'});
 const directory=createDirectorySearch({client,releases,titles:publicTitles,visibility,encoder:textEncoder,revision});
-const cinema=createCinema(db,{releases,titles:publicTitles,visibility,discovery,manual});
+const cinema=createCinema(db,{releases,titles:publicTitles,visibility,discovery,client,manual});
 function purge(id) {
   analyses.delete(id);
   visibility.drop(id);
@@ -330,6 +330,8 @@ const server=createServer(async(req,res)=>{
     if(route==='/api/search'&&method==='POST')return reply(await search.find(owner,await json(req,2048)));
     if(route==='/api/movies'&&read)return reply(await discover(owner,url.searchParams));
     if(route==='/api/movies/order'&&read&&previewOrder)return reply(await previewOrder(owner,url.searchParams));
+    const alternatives=/^\/api\/movies\/([1-9]\d{0,9})\/alternatives$/.exec(route);
+    if(alternatives&&read)return reply(await cinema.alternatives(owner,alternatives[1]));
     const titleClips=/^\/api\/movies\/([1-9]\d{0,9})\/clips$/.exec(route);
     if(titleClips&&read){
       const movieId=titleClips[1];

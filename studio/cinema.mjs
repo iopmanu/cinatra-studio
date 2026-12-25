@@ -7,7 +7,7 @@ import {createCinemaActivity} from './cinema-activity.mjs';
 const day=86_400_000, receiptTTL=3_600_000;
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
 
-export function createCinema(db,{releases,titles,visibility,discovery,manual=()=>[],clock=Date.now}){
+export function createCinema(db,{releases,titles,visibility,discovery,client,manual=()=>[],clock=Date.now}){
   const paginate=createFeedPages({clock});
   db.exec(`CREATE TABLE IF NOT EXISTS cinema_receipts(
     token TEXT PRIMARY KEY,owner TEXT,movie TEXT,issued INTEGER,shown INTEGER);
@@ -109,6 +109,30 @@ export function createCinema(db,{releases,titles,visibility,discovery,manual=()=
       return display;
     }
   }
+  // A detail view is a temporary reference, never an implicit like. The shelf
+  // has its own exposure and veto rules, even for access via a direct URL.
+  async function alternatives(owner,id){
+    const source=await client.source(id);
+    if(!source)fail(404,'Фильм не найден в каталоге.');
+    const choices=()=>{
+      if(visibility.excludedIds(owner).includes(id))return [];
+      const recent=ids(owner);
+      return releases.eligible(visibility.hidden(owner)).filter(key=>key!==id&&!recent.has(key));
+    };
+    const eligibleIds=choices();
+    if(!eligibleIds.length)return {items:[]};
+    const {items}=await client.movies({signals:[{id,weight:1}],eligibleIds,blockedIds:[id],limit:10});
+    const current=new Set(choices());
+    // Preserve the ranker's order. With a missing shard or sparse metadata,
+    // don't fill an unrelated genre with three globally popular titles.
+    const labels=new Set(source.genres.filter(g=>g!=='IMAX'&&g!=='(no genres listed)'));
+    const selected=items.filter(m=>current.has(m.id)&&releases.get(m.id).length
+      &&(m.reasonMovieId===id||m.genres.some(g=>labels.has(g)))).slice(0,3);
+    // Discard contextual evidence so navigating to the card cannot attribute
+    // a preference to a viewer who only opened a title.
+    return {items:releases.annotate({items:selected.map(({id,title,ruTitle,genres,year,rating,ratingsCount})=>
+      ({id,title,ruTitle,genres,year,rating,ratingsCount}))}).items};
+  }
   function reset(owner){q('DELETE FROM cinema_receipts WHERE owner=?').run(owner)}
-  return {show,page,expire,restore,reset,record:activity.record,summary:activity.summary};
+  return {show,page,alternatives,expire,restore,reset,record:activity.record,summary:activity.summary};
 }

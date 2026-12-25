@@ -229,9 +229,17 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
 #movie .movie-tools { margin-top: 8px; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px }
 #movie .movie-tools .action { font-size: 14px; padding-inline: 8px; min-height: 44px }
 .scene-status,.missing-clips { margin-top: 18px; padding-top: 13px; border-top: 1px solid var(--edge); color: var(--sub); font-size: var(--small) }
-.missing-clips { display: flex; flex-wrap: wrap; gap: 10px 17px }
-.missing-clips p { flex-basis: 100% }
+.missing-actions { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; margin-top: 10px }
+.missing-clips p { margin: 0; line-height: 1.45 }
+.missing-clips .profile-open { color: var(--text) }
 .missing-clips .action,.missing-clips .text { font-size: 13px; min-height: 36px }
+#details.without-scenes #movie .poster { display: none }
+.other-scenes { margin-top: 10px; font-size: var(--small) }
+.other-scenes h3 { font-size: 16px; margin: 0 0 8px; color: var(--text) }
+.other-scenes .profile-open { padding: 6px 3px; gap: 10px }
+.other-scenes .name b { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
+.other-scenes .name small { color: var(--sub) }
+.other-count { color: var(--lime); font-weight: 600; font-size: 12px; white-space: nowrap }
 .movie-scenes,.movie-details { min-width: 0 }
 #sceneVideo { display: block; background: #08090b; width: 100%; aspect-ratio: 16/9; border-radius: 10px }
 .scene-controls { display: flex; gap: 10px; align-items: center; margin-block: 9px }
@@ -482,6 +490,9 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
   #compare { font-size: 13px }
   #openSaved>span:first-of-type,.watch-clips svg { display: none }
   #movie .movie-tools { grid-template-columns: 1fr }
+  .without-scenes .movie-tools .action svg { display: none }
+  #details.without-scenes #movie .movie-tools { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  #details.without-scenes #movie .movie-tools .action { white-space: normal; padding: 5px }
   #movie .ratings .rating { padding-inline: 6px }
   .related-row .mini { display: none }
   .saved-row .mini { width: 35px; height: 37px }

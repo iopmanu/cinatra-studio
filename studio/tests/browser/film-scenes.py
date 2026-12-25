@@ -152,7 +152,8 @@ with sync_playwright() as p:
                    'jobId': 'fixture', 'title': 'Второй источник', 'shared': True, 'count': 1,
                    'clipId': shared['id']}
     duplicate = {**shared, 'jobId': publication['jobId'], 'jobTitle': publication['title']}
-    catalog_pattern = re.compile(re.escape(catalog))
+    # Only the initial page carries the showcase. Short lookups return cards.
+    catalog_pattern = re.compile(re.escape(catalog) + r'(?!.*\bview=cards\b)')
 
     def add_source(route):
         data = route.fetch().json()
@@ -180,11 +181,12 @@ with sync_playwright() as p:
     empty_id = next(m['id'] for m in initial_data['items'] if m['id'] not in linked and not m.get('officialCount'))
     page.goto(base + '/movies/?q=' + empty_id)
     page.click('.card[data-id="' + empty_id + '"] .card-main')
-    expect(locate('.missing-clips')).to_contain_text('MovieLens')
+    expect(locate('.movie-details .source').last).to_contain_text('MovieLens')
+    expect(locate('.missing-clips')).to_contain_text('пока нет сцен')
     expect(locate('.missing-clips a')).to_have_attribute('href', '/?upload=1&movie=' + empty_id)
     layout(320, 'empty-mobile')
     layout(1440, 'empty')
-    page.click('.missing-clips button')
+    page.click('.missing-actions button')
     expect(locate('#details')).to_be_hidden()
     expect(locate('#onlyClips')).to_have_attribute('aria-pressed', 'true')
     expect(locate('#query')).to_have_value('')

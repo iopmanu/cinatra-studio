@@ -1,0 +1,477 @@
+{
+  "reference": "7bedb4f7b10337f98f2bbe04100c2e7c0d85dc8f",
+  "ranker": "a7376f7016598a1183d1b9b445b7daa921f45b4c",
+  "snapshot": {
+    "historical": 75091,
+    "catalog": 87989,
+    "members": 2994,
+    "links": 8658
+  },
+  "models": {
+    "current": {
+      "atLeastThree": 73230,
+      "bytes": 19583677,
+      "catalog": 87989,
+      "edges": 2341573,
+      "scope": 2994,
+      "sha256": "5ac89991e74f6bf1a882e3d130e97c0d278a93fe86467d731596294fe6333a57",
+      "sources": 73230,
+      "withTags": 16706
+    },
+    "audit": "9287941f0c3c9391f2d23b7601d12b208464799f9a0e97b1a740a536aa64ff5f"
+  },
+  "positiveOnly": [
+    {
+      "year": 2022,
+      "anchors": 323,
+      "profiles": 710,
+      "positiveProfiles": 707,
+      "lowerProfiles": 617,
+      "members": 2994,
+      "filterTen": {
+        "hit3": 0.404225,
+        "high3": 0.652113,
+        "low3": 0.139437,
+        "ndcg3": 0.236566,
+        "filled3": 0.916901,
+        "unique": 412,
+        "mostCommon": 31
+      },
+      "scopedBase": {
+        "hit3": 0.474648,
+        "high3": 0.757746,
+        "low3": 0.115493,
+        "ndcg3": 0.268203,
+        "filled3": 0.971831,
+        "unique": 194,
+        "mostCommon": 64
+      },
+      "scopedGraph": {
+        "hit3": 0.626761,
+        "high3": 1.102817,
+        "low3": 0.147887,
+        "ndcg3": 0.378872,
+        "filled3": 0.987324,
+        "unique": 332,
+        "mostCommon": 45
+      },
+      "changedTriples": 315,
+      "delta95": {
+        "hit3": [
+          0.068759,
+          0.251958
+        ],
+        "high3": [
+          0.196072,
+          0.53101
+        ],
+        "low3": [
+          -0.006354,
+          0.068337
+        ],
+        "ndcg3": [
+          0.062673,
+          0.172507
+        ],
+        "filled3": [
+          0.006265,
+          0.031022
+        ]
+      }
+    },
+    {
+      "year": 2023,
+      "anchors": 274,
+      "profiles": 505,
+      "positiveProfiles": 502,
+      "lowerProfiles": 441,
+      "members": 2994,
+      "filterTen": {
+        "hit3": 0.352475,
+        "high3": 0.544554,
+        "low3": 0.130693,
+        "ndcg3": 0.198562,
+        "filled3": 0.910891,
+        "unique": 375,
+        "mostCommon": 22
+      },
+      "scopedBase": {
+        "hit3": 0.481188,
+        "high3": 0.718812,
+        "low3": 0.108911,
+        "ndcg3": 0.260125,
+        "filled3": 0.972277,
+        "unique": 190,
+        "mostCommon": 61
+      },
+      "scopedGraph": {
+        "hit3": 0.586139,
+        "high3": 0.962376,
+        "low3": 0.172277,
+        "ndcg3": 0.333116,
+        "filled3": 0.990099,
+        "unique": 281,
+        "mostCommon": 44
+      },
+      "changedTriples": 269,
+      "delta95": {
+        "hit3": [
+          0.052293,
+          0.174365
+        ],
+        "high3": [
+          0.147188,
+          0.367404
+        ],
+        "low3": [
+          -0.00241,
+          0.119678
+        ],
+        "ndcg3": [
+          0.044228,
+          0.109644
+        ],
+        "filled3": [
+          0.006944,
+          0.033333
+        ]
+      }
+    }
+  ],
+  "signed": [
+    {
+      "year": 2022,
+      "anchors": 323,
+      "profiles": 710,
+      "positiveProfiles": 707,
+      "lowerProfiles": 617,
+      "members": 2994,
+      "filterTen": {
+        "hit3": 0.404225,
+        "high3": 0.652113,
+        "low3": 0.139437,
+        "ndcg3": 0.236566,
+        "filled3": 0.916901,
+        "unique": 412,
+        "mostCommon": 31
+      },
+      "scopedBase": {
+        "hit3": 0.474648,
+        "high3": 0.757746,
+        "low3": 0.115493,
+        "ndcg3": 0.268203,
+        "filled3": 0.971831,
+        "unique": 194,
+        "mostCommon": 64
+      },
+      "scopedGraph": {
+        "hit3": 0.622535,
+        "high3": 1.090141,
+        "low3": 0.121127,
+        "ndcg3": 0.382673,
+        "filled3": 0.987324,
+        "unique": 308,
+        "mostCommon": 46
+      },
+      "changedTriples": 315,
+      "delta95": {
+        "hit3": [
+          0.067495,
+          0.248202
+        ],
+        "high3": [
+          0.188024,
+          0.530668
+        ],
+        "low3": [
+          -0.038467,
+          0.0403
+        ],
+        "ndcg3": [
+          0.065992,
+          0.182986
+        ],
+        "filled3": [
+          0.006265,
+          0.031022
+        ]
+      }
+    },
+    {
+      "year": 2023,
+      "anchors": 274,
+      "profiles": 505,
+      "positiveProfiles": 502,
+      "lowerProfiles": 441,
+      "members": 2994,
+      "filterTen": {
+        "hit3": 0.352475,
+        "high3": 0.544554,
+        "low3": 0.130693,
+        "ndcg3": 0.198562,
+        "filled3": 0.910891,
+        "unique": 375,
+        "mostCommon": 22
+      },
+      "scopedBase": {
+        "hit3": 0.481188,
+        "high3": 0.718812,
+        "low3": 0.108911,
+        "ndcg3": 0.260125,
+        "filled3": 0.972277,
+        "unique": 190,
+        "mostCommon": 61
+      },
+      "scopedGraph": {
+        "hit3": 0.594059,
+        "high3": 0.974257,
+        "low3": 0.166337,
+        "ndcg3": 0.343647,
+        "filled3": 0.990099,
+        "unique": 252,
+        "mostCommon": 47
+      },
+      "changedTriples": 269,
+      "delta95": {
+        "hit3": [
+          0.056767,
+          0.184903
+        ],
+        "high3": [
+          0.152967,
+          0.386766
+        ],
+        "low3": [
+          -0.006916,
+          0.113459
+        ],
+        "ndcg3": [
+          0.052259,
+          0.123666
+        ],
+        "filled3": [
+          0.006944,
+          0.033333
+        ]
+      }
+    }
+  ],
+  "api": {
+    "base": {
+      "primary": {
+        "seeds": 300,
+        "filled": 297,
+        "empty": 3,
+        "distinct": 271,
+        "mostCommon": 39,
+        "slots": 891,
+        "noSharedGenre": 19
+      },
+      "extended": {
+        "seeds": 300,
+        "filled": 257,
+        "empty": 18,
+        "distinct": 73,
+        "mostCommon": 152,
+        "slots": 815,
+        "noSharedGenre": 0
+      },
+      "recent": {
+        "seeds": 300,
+        "filled": 272,
+        "empty": 28,
+        "distinct": 87,
+        "mostCommon": 69,
+        "slots": 816,
+        "noSharedGenre": 0
+      },
+      "total": {
+        "seeds": 900,
+        "filled": 826,
+        "empty": 49,
+        "distinct": 293,
+        "mostCommon": 224,
+        "slots": 2522,
+        "noSharedGenre": 19
+      },
+      "timings": [
+        {
+          "clients": 1,
+          "requests": 144,
+          "rps": 131.4,
+          "p50": 6.6,
+          "p95": 11.7,
+          "p99": 12.6
+        },
+        {
+          "clients": 6,
+          "requests": 432,
+          "rps": 227.0,
+          "p50": 20.3,
+          "p95": 57.3,
+          "p99": 68.8
+        },
+        {
+          "clients": 12,
+          "requests": 432,
+          "rps": 341.4,
+          "p50": 34.0,
+          "p95": 47.8,
+          "p99": 54.7
+        },
+        {
+          "clients": 24,
+          "requests": 432,
+          "rps": 307.6,
+          "p50": 68.3,
+          "p95": 169.7,
+          "p99": 205.0
+        }
+      ]
+    },
+    "positiveOnly": {
+      "primary": {
+        "seeds": 300,
+        "filled": 300,
+        "empty": 0,
+        "distinct": 367,
+        "mostCommon": 30,
+        "slots": 900,
+        "noSharedGenre": 23
+      },
+      "extended": {
+        "seeds": 300,
+        "filled": 292,
+        "empty": 8,
+        "distinct": 467,
+        "mostCommon": 20,
+        "slots": 876,
+        "noSharedGenre": 12
+      },
+      "recent": {
+        "seeds": 300,
+        "filled": 274,
+        "empty": 26,
+        "distinct": 300,
+        "mostCommon": 42,
+        "slots": 822,
+        "noSharedGenre": 7
+      },
+      "total": {
+        "seeds": 900,
+        "filled": 866,
+        "empty": 34,
+        "distinct": 816,
+        "mostCommon": 53,
+        "slots": 2598,
+        "noSharedGenre": 42
+      },
+      "timings": [
+        {
+          "clients": 1,
+          "requests": 144,
+          "rps": 117.2,
+          "p50": 7.5,
+          "p95": 13.7,
+          "p99": 16.4
+        },
+        {
+          "clients": 6,
+          "requests": 432,
+          "rps": 276.6,
+          "p50": 19.3,
+          "p95": 34.6,
+          "p99": 50.9
+        },
+        {
+          "clients": 12,
+          "requests": 432,
+          "rps": 324.3,
+          "p50": 35.3,
+          "p95": 48.4,
+          "p99": 60.0
+        },
+        {
+          "clients": 24,
+          "requests": 432,
+          "rps": 344.4,
+          "p50": 66.7,
+          "p95": 82.0,
+          "p99": 139.7
+        }
+      ]
+    },
+    "signed": {
+      "primary": {
+        "seeds": 300,
+        "filled": 300,
+        "empty": 0,
+        "distinct": 319,
+        "mostCommon": 39,
+        "slots": 900,
+        "noSharedGenre": 23
+      },
+      "extended": {
+        "seeds": 300,
+        "filled": 292,
+        "empty": 8,
+        "distinct": 444,
+        "mostCommon": 20,
+        "slots": 876,
+        "noSharedGenre": 12
+      },
+      "recent": {
+        "seeds": 300,
+        "filled": 274,
+        "empty": 26,
+        "distinct": 296,
+        "mostCommon": 33,
+        "slots": 822,
+        "noSharedGenre": 7
+      },
+      "total": {
+        "seeds": 900,
+        "filled": 866,
+        "empty": 34,
+        "distinct": 756,
+        "mostCommon": 80,
+        "slots": 2598,
+        "noSharedGenre": 42
+      },
+      "timings": [
+        {
+          "clients": 1,
+          "requests": 144,
+          "rps": 120.4,
+          "p50": 7.1,
+          "p95": 13.5,
+          "p99": 16.5
+        },
+        {
+          "clients": 6,
+          "requests": 432,
+          "rps": 277.2,
+          "p50": 19.4,
+          "p95": 33.4,
+          "p99": 41.7
+        },
+        {
+          "clients": 12,
+          "requests": 432,
+          "rps": 304.5,
+          "p50": 38.0,
+          "p95": 52.9,
+          "p99": 62.6
+        },
+        {
+          "clients": 24,
+          "requests": 432,
+          "rps": 307.8,
+          "p50": 76.1,
+          "p95": 92.2,
+          "p99": 172.5
+        }
+      ]
+    }
+  }
+}

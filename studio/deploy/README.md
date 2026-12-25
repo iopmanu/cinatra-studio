@@ -224,3 +224,21 @@ docker compose -f compose.yaml -f neighbors.yaml -f starts.yaml up -d --build
 ```
 
 Файл доступен только сервису ранжирования в режиме чтения. Для возврата к основному индексу уберите `-f starts.yaml` и пересоздайте `ranker`. Модель для общего каталога не меняет область поиска, список опубликованных сцен и права доступа.
+
+### Похожие фильмы в подборке со сценами
+
+Для карточек без видео и подборок с одним ориентиром доступен [дополнительный индекс](../evaluation/ALTERNATIVES.md). Подготовьте список ID из той же версии каталога ссылок. Запускайте из `studio/deploy`.
+
+```bash
+jq -c '[.[].movieId | tonumber] | unique' ../library/official-scenes.json > "$data/members.json"
+```
+
+По [инструкции сборщика](https://github.com/iopmanu/cinatra/blob/a7376f7/offline-processing/catalog/NEIGHBORS.md) создайте файл для текущего каталога. При смене списка фильмов пересоберите его. В рабочее окружение передаётся только готовый NBR1.
+
+```bash
+export CINATRA_SCOPED_NEIGHBORS=/data/cinatra/scoped.bin
+docker compose -f compose.yaml -f scoped.yaml config --quiet
+docker compose -f compose.yaml -f scoped.yaml up -d --build
+```
+
+Если используете и другие файлы Compose, добавьте `-f scoped.yaml` к существующему набору. Без этого файла работает обычное ранжирование среди фильмов со сценами.
