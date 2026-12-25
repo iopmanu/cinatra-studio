@@ -83,7 +83,13 @@ if(env.STUDIO_SCENE_SHARD==='1'){
   await client.health();
 }
 const publicTitles=JSON.parse(readFileSync(join(base,'library/official/titles-ru.json'),'utf8'));
-const visibility=createVisibility(db,examples,{delayMs:Number(env.PUBLICATION_DELAY_MS||60000),publicTitles});
+const visibility=createVisibility(db,examples,{
+  delayMs:Number(env.PUBLICATION_DELAY_MS||60000),publicTitles,
+  ratings:{
+    rejected:owner=>manual(owner).filter(v=>v.weight===-1).map(v=>v.id),
+    removeRejection:(owner,id)=>query('DELETE FROM opinions WHERE owner=? AND movie=? AND weight=-1').run(owner,id)
+  }
+});
 const {getJob,listJobs,viewerJob}=visibility;
 const views=createEngagement(db,{viewerJob,load});
 const releases=indexReleases(JSON.parse(readFileSync(join(base,'library/official-scenes.json'),'utf8')),
@@ -328,7 +334,10 @@ const server=createServer(async(req,res)=>{
       const id=url.searchParams.get('id');
       ensure(id&&/^[1-9]\d{0,9}$/.test(id),400,'Укажите фильм из каталога.');
       ensure(await client.source(id),404,'Фильм не найден в каталоге.');
-      const {items}=await client.movies({similarTo:id,limit:10});
+      const blockedIds=visibility.excludedIds(owner);
+      const {items}=await client.movies({similarTo:id,limit:10,...(blockedIds.length?{blockedIds}:{})});
+      const current=new Set(visibility.excludedIds(owner));
+      ensure(items.every(m=>!current.has(m.id)),409,'Список изменился. Откройте фильм заново.');
       return reply({items});
     }
     if(route==='/api/movies/signals'&&method==='POST'){
@@ -398,11 +407,11 @@ const server=createServer(async(req,res)=>{
       return reply({ok:true});
     }
     if(route==='/api/feed/restore'&&method==='POST'){
-      const {filmKey:key,showCard,displays,previousDisplay,surface}=await json(req);
+      const {filmKey:key,showCard,displays,previousDisplay,surface,clearRating}=await json(req);
       let display,replacements=[];
       db.exec('BEGIN IMMEDIATE');
       try{
-        if(visibility.restore(owner,key)){
+        if(visibility.reopen(owner,key,clearRating)){
           replacements=views.restore(owner,key,displays);
           display=cinema.restore(owner,key,showCard===true,previousDisplay,surface);
         }

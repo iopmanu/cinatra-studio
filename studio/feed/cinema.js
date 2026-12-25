@@ -221,7 +221,7 @@ function drawHidden() {
   $('hidden').hidden=!shelves.length;
   $('list').replaceChildren(...shelves.map(f=>{
     const row=node('div','row');
-    row.append(node('span','',f.title),button('','Вернуть',()=>restore(f.filmKey)));
+    row.append(node('span','',f.title),button('',f.rejected?'Снять «Не моё»':'Вернуть',()=>restore(f.filmKey,null,!!f.rejected)));
     return row;
   }));
   if (!shelves.length && $('shelf').open) $('shelf').close();
@@ -313,11 +313,11 @@ function hide(movie) {
     toast('Все сцены фильма скрыты на 7 дней',()=>restore('movie:'+movie.id,movie));
   });
 }
-async function restore(key,movie) {
+async function restore(key,movie,clearRating=false) {
   if (saving||loading) return;
   let saved=false;
   await change(async()=>{
-    const {display}=await (await post('/api/feed/restore',{filmKey:key,showCard:!!movie,previousDisplay:movie?.display})).json();
+    const {display}=await (await post('/api/feed/restore',{filmKey:key,...(clearRating?{clearRating}:{}),showCard:!!movie,previousDisplay:movie?.display})).json();
     if (movie&&!display) movie=null; // Another tab restored it. Refresh instead of using an expired receipt.
     if (movie) movie.display=display;
     hidden=hidden.filter(h=>h.filmKey!==key);

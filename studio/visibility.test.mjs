@@ -364,3 +364,60 @@ test('different windows of a local film share one block and replay never resurre
   assert.equal(after.record('user',b,'c01','dislike','b'.repeat(32)),false);
   assert.deepEqual(keys(after,'user'),[]);
 });
+
+test('catalogue veto follows ratings without copying state, mixing owners or leaking a filename',t=>{
+  const {db,add,tick}=fixture(t);
+  add('unpublished',{sourceId:'11'});
+  const rejected=new Map([['me',['80834','7','11']]]);
+  const ratings={
+    rejected:owner=>rejected.get(owner)??[],
+    removeRejection:(owner,id)=>rejected.set(owner,rejected.get(owner).filter(v=>v!==id))
+  };
+  const open=()=>createVisibility(db,()=>new Map([[film.id,film]]),{
+    publicTitles:{'7':'Seven'},ratings,clock:()=>START
+  });
+  const v=open();
+  assert.deepEqual(v.hidden('me'),[
+    {filmKey:'movie:80834',title:'Синтел',rejected:true},
+    {filmKey:'movie:7',title:'Seven',rejected:true}
+  ]);
+  assert.deepEqual(new Set(v.excludedIds('me')),new Set(['80834','7','11']));
+  assert.deepEqual(v.hidden('other'),[]);
+  assert.deepEqual(v.excludedIds('other'),[]);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM hidden_films').get().n,0);
+  // Deleting viewing history must not erase ratings. Changing a rating must
+  // not clear a separate hide that the viewer made in the feed.
+  v.reset('me');
+  assert.equal(v.hidden('me').length,2);
+  v.hideTitle('me','7','f'.repeat(32));
+  assert.equal(v.hidden('me').length,2);
+  assert.throws(()=>v.reopen('me','movie:7'),{status:409});
+  assert.equal(v.hidden('me').length,2);
+  rejected.set('me',['80834']);
+  assert.throws(()=>v.reopen('me','movie:7',true),{status:409});
+  assert.deepEqual(v.hidden('me')[0],{filmKey:'movie:7',title:'Seven'});
+  assert.equal(v.reopen('me','movie:7'),true);
+  assert.deepEqual(v.excludedIds('me'),['80834']);
+  tick();
+  assert.equal(open().reopen('me','movie:80834',true),true);
+  assert.deepEqual(open().hidden('me'),[]);
+  assert.deepEqual(rejected.get('me'),[]);
+});
+
+test('restoring a rejected, hidden film clears both vetoes and exactly its local dislike',t=>{
+  const {db,events}=fixture(t);
+  const rejected=new Set(['80834']);
+  const v=createVisibility(db,()=>new Map([[film.id,film]]),{
+    clock:()=>START,ratings:{rejected:()=>[...rejected],removeRejection:(_,id)=>rejected.delete(id)}
+  });
+  v.record('me',film,'c01','dislike');
+  v.record('me',local,'c02','dislike');
+  assert.equal(v.hidden('me').filter(h=>h.filmKey==='movie:80834').length,1);
+  assert.throws(()=>v.reopen('me','movie:80834','true'),{status:409});
+  assert.equal(events('me').length,2);
+  assert.equal(v.reopen('me','movie:80834',true),true);
+  assert.deepEqual(events('me').map(e=>e.jobId),['demo']);
+  assert.equal(rejected.size,0);
+  assert.equal(v.reopen('me','movie:80834'),false);
+  assert.deepEqual(keys(v,'me'),['file:demo']);
+});

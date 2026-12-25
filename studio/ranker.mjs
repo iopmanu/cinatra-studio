@@ -195,7 +195,7 @@ export function createRanker(url,request=fetch){
   }
   async function movies({query='',limit=24,offset=0,genre='',since,until,signals=[],lookup=[],mode='personal',similarTo=null,eligibleIds,channel,blockedIds}={}){
     const constrained=Array.isArray(eligibleIds);
-    const params=similarTo?{similarTo,limit}
+    const params=similarTo?{similarTo,limit,blockedIds}
       : {query,limit,offset,genre,since,until,eligibleIds,channel,blockedIds,signals:signals.map(({id,weight})=>({id,weight})),lookup,mode};
     const data=await invoke('/v2/movies',params,r=>{
       requireReply(typeof r.available==='boolean'&&Array.isArray(r.genres)&&Number.isInteger(r.total)

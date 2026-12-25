@@ -6,7 +6,7 @@ const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
 
 // The owner's project and the viewer-facing selection have different capabilities.
 // A share never grants access to the project, source metadata or the unselected media.
-export function createVisibility(db,examples,{delayMs=60000,clock=Date.now,publicTitles={}}={}){
+export function createVisibility(db,examples,{delayMs=60000,clock=Date.now,publicTitles={},ratings}={}){
   if(!Number.isSafeInteger(delayMs)||delayMs<1000||delayMs>=DAY)throw new Error('Invalid publication delay');
   const q=sql=>db.prepare(sql);
   const upgrade=!q("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hidden_films'").get();
@@ -91,9 +91,33 @@ export function createVisibility(db,examples,{delayMs=60000,clock=Date.now,publi
   function hidden(owner){
     // Never store or disclose a private filename in another viewer's history.
     const titles=new Map(library(owner).map(j=>[filmKey(j),j.title]));
-    return q('SELECT filmKey FROM hidden_films WHERE owner=? AND at>? ORDER BY at DESC,rowid DESC')
-      .all(owner,clock()-7*DAY).map(({filmKey})=>({filmKey,title:titles.get(filmKey)??
-        (filmKey.startsWith('movie:')?publicTitles[filmKey.slice(6)]:null)??'Недоступное видео'}));
+    const negatives=new Set(ratings?.rejected(owner)??[]);
+    const keys=new Set(q('SELECT filmKey FROM hidden_films WHERE owner=? AND at>? ORDER BY at DESC,rowid DESC')
+      .all(owner,clock()-7*DAY).map(r=>r.filmKey));
+    // A rating is an independent veto, with its own expiry and undo. Do not
+    // copy it into hidden_films or turn a catalogue-only vote into a dead card.
+    for(const id of negatives)if(titles.has('movie:'+id)||Object.hasOwn(publicTitles,id))keys.add('movie:'+id);
+    return [...keys].map(filmKey=>{
+      const id=filmKey.startsWith('movie:')?filmKey.slice(6):null;
+      return {filmKey,title:titles.get(filmKey)??(id&&publicTitles[id])??'Недоступное видео',
+        ...(negatives.has(id)?{rejected:true}:{})};
+    });
+  }
+  function excludedIds(owner){
+    const ids=new Set(ratings?.rejected(owner)??[]);
+    for(const row of q("SELECT filmKey FROM hidden_films WHERE owner=? AND at>? AND filmKey LIKE 'movie:%'")
+      .all(owner,clock()-7*DAY))ids.add(row.filmKey.slice(6));
+    return [...ids];
+  }
+  // The caller owns a transaction. An earlier hide/undo may arrive after a
+  // newer rating from another tab. It must not silently erase that rating.
+  function reopen(owner,key,clearRating){
+    const id=typeof key==='string'&&key.startsWith('movie:')?key.slice(6):null;
+    const rejected=!!id&&ratings?.rejected(owner).includes(id);
+    if(!!rejected!==(clearRating===true))fail(409,'Оценка изменилась. Обновите список.');
+    const restored=restore(owner,key);
+    if(rejected)ratings.removeRejection(owner,id);
+    return restored||!!rejected;
   }
   function hide(owner,jobId,clipId,key,at){
     q('INSERT OR REPLACE INTO hidden_films VALUES(?,?,?,?,?)').run(owner,key,jobId,clipId,at);
@@ -165,5 +189,5 @@ export function createVisibility(db,examples,{delayMs=60000,clock=Date.now,publi
       }
     }
   }
-  return {getJob,listJobs,viewerJob,library,current,changePublication,hidden,hideTitle,restore,record,reset,drop,expire};
+  return {getJob,listJobs,viewerJob,library,current,changePublication,hidden,excludedIds,hideTitle,restore,reopen,record,reset,drop,expire};
 }

@@ -55,10 +55,20 @@ const footage = movie => state.showcase.find(job => String(job.sourceId) === mov
 const clipCount = movie => state.showcase.reduce((n, job) =>
   n + (String(job.sourceId) === movie.id ? job.count : 0), 0);
 
-async function api(path, options) {
-  const res = await fetch(path, options);
+// Send only an opaque profile tag to sibling tabs. The server verifies the
+// session cookie on each read and write, including in an embedded preview.
+const changes = typeof BroadcastChannel === 'function' ? new BroadcastChannel('cinatra:feed:change') : null;
+let profileTag, staleProfile = false;
+async function api(path, options = {}) {
+  const expected = profileTag;
+  const headers = {...options.headers, 'X-Feed-Profile': expected || 'current'};
+  if (window.self !== window.top) headers['X-Feed-Embed'] = '1';
+  const send = () => fetch(path, {...options, headers});
+  let res = await send();
+  if (res.status === 428 && !expected && !options.method) res = await send();
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Не удалось получить ответ. Попробуйте ещё раз.');
+  profileTag ||= res.headers.get('x-feed-profile');
   return data;
 }
 async function catalog({ q = state.q, genre = state.genre, mode = state.mode, limit = 24, offset = 0, channel, signal } = {}) {
@@ -845,6 +855,7 @@ async function renderRelated(view) {
   try {
     if (!view.items) {
       const {items} = await api('/api/movies/similar?id=' + encodeURIComponent(view.movie.id));
+      if (!list.isConnected) return;
       view.items = items;
     }
     if (currentView !== view) return;
@@ -857,7 +868,7 @@ async function renderRelated(view) {
     status.textContent = basis + ' фильма «' + nameOf(view.movie) + '».';
     list.replaceChildren(...view.items.map(relatedRow));
   } catch (e) {
-    if (currentView !== view) return;
+    if (currentView !== view || !list.isConnected) return;
     status.textContent = errorText(e);
     list.append(button('action', 'Повторить поиск', () => renderRelated(view)));
   }
@@ -1355,6 +1366,40 @@ async function refresh(append = false) {
     }
   }
 }
+function invalidateRelated() {
+  for (const view of trail) if (view.related) delete view.items;
+}
+async function refreshRelated(view) {
+  if (!view?.related || view !== currentView || !$('details').open) return;
+  const row = document.activeElement.closest('.related-row');
+  const index = row ? [...row.parentElement.children].indexOf(row) : -1;
+  const scroll = $('details').scrollTop;
+  delete view.items;
+  await renderRelated(view);
+  if (currentView !== view || !$('details').open) return;
+  if (index >= 0) {
+    const rows = $('movie').querySelectorAll('.related-row');
+    const next = [...rows].find(n => n.dataset.id === row.dataset.id) || rows[Math.min(index, rows.length - 1)];
+    (next?.querySelector('.profile-open') || $('backToMovie')).focus({preventScroll: true});
+  }
+  $('details').scrollTop = scroll;
+}
+async function syncProfile() {
+  if (!staleProfile || document.hidden || saving || document.querySelector('dialog[open]:not(.related)')) return;
+  staleProfile = false;
+  invalidateRelated();
+  await Promise.all([refresh(), refreshRelated(currentView)]);
+}
+changes?.addEventListener('message', event => {
+  if (profileTag && event.data === profileTag) {
+    staleProfile = true;
+    invalidateRelated();
+    syncProfile();
+  }
+});
+document.addEventListener('visibilitychange', syncProfile);
+document.addEventListener('close', syncProfile, true);
+
 async function save(options, success, undo) {
   if (saving) return;
   saving = true;
@@ -1362,6 +1407,8 @@ async function save(options, success, undo) {
   hideHints();
   try {
     await api('/api/movies/signals', options);
+    if (profileTag) changes?.postMessage(profileTag);
+    invalidateRelated();
     const related = currentView?.related && $('details').open ? currentView : null;
     if ($('details').open && !related) $('details').close();
     if ($('comparison').open) $('comparison').close();
@@ -1372,16 +1419,7 @@ async function save(options, success, undo) {
     const focus = document.activeElement;
     const cardIndex = [...$('results').children].indexOf(focus.closest('.card'));
     await refresh();
-    if (related && related === currentView && related.items) {
-      for (const movie of related.items) {
-        const old = $('movie').querySelector('[data-id="' + movie.id + '"] .ratings');
-        if (!old) continue;
-        const index = [...old.children].indexOf(document.activeElement);
-        const fresh = relatedRatings(movie);
-        old.replaceWith(fresh);
-        if (index >= 0) fresh.children[index].focus({preventScroll:true});
-      }
-    }
+    await refreshRelated(related);
     if (document.activeElement === document.body) {
       const next = $('profile').open
         ? $('profile').querySelector('.profile-open') || $('profile').querySelector('[data-close]')
@@ -1393,12 +1431,13 @@ async function save(options, success, undo) {
     notify(errorText(e));
   } finally {
     saving = false;
+    syncProfile();
   }
 }
 function rate(movie, weight, reverting = false) {
   const previous = manual(movie);
   const action = reverting ? 'Действие отменено' : weight === 1 ? 'Нравится' : weight === -1 ? 'Не моё' : 'Оценка снята';
-  const text = action + ' · ' + nameOf(movie);
+  const text = action + ' · ' + nameOf(movie) + (!reverting && weight === -1 ? ' · Скрыт из рекомендаций на 7 дней' : '');
   return save({
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: movie.id, weight})
   }, text, reverting ? null : () => rate(movie, previous, true));
@@ -1707,7 +1746,9 @@ $('resetSearch').onclick = () => {
 window.addEventListener('pageshow', event => {
   if (event.persisted) {
     loadStored();
+    invalidateRelated();
     refresh();
+    refreshRelated(currentView);
   }
 });
 let orderEnabled = false;

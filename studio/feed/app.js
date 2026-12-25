@@ -37,6 +37,7 @@ let visibleCard;
 let allClips = [];
 let funnel = null;
 const hiddenFilms = new Map();
+const rejectedFilms = new Set();
 let filterFilm;
 let changing = false;
 let cursor = null;
@@ -170,7 +171,11 @@ function mergePage({ clips, page, hiddenFilms: hidden = [] }) {
     allClips.push(clip);
     keys.add(id);
   }
-  for (const item of hidden) hiddenFilms.set(item.filmKey, item.title || 'Без названия');
+  for (const item of hidden) {
+    hiddenFilms.set(item.filmKey, item.title || 'Без названия');
+    if (item.rejected) rejectedFilms.add(item.filmKey);
+    else rejectedFilms.delete(item.filmKey);
+  }
   cursor = page?.nextCursor ?? null;
   pageTotal = page?.total ?? null;
   pageError = usedCursors.has(cursor) ? 'expired' : '';
@@ -667,8 +672,9 @@ function showEmpty() {
   $('#retry').hidden = true;
   const button = $('#restore-empty');
   button.hidden = false;
-  button.textContent = single ? 'Вернуть фильм' : 'Скрытые фильмы';
-  button.onclick = single ? () => restoreFilm(filterFilm) : showHistory;
+  const rejected = single && rejectedFilms.has(filterFilm);
+  button.textContent = single ? (rejected ? 'Снять «Не моё» и вернуть фильм' : 'Вернуть фильм') : 'Скрытые фильмы';
+  button.onclick = single ? () => restoreFilm(filterFilm, null, rejected) : showHistory;
 }
 
 // Appending a page never rebuilds prior media or reattaches their observers.
@@ -860,7 +866,7 @@ async function hideSuggestion(movie, keyboard) {
   return saved;
 }
 
-async function restoreFilm(id, anchor) {
+async function restoreFilm(id, anchor, clearRating = false) {
   if (busy || changing) return;
   $('#history-dialog').close();
   cancelPage();
@@ -875,7 +881,7 @@ async function restoreFilm(id, anchor) {
     const response = await api('/api/feed/restore', {
       method: 'POST', keepalive: true,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filmKey: id, displays: displays.length <= 256 ? displays : [],
+      body: JSON.stringify({ filmKey: id, ...(clearRating ? {clearRating} : {}), displays: displays.length <= 256 ? displays : [],
         ...(suggestion ? {showCard: true, surface: 'feed', previousDisplay: suggestion} : {}) }),
     });
     const {replacements, local, display} = await response.json();
@@ -902,6 +908,8 @@ async function restoreFilm(id, anchor) {
   setChanging(false);
   changes?.postMessage(profile);
   hiddenFilms.delete(id);
+  rejectedFilms.delete(id);
+  if (clearRating) opinionCount = Math.max(0, opinionCount - 1);
   if (!filterJob && !hasLocal && id.startsWith('movie:')) {
     suggestions?.restore(id.slice(6), replacement);
     toast('Фильм снова доступен в «Кино».');
@@ -948,6 +956,7 @@ async function reload(reset = false, restored = null) {
     manualOnly = false;
     allClips = [];
     hiddenFilms.clear();
+    rejectedFilms.clear();
     mergePage(data);
     hasModern = data.hasModern === true;
     supportedGroups = data.page?.supportedGroups ?? 0;
@@ -1199,9 +1208,10 @@ function showHistory() {
     const label = document.createElement('span');
     label.textContent = title;
     const restore = document.createElement('button');
-    restore.textContent = 'Вернуть';
-    restore.setAttribute('aria-label', 'Вернуть «' + title + '» в ленту');
-    restore.onclick = () => restoreFilm(id);
+    const rejected = rejectedFilms.has(id);
+    restore.textContent = rejected ? 'Снять «Не моё»' : 'Вернуть';
+    restore.setAttribute('aria-label', rejected ? 'Снять «Не моё» и вернуть «' + title + '»' : 'Вернуть «' + title + '» в ленту');
+    restore.onclick = () => restoreFilm(id, null, rejected);
     row.append(label, restore);
     list.append(row);
   }
