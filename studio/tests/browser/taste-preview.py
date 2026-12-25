@@ -33,7 +33,17 @@ def check(browser, width, height):
         )].filter(n=>n.clientWidth && n.clientWidth+1<n.scrollWidth).map(n=>[n.id,n.clientWidth,n.scrollWidth])""")
 
     def pick(movie):
-        find('#pick-options [data-movie="' + movie + '"]').click()
+        choice = find('#pick-options [data-movie="' + movie + '"]')
+        if not choice.is_visible():
+            name = {"2571":"Матрица", "356":"Форрест Гамп", "318":"Побег из Шоушенка"}[movie]
+            find("#pick-search").fill(name)
+            expect(choice).to_be_visible()
+            choice.click()
+            find("#pick-search").fill("")
+            expect(find("#pick-options button")).to_have_count(6)
+            expect(choice).to_be_visible()
+        else:
+            choice.click()
 
     def preview():
         rows = find("#pick-preview li")

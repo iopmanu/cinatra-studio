@@ -7,7 +7,7 @@ import {validKey} from './web/release.js';
 const missing=()=>Object.assign(Error('Для этой сцены подборка недоступна. Попробуйте другую сцену.'),{status:404});
 const invalid=()=>Object.assign(Error('Проверьте текст и параметры поиска.'),{status:400});
 const changed=()=>Object.assign(Error('Подборка изменилась. Начните поиск заново.'),{status:409});
-const unavailable=()=>Object.assign(Error('Поиск по «Кино» временно недоступен. Можно открыть каталог фильмов.'),{status:503});
+const unavailable=()=>Object.assign(Error('Поиск у издателей временно недоступен. Можно открыть каталог фильмов.'),{status:503});
 
 export function directoryRevision(library){
   const hash=createHash('sha256');

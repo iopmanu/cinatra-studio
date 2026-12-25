@@ -67,7 +67,8 @@ const routes={
   second:'/api/movies?limit=24&offset=24',secondCards:'/api/movies?limit=24&offset=24&view=cards',
   hints:'/api/movies?q=the&limit=6',hintsCards:'/api/movies?q=the&limit=6&view=cards',
   compare:'/api/movies?limit=10',compareCards:'/api/movies?limit=10&view=cards',
-  cinema:'/api/feed/cinema?limit=9',
+  cinema:'/api/feed/cinema?limit=9',premieres:'/api/feed/cinema?limit=9&since=2024',
+  titles:'/api/search/titles',
   next:'/api/feed?limit=12',modern:'/api/feed?limit=12&collection=modern'
 };
 const mixed=['feed','movies','next','feed','gallery','modern','next','editor','official','movies'];
@@ -113,7 +114,10 @@ function check(kind,data,s) {
       if(!s.cursor)s.shown.clear();
     }
   }
-  if(kind==='cinema')return keys.length===9 && rows.every(x=>x.scenes?.length>0 && x.display?.length===32);
+  if(kind==='cinema'||kind==='premieres')return keys.length===9 &&
+    rows.every(x=>x.scenes?.length>0 && x.display?.length===32 && (kind!=='premieres'||x.year>=2024));
+  if(kind==='titles')return keys.length===4 && rows.every(x=>/дюна|dune/i.test((x.ruTitle||'')+' '+x.title));
+  if(kind==='modern')return keys.length===Math.min(12,data.page?.total) && rows.every(x=>x.display?.length===24);
   if(kind==='movies'||kind==='official')return keys.length===24;
   const projection=kind.endsWith('Cards');
   const size={second:24,hints:6,compare:10}[kind.replace(/Cards$/,'')];
@@ -126,7 +130,8 @@ async function one(kind,i){
   const route=routes[kind];
   assert(route,kind);
   const path=kind==='next' && s.cursor?route+'&cursor='+s.cursor:route;
-  const payload=direct?prepared[i%prepared.length][route]:undefined;
+  const payload=direct?prepared[i%prepared.length][route]:
+    kind==='titles'?Buffer.from(JSON.stringify({query:'Дюна'})):undefined;
   const start=performance.now();
   try{
     const r=await call(direct?java:web,path,payload,direct?null:s);

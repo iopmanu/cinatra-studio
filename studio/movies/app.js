@@ -1,4 +1,4 @@
-import {decorate} from './covers.js';
+import {decorate,filmArtwork} from './covers.js';
 import {validKey,relatedLink,releaseLink,siteName,platform,thumbnail} from '../release.js';
 import {tastePicker} from '/feed/taste.js';
 import {categories} from '../genres.js';
@@ -122,8 +122,12 @@ for (const dialog of document.querySelectorAll('dialog')) {
 function imageFor(job) {
   const img = element('img');
   img.alt = '';
-  img.src = job.poster;
+  // Hundreds of local thumbs can be below the catalogue, inside a
+  // horizontal carousel or in a gallery. Fetch them as they approach.
+  img.loading = 'lazy';
+  img.decoding = 'async';
   img.onerror = () => img.hidden = true;
+  img.src = job.poster;
   return img;
 }
 function links(job, inline = false) {
@@ -258,6 +262,10 @@ function renderShowcase() {
   // The clip filter narrows MovieLens results, but standalone videos stay in the collection.
   const jobs = state.official || state.period ? [] : shelf(state.q
     ? state.showcase.filter(job => state.items.some(m => m.id === job.sourceId)) : state.showcase);
+  // Only lead with the player collection when playback is the requested
+  // format. The full catalogue starts with its own ranked results.
+  const shelfParent=$(state.onlyClips?'clipShelf':'playerShelf');
+  if($('feature').parentNode!==shelfParent)shelfParent.append($('feature'));
   $('feature').hidden = !jobs.length;
   if (!jobs.length) {
     $('showcase').replaceChildren();
@@ -286,9 +294,10 @@ function cover(movie, small = false) {
     node.append(imageFor(job));
   } else {
     decorate(node, movie);
+    filmArtwork(node, movie, {size:small?300:780});
   }
   if (small) return node;
-  if (state.official && movie.officialPreview) node.append(still(movie.officialPreview));
+  if (state.official && !movie.backdrop && movie.officialPreview) node.append(still(movie.officialPreview));
   const title = nameOf(movie);
   const label = element('span', 'label', title);
   if (seed % 3 === 1) label.classList.add('serif');
@@ -393,7 +402,7 @@ function savedRow(id) {
   const movie = savedMovies.get(id);
   const row = element('div', 'profile-row saved-row');
   row.dataset.id = id;
-  const title = movie ? nameOf(movie) : 'MovieLens ID ' + id;
+  const title = movie ? nameOf(movie) : 'Фильм ' + id;
   if (movie) {
     const b = button('profile-open', null, () => details(movie));
     b.setAttribute('aria-label', 'Подробнее о фильме «' + title + '»');
@@ -477,7 +486,7 @@ function movement(movie) {
   const lift = movie.baseRank - movie.rank;
   if (!movie.baseRank || !movie.rank || !lift) return null;
   const arrow = element('span', lift > 0 ? 'movement' : 'movement lower', (lift > 0 ? '↑' : '↓') + count(Math.abs(lift)));
-  arrow.title = 'Без истории — место ' + movie.baseRank + ', для меня — ' + movie.rank;
+  arrow.title = 'До ранжирования — место ' + movie.baseRank + ', в подборке — ' + movie.rank;
   arrow.setAttribute('aria-label', arrow.title);
   return arrow;
 }
@@ -485,10 +494,15 @@ function titleAnchor(movie) {
   if (!movie.baseRank || movie.reasonCount != null || !movie.channels?.includes('titles')) return null;
   return state.profile.find(p => p.id === movie.reasonMovieId && p.weight > 0);
 }
+function releaseVotes(release) {
+  return count(release.votes)+' '+({one:'оценка',few:'оценки',many:'оценок'})[ru.select(release.votes)]+' на TMDB';
+}
 function reason(movie) {
   const anchor = state.profile.find(p => p.id === movie.reasonMovieId);
   let text = movie.reason;
-  if (titleAnchor(movie)) {
+  if (movie.release) {
+    text = releaseVotes(movie.release);
+  } else if (titleAnchor(movie)) {
     text = 'Похожее название и общая аудитория с «' + nameOf(anchor) + '».';
   } else if (anchor && movie.reasonCount > 0 && movie.baseRank) {
     const audience = plural(movie.reasonCount, 'зрителя', 'зрителей', 'зрителей');
@@ -499,7 +513,7 @@ function reason(movie) {
     for (const p of state.profile) text = text?.replaceAll('«' + p.title + '»', '«' + nameOf(p) + '»');
   }
   const why = element('span', 'why', text);
-  const arrow = !state.q && movement(movie);
+  const arrow = !state.q && state.profile.length>0 && state.mode==='personal' && !movie.release && movement(movie);
   if (arrow) why.prepend(arrow, ' ');
   return why;
 }
@@ -528,7 +542,10 @@ function card(movie) {
     (state.q && detailsText ? ' · ' + detailsText : '') +
     (n ? ' · ' + plural(n, 'клип', 'клипа', 'клипов') : ''));
   open.title = [nameOf(movie), source, movie.year].filter(Boolean).join(' · ');
-  open.append(cover(movie));
+  const picture=cover(movie);
+  const caption=picture.querySelector('.label');
+  caption.className='film-name';
+  open.append(picture,caption);
   if(source) open.append(element('span', 'original-name', source));
   open.append(element('span', 'meta', meta(movie)), reason(movie));
   node.append(open, bookmark(movie));
@@ -923,12 +940,13 @@ function renderMovie(view) {
   }
   if (movie.ruTitle) box.append(element('p', 'source', original(movie)));
   const score = movie.rating != null ? rating(movie) + ' из 5 · ' + votes(movie) : 'Нет оценок';
-  const stats = [dataset(movie), score, 'ID ' + movie.id];
+  const stats = movie.release
+    ? [releaseVotes(movie.release), 'TMDB ID '+movie.release.tmdbId] : [dataset(movie), score, 'ID ' + movie.id];
   if (movie.ratingMovieId && movie.ratingMovieId !== movie.id) stats.push('Оценки по ID ' + movie.ratingMovieId);
   box.append(element('p', 'meta', meta(movie)), element('p', 'source', stats.join(' · ')));
-  if (movie.reason && !movie.origin && !movie.channels?.some(c => ['search','catalog'].includes(c)) &&
+  if (movie.reason && !movie.release && !movie.origin && !movie.channels?.some(c => ['search','catalog'].includes(c)) &&
     !(movie.channels?.length === 1 && movie.channels[0] === 'popular')) box.append(reason(movie));
-  const lift = !state.q && movement(movie);
+  const lift = !state.q && state.profile.length>0 && state.mode==='personal' && !movie.release && movement(movie);
   if (lift) box.append(element('p', 'source', lift.title));
   box.append(ratings(movie));
   const tools = element('div', 'movie-tools');
@@ -1185,7 +1203,7 @@ const channelHints = {
   titles: 'Ищем похожие названия и проверяем, что оба фильма оценивали одни и те же зрители.',
   extension: 'Эти фильмы понравились зрителям с похожим вкусом и дополняют основные подборки без повторов. Учитываем размер аудитории, год выхода и оценки вернувшихся зрителей.',
   history: 'Модель сравнила вашу историю с оценками других зрителей и признаками фильмов. В этой выборке есть данные для такой оценки.',
-  extended: 'Дополнительные фильмы из MovieLens 25M. При подборе учитываем жанры и оценки в этом наборе.',
+  extended: 'Фильмы за пределами основной выборки, включая недавние релизы. Учитываем жанры, год выхода и популярность.',
   focus: 'Любимый жанр определяем, когда несколько ваших положительных отметок указывают на один и тот же жанр.',
   forecast: 'По прошлым оценкам модель предсказывает, какие фильмы вам понравятся. Балл модели — только прогноз.',
   neighbors: 'Чем больше у вас общих любимых фильмов со зрителем, тем сильнее его выбор влияет на подборку.',
@@ -1282,7 +1300,7 @@ function renderRetrieval({retrieval, videoRanking, clipsTotal}) {
   const valid = n => Number.isSafeInteger(n) && n >= 0;
   panel.hidden = !!state.q || !retrieval;
   if (panel.hidden) return;
-  const stages = [['catalogSize','В MovieLens'], ['eligible','После фильтров'],
+  const stages = [['catalogSize','В каталоге'], ['eligible','После фильтров'],
     ['pool','Кандидаты'], ['ranked','В начале выдачи']];
   $('steps').replaceChildren(...stages.filter(([key]) => valid(retrieval[key])).map(([key,label]) => {
     const item = element('li', '', label);
@@ -1326,7 +1344,7 @@ function renderSummary(data) {
   renderRetrieval(data);
   const searching = Boolean(state.q);
   const personal = state.mode === 'personal';
-  $('title').textContent = searching ? 'Результаты поиска' : state.official ? 'Сцены из фильмов' : 'Что посмотреть';
+  $('title').textContent = searching ? 'Результаты поиска' : 'Фильмы';
   pressed($('allFilms'), !state.onlyClips && !state.official);
   $('allTotal').textContent = count(data.catalogSize);
   $('allSources').hidden = !state.official && !state.onlyClips;
@@ -1370,19 +1388,20 @@ function renderSummary(data) {
   $('orderPreview').href = './order.html?profile=' + (state.profile.length ? 'mine' : 'animation');
   $('orderPreview').hidden = !orderEnabled || searching || state.period || state.onlyClips || state.official || !personal;
   const text = $('explain');
+  text.hidden = !searching && !state.onlyClips && !state.official && data.total > 0 && personal && !state.profile.length;
   if (searching) {
     text.textContent = '«' + state.q + '» · ' + (data.total ? plural(data.total,'фильм','фильма','фильмов') : 'нет совпадений в названиях') + '. ';
     text.append(button('text', 'К рекомендациям', resetSearch));
   } else if (!data.total) {
     text.textContent = 'Нет фильмов по выбранным условиям.';
   } else if (state.official) {
-    text.textContent = plural(data.total,'фильм','фильма','фильмов') + ' в подборке. Сцены откроются на YouTube или Rotten Tomatoes.';
+    text.textContent = plural(data.total,'фильм','фильма','фильмов') + ' в подборке. Сцены откроются на сайтах издателей.';
   } else if (state.onlyClips) {
     text.textContent = 'Выберите фильм, чтобы посмотреть клипы в плеере CINATRA.';
   } else if (!personal) {
-    text.textContent = 'По оценкам зрителей MovieLens. Уже оценённые фильмы скрыты в обоих списках.';
+    text.textContent = 'По популярности. Уже оценённые фильмы скрыты в обоих списках.';
   } else if (!state.profile.length) {
-    text.textContent = 'Весь каталог MovieLens, включая фильмы без видео. Оцените знакомый фильм, чтобы изменить порядок.';
+    text.textContent = 'Оцените знакомые фильмы, чтобы настроить подборку.';
   } else {
     const genre = data.retrieval?.focusGenre;
     const focused = !state.genre && Object.hasOwn(categories, genre) && data.retrieval.channels?.some(c => c.id === 'focus' && c.count > 0);
@@ -1397,7 +1416,7 @@ function renderSummary(data) {
       text.textContent = 'По фильму «' + nameOf(titleAnchor(related)) + '» рекомендуем ';
       text.append(link, '.');
     } else {
-      text.textContent = diff(data.items) + ' Стрелки показывают сдвиг относительно списка без истории.';
+      text.textContent = diff(data.items) + ' Стрелки показывают сдвиг после учёта предпочтений и новых релизов.';
     }
   }
   $('live').textContent = 'Показано ' + state.items.length + ' из ' + data.total + '. ' + text.textContent;

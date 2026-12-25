@@ -1,12 +1,12 @@
 :root {
   color-scheme: dark;
-  --bg: #0e1012;
-  --panel: #17191d;
-  --rim: #303338;
+  --bg: #090909;
+  --panel: #141414;
+  --rim: #2b2b2b;
   --light: #f7f8f5;
-  --muted: #acb1ba;
-  --lime: #d0fa72;
-  --muted-lime: #28321f;
+  --muted: #b3b3b3;
+  --lime: #d2fc2f;
+  --muted-lime: #24291a;
   --pad: clamp(18px, 4.6vw, 76px);
   --gap: clamp(18px, 2vw, 32px);
   --tray: 88px;
@@ -44,8 +44,6 @@ small,.sub { color: var(--muted); font-size: 13px }
 .button.primary:not(:disabled):hover, .button[aria-pressed=true]:hover { background: #e2ffa3; border-color: transparent }
 .text { color: var(--muted); min-height: 40px; white-space: nowrap }
 .text:not(:disabled):hover { color: var(--light) }
-#add { background: var(--light); color: var(--bg); font-weight: 650; border-color: transparent }
-#add:hover { background: var(--lime) }
 .container { max-width: 1712px; padding: 0 var(--pad); margin: auto }
 header,footer { background: #121417 }
 header { border-bottom: 1px solid var(--rim) }
@@ -215,7 +213,6 @@ td { font-size: 13px }
   header .bar { flex-wrap: wrap; padding-top: 14px; gap: 12px }
   .brand { font-size: 16px; gap: 8px }
   .brand i { width: 19px; height: 17px; border-width: 7px }
-  #add { min-height: 36px; padding: 8px 10px; font-size: 13px }
   nav { order: 3; flex-basis: 100%; height: 40px; gap: 22px }
   nav button { font-size: 14px }
   .eyebrow { font-size: 11px; gap: 9px }
@@ -259,7 +256,6 @@ td { font-size: 13px }
   .segmented button { padding: 8px 6px }
   .segmented { padding: 2px }
   #hint { font-size: 10px }
-  #add svg { display:none }
   .dialog-actions button { font-size: 12px }
 }
 @media(prefers-reduced-motion:reduce) {
@@ -359,3 +355,68 @@ nav a:is(#vertical,#cinema,#findScenes):hover { color:var(--light) }
 @media(max-width:740px) { #findMoment { padding:8px 10px } }
 @media(max-width:410px) { nav { gap:7px } nav :is(#editor,#vertical,#cinema,#catalog,#findScenes) { font-size:12px } }
 @media(max-width:350px) { nav { gap:5px } nav :is(#editor,#vertical,#cinema,#catalog,#findScenes) { font-size:11px } }
+
+/* Keep the current project readable over its frame and in the image fallback. */
+#project .heading { padding-block:19px 17px; gap:10px 14px }
+#title { font-weight:660; letter-spacing:-.052em; line-height:1.06; font-size:clamp(29px,2.6vw,44px) }
+#project .heading .button:not(.primary) { background:#1b1b1b; border-color:#2e2e2e }
+#project .heading .button:not(.primary):hover { background:#282828 }
+#project .heading .button[aria-pressed=true] { color:var(--lime); border-color:#545f28 }
+#project .heading .button { font-size:14px; border-radius:10px; padding:10px 15px; min-height:40px }
+#filmShelf { margin-top:16px; gap:11px }
+#filmShelf .icon { background:#1e1e1e; border-color:#2d2d2d }
+.film-strip button {
+  isolation:isolate; position:relative; display:flex; align-items:flex-end; height:clamp(94px,7.8vw,138px);
+  padding:12px; border:0; border-radius:12px; color:#fff; overflow:hidden; background:#1f1f1f;
+}
+.film-strip button::after {
+  position:absolute; inset:0; border-radius:inherit; content:''; box-shadow:inset 0 0 0 1px #ffffff14;
+  background:linear-gradient(0deg,#050505e3,#05050585 38%,transparent 88%); z-index:-1;
+}
+.film-strip button[aria-pressed=true]::after { box-shadow:inset 0 0 0 2px var(--lime) }
+.film-strip button:not([aria-pressed=true]):hover::after { box-shadow:inset 0 0 0 1px #ffffff8c }
+.film-strip button img { position:absolute; width:100%; height:100%; inset:0; z-index:-2; border-radius:0;
+  object-fit:cover; object-position:50% 40%; transition:transform .28s }
+.film-strip button:hover img { transform:scale(1.04) }
+.film-strip button b { font-size:15px; line-height:1.1; font-weight:625; letter-spacing:-.02em; text-shadow:0 1px 9px #000b }
+.film-strip small { color:#e2e2e2; margin-top:4px; font-size:12px; font-weight:470 }
+.film-strip .film-rank { left:8px; top:7px; bottom:auto; text-shadow:none; border-radius:5px }
+.stage .screen { background:#030303; border-radius:12px }
+.queue { background:#141414; border-color:#272727 }
+.queue .segmented { background:#0b0b0b }
+.queue .segmented button[aria-pressed=true] { background:#303030 }
+#list article+article { border-color:#242424 }
+#list article:hover { background:#1b1b1b }
+#list article.active { background:#212318 }
+#list .preview { padding-block:12px }
+#list .preview .thumb { width:clamp(80px,7.7vw,132px); border-radius:8px; aspect-ratio:16/9 }
+.queue .moment-line { background:#0d0d0d; border-color:#303030 }
+.queue .moment-line:focus-within { border-color:var(--lime) }
+#synopsis { margin:0 0 14px; color:#b4b4b4 }
+#filmReason { margin:0 0 12px }
+#filmReason+#notice[hidden]+#synopsis:not([hidden]) { margin-top:0 }
+@media(max-width:960px) {
+  #filmShelf { margin-top:12px; gap:6px }
+  .film-strip button { height:91px; padding:10px }
+  .film-strip button b { font-size:14px }
+  #project .heading { gap:12px; padding-block:15px 12px }
+  #project .heading .button { font-size:13px; padding:8px 11px; min-height:36px }
+}
+@media(max-width:600px) {
+  .film-strip { display:grid; grid-auto-columns:minmax(var(--film-width,145px),1fr) }
+  .film-strip:has(>button:nth-child(7)) { grid-auto-columns:minmax(var(--film-width,145px),1fr) }
+  .film-strip button { height:85px; padding:10px }
+  .film-strip button b { font-size:13px }
+  .film-strip small { font-size:11px }
+  .heading .actions { gap:6px }
+  #project .heading .button { font-size:12px; padding:7px 9px; gap:5px }
+  #synopsis { margin-bottom:12px; font-size:12px; line-height:1.4 }
+  .stage .screen { border-radius:11px }
+}
+@media(prefers-reduced-motion:reduce) {
+  .film-strip button:hover img { transform:none }
+}
+@media(min-width:961px) {
+  #project .stage .screen { width:100%; max-height:clamp(275px,calc(100svh - var(--tray) - 405px),760px) }
+  #project .queue { max-height:clamp(388px,calc(100svh - var(--tray) - 332px),960px) }
+}

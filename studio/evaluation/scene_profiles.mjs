@@ -2,6 +2,7 @@
 // Usage: node evaluation/scene_profiles.mjs SHOWCASE DEMO http://127.0.0.1:8833 ...
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {candidate,createRanker} from '../ranker.mjs';
 
@@ -41,7 +42,11 @@ for(const host of instances){
     assert.equal(new Set(items.map(i=>i.id)).size,items.length);
     assert.equal(distinct(10),Math.min(10,new Set(items.map(group)).size));
     const genres=new Set(items.slice(0,10).flatMap(i=>lookup.get(i.id).genres));
+    const opening=items.slice(0,10).map(i=>lookup.get(i.id));
+    const modern10=opening.filter(c=>c.collection==='modern').length;
+    const orderDigest=createHash('sha256').update(JSON.stringify(items.map(i=>i.id))).digest('hex');
     cases[genre]={hits10:count,genres10:genres.size,sources30:distinct(30),sources60:distinct(60),
+      modern10,lead:opening[0].sourceId,leadQuality:opening[0].quality,orderDigest,
       possible:Math.min(10,new Set(items.filter(hit).map(group)).size),first:items.slice(0,10).map(group)};
   }
   const rows=Object.entries(cases).filter(([g,r])=>g!=='cold'&&r.possible).map(([,r])=>r);

@@ -76,7 +76,7 @@ export function trackFeed(feed, available, write, show) {
     if (!meter && !delivery) return;
     const now = performance.now();
     const presented = inView && current.isConnected && !video.hidden && !video.error &&
-      available() && !document.hidden && !document.querySelector('dialog[open]');
+      available() && !document.hidden && (!document.querySelector('dialog[open]') || current.closest('dialog[open]'));
     if (presented && delivery) {
       // A real, brief scroll suppresses this card on refresh without producing
       // an impression or a skip in the engagement statistics.

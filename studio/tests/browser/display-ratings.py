@@ -2,7 +2,7 @@
 
 from urllib.parse import urlsplit
 
-from common import arguments, launch
+from common import arguments, artwork, launch
 from playwright.sync_api import expect, sync_playwright
 
 base, out = arguments()
@@ -14,7 +14,7 @@ errors = []
 def local(route):
     if route.request.url.startswith(base + "/"):
         return route.continue_()
-    if urlsplit(route.request.url).hostname != "i.ytimg.com" or route.request.resource_type != "image":
+    if not artwork(route.request):
         errors.append("Unexpected remote request")
     route.abort()
 
@@ -41,7 +41,12 @@ with sync_playwright() as p:
             page.screenshot(path=out / "votes.png", animations="disabled")
         assert page.locator("#details").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
     page.goto(base + "/feed/cinema.html")
-    expect(page.locator("#current .metadata")).to_contain_text("Оценки MovieLens 32M")
+    expect(page.locator("#current .reason")).to_contain_text("на TMDB")
+    assert "MovieLens" not in page.locator("#current").inner_text()
+    # The first positions are release-aware. Check the legacy source on a
+    # title that actually collects MovieLens votes.
+    page.locator('#grid [data-movie="356"]').click()
+    expect(page.locator("#current .reason")).to_contain_text("MovieLens 32M")
     for width in [320, 393, 730, 1280]:
         page.set_viewport_size({"width": width, "height": 844})
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")

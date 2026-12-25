@@ -2,7 +2,7 @@
 
 from urllib.parse import urlsplit, urlencode
 
-from common import arguments, launch
+from common import arguments, artwork, catalog_size, launch
 from playwright.sync_api import expect, sync_playwright
 
 base, out = arguments()
@@ -15,7 +15,7 @@ def local(route):
     if route.request.url.startswith(base + "/"):
         route.continue_()
     else:
-        if urlsplit(route.request.url).hostname != "i.ytimg.com" or route.request.resource_type != "image":
+        if not artwork(route.request):
             errors.append("Unexpected external request")
         route.abort()
 
@@ -42,7 +42,7 @@ with sync_playwright() as pw:
     page = ctx.new_page()
     page.on("pageerror", lambda error: errors.append(str(error)))
     data = get(req, "movies?view=cards")
-    assert data["total"] == data["catalogSize"] == data["retrieval"]["catalogSize"] == 87980
+    assert data["total"] == data["catalogSize"] == data["retrieval"]["catalogSize"] == catalog_size()
     assert search(req, "The Abominable Bride") == {"150548"}
     assert search(req, "205303") == {"205303"}
     assert search(req, "Emma", since=1996, until=1996) == {"838", "26958"}

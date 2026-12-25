@@ -374,8 +374,9 @@ function renderJob() {
   $('synopsis').hidden = !job.sourceId;
   $('synopsis').replaceChildren();
   if(job.sourceId) {
-    const film = el('a','', 'MovieLens №' + job.sourceId);
-    film.href = '/movies/?q=' + encodeURIComponent(job.sourceId);
+    const film = el('a','', 'О фильме ↗');
+    film.title='Карточка фильма · '+job.title;
+    film.href = '/movies/?movie=' + encodeURIComponent(job.sourceId);
     $('synopsis').append(film);
     if(job.description)$('synopsis').append(' · ' + job.description);
   }
@@ -383,8 +384,6 @@ function renderJob() {
   drawFilms(personalized ? data.sourceOrder : null);
   for (const tab of strip.children) pressed(tab,tab.dataset.id===job.id);
   alignFilms();
-  $('vertical').hidden = training;
-  $('vertical').href = '/feed/';
   $('library').hidden = training;
   $('personal').hidden = $('rerank').hidden = $('history').hidden = !personal;
   $('personal').textContent = personalized ? 'Рекомендации по сценам' : 'По вашим просмотрам';
@@ -398,7 +397,7 @@ function renderJob() {
   if (training) notice = 'Здесь показаны готовые результаты для примера. Новые файлы и действия не отправляются на сервер.';
   if (personalized) notice = data.historyCount || data.opinionCount
     ? 'Учитываем просмотры, выбор сцен и оценки фильмов. «Обновить порядок» пересчитает порядок фильмов и сцен.'
-    : 'Пока мало данных о ваших вкусах. Откройте несколько сцен или оцените фильмы в MovieLens и обновите ленту.';
+    : 'Пока мало данных о ваших вкусах. Откройте несколько сцен или оцените фильмы в каталоге и обновите ленту.';
   else if (personal) notice = data.historyCount || data.opinionCount
     ? 'Учитываем просмотры и оценки. Обновите ленту после просмотра. Порядок меняется внутри этого фильма.'
     : 'Откройте несколько сцен и обновите ленту. Сервис учитывает просмотры и выбор за последние семь дней.';
@@ -608,13 +607,11 @@ async function start(useDemo = false) {
 $('back').onclick = () => start(true);
 $('retry').onclick = () => start();
 let canSearch = false;
-$('findScenes').hidden = true;
 if (!training) request('/api/health').then(health => {
   canSearch = !!health?.sceneSearch;
-  $('findScenes').hidden = !canSearch;
   $('findMoment').hidden = !canSearch || mode !== 'editor';
 }).catch(()=>{});
-$('cinema').hidden = $('vertical').hidden = $('catalog').hidden = $('linkMovie').hidden = $('feed').hidden = training;
+$('linkMovie').hidden = $('feed').hidden = training;
 $('feed').onclick = () => { if (job) loadProject(job,mode === 'feed' ? 'editor' : 'feed'); };
 $('editor').onclick = () => { if (job) loadProject(job); };
 $('rerank').onclick = () => loadProject(job,'feed');

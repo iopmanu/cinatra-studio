@@ -2,7 +2,7 @@
 
 from urllib.parse import urlsplit
 
-from common import arguments, launch
+from common import arguments, artwork, launch
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -20,7 +20,7 @@ def local(route):
     if url.startswith(base + "/"):
         route.continue_()
         return
-    if urlsplit(url).hostname != "i.ytimg.com" or route.request.resource_type != "image":
+    if not artwork(route.request):
         errors.append("Unexpected external request")
     route.abort()
 

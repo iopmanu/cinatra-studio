@@ -4,7 +4,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
-from common import arguments, launch
+from common import arguments, artwork, launch
 
 base, out = arguments()
 matrix = '/movies/?official=1&movie=2571'
@@ -24,7 +24,7 @@ def check(browser, width):
         if request.url.startswith(base + '/'):
             return route.continue_()
         # A blocked thumbnail must not prevent searching or reading a scene title.
-        if request.resource_type != 'image' or urlsplit(request.url).hostname != 'i.ytimg.com':
+        if not artwork(request):
             errors.append(f'Unexpected {request.resource_type}: {request.url}')
         route.abort()
 
@@ -88,12 +88,12 @@ def check(browser, width):
         assert not errors, errors
 
     try:
-        page.goto(base + '/feed/')
-        cinema = page.get_by_role('link', name=re.compile('^Кино'))
-        expect(cinema).to_have_attribute('href', '/feed/cinema.html')
+        page.goto(base + '/feed/?play=1')
+        cinema = page.locator('.destinations').get_by_role('link', name='Лента')
+        expect(cinema).to_have_attribute('href', '/feed/')
         expect(cinema).to_be_in_viewport()
         cinema.click()
-        page.get_by_role('link', name='Найти фильм с официальными сценами').click()
+        page.locator('#with-scenes').click()
         ready()
         snapshot('catalog')
         find('#query').fill('Матрица')

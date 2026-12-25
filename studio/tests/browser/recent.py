@@ -3,7 +3,7 @@
 from urllib.parse import urlsplit
 import re
 
-from common import arguments, launch
+from common import arguments, artwork, launch
 from playwright.sync_api import sync_playwright, expect
 
 
@@ -23,11 +23,7 @@ def local(r):
         return
     info = urlsplit(r.request.url)
     external.append(info.netloc)
-    if (
-        info.netloc != "i.ytimg.com"
-        or r.request.resource_type != "image"
-        or not re.fullmatch(r"/vi/[A-Za-z0-9_-]{11}/(?:mq|hq)default.jpg", info.path)
-    ):
+    if not artwork(r.request):
         errors.append("Unexpected external resource")
     r.abort()
 
@@ -106,7 +102,7 @@ with sync_playwright() as p:
     assert body["scope"]["period"]["since"] == 2020 and body["page"]["total"] >= 226
     assert all(r["year"] >= 2020 for r in body["items"])
     assert body["scope"]["films"] == body["scope"]["period"]["excluded"] + body["page"]["total"]
-    expect(page.locator("#recent")).to_be_checked()
+    expect(page.locator("#recent")).to_have_value("2020")
     expect(page.locator("#recent")).to_be_enabled()
     link = page.locator("#current .primary")
     # The first eligible release can be from either directory. Check the exact
@@ -136,16 +132,16 @@ with sync_playwright() as p:
     with page.expect_response(api + "&unrated=1&since=2020") as changed:
         page.locator("#unrated").check()
     assert changed.value.ok and first_id not in shown(page)
-    expect(page.locator("#recent")).to_be_checked()
+    expect(page.locator("#recent")).to_have_value("2020")
     expect(page.locator("#recent")).to_be_enabled()
     page.route(api + "&unrated=1", lambda r: r.fulfill(status=503, json={"error": "offline"}), times=1)
     with page.expect_response(api + "&unrated=1"):
-        page.locator("#recent").click()
-    expect(page.locator("#recent")).to_be_checked()
+        page.locator("#recent").select_option("")
+    expect(page.locator("#recent")).to_have_value("2020")
     assert "since=2020" in page.url
     with page.expect_response(api + "&unrated=1"):
-        page.locator("#recent").click()
-    expect(page.locator("#recent")).not_to_be_checked()
+        page.locator("#recent").select_option("")
+    expect(page.locator("#recent")).to_have_value("")
     assert "since=" not in page.url and first_id not in shown(page)
     ctx.close()
     ctx, page = view(b)

@@ -33,7 +33,7 @@ def load_all():
         expect(items.first).to_have_attribute('aria-current', 'true')
 
 
-def load(path='/feed/'):
+def load(path='/feed/?play=1'):
     page.goto(base + path)
     load_all()
 
@@ -166,7 +166,7 @@ with sync_playwright() as p:
     hide()
     assert cards() == []
     expect(page.locator('#empty')).to_contain_text('7 дней')
-    expect(page.locator('#fallback')).to_have_attribute('href', '/feed/')
+    expect(page.locator('#fallback')).to_have_attribute('href', '/feed/?play=1')
     page.screenshot(path=out / 'feed-filtered-empty.png')
     load(url)
     expect(page.locator('#restore-empty')).to_have_text('Вернуть фильм')
@@ -196,7 +196,7 @@ with sync_playwright() as p:
     page.screenshot(path=out / 'feed-hidden-history.png')
     for width in (320, 360, 390, 560, 740, 841, 1024, 1440):
         page.set_viewport_size({'width': width, 'height': 844})
-        assert page.evaluate("""() => [document.documentElement, document.querySelector('.bar'), document.querySelector('dialog')]
+        assert page.evaluate("""() => [document.documentElement, document.querySelector('.global-row'), document.querySelector('dialog')]
             .every(el => el.scrollWidth <= el.clientWidth + 1)"""), width
     page.click('#close')
     reset()
@@ -221,7 +221,7 @@ with sync_playwright() as p:
     summary(duplicated)
     expect(page.locator('.card .studio').first).to_be_hidden()
     expect(page.locator('nav .studio')).to_be_hidden()
-    expect(page.locator('.brand')).to_have_attribute('href', '/')
+    expect(page.locator('.brand')).to_have_attribute('href', '/feed/')
     hide()
     assert cards() == [row for row in duplicated if row[0] != duplicated[0][0]]
     summary(cards())

@@ -259,6 +259,21 @@ function feed(owner,params,job=null){
     }
   },wholeFilm?'film:'+job.id:taste?[collection,taste]:collection);
 }
+// Keep artwork out of ranking, evaluation and profile storage. Supply only
+// the opaque keys needed on this page, never arbitrary third-party URLs.
+const artKeys = JSON.parse(readFileSync(new URL('./library/official/backdrops.json',import.meta.url)));
+const recentFilms = JSON.parse(readFileSync(new URL('./library/official/releases.json',import.meta.url)));
+function illustrate(item) {
+  const release=recentFilms[item.id];
+  if (release) {
+    const {backdrop,tmdbId,votes,date}=release;
+    return {...item,backdrop,release:{tmdbId,votes,date}};
+  }
+  return Object.hasOwn(artKeys,item.id)?{...item,backdrop:artKeys[item.id]}:item;
+}
+function illustrated(page) {
+  return {...page,items:page.items.map(illustrate),...(page.profile?{profile:page.profile.map(illustrate)}:{})};
+}
 async function discover(owner,params){
   const genre=cleanText(params.get('genre'),40),search=cleanText(params.get('q'),100);
   const mode=params.get('mode')??'personal',limit=Number(params.get('limit')??24),offset=Number(params.get('offset')??0);
@@ -271,11 +286,17 @@ async function discover(owner,params){
   const page=await discovery.catalog(owner,{query:official?identity.id(search):search,genre,mode,limit,offset,cardsOnly,channel:movieChannel(params),...movieYears(params),
     directory:official?installed.eligible(visibility.hidden(owner)):undefined,
     onlyClips:!official&&params.get('onlyClips')==='1'});
-  return installed.annotate(page);
+  return illustrated(installed.annotate(page));
 }
+// These public design assets are shared across views. Serve them before
+// session creation. Documents, API data and all user media stay no-store.
+const designAssets=new Map([
+  ['/onest.woff2','web/onest.woff2'],['/mark.svg','web/mark.svg'],
+  ['/tmdb.svg','web/tmdb.svg'],['/movies/posters.svg','movies/posters.svg']
+]);
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.jpg':'image/jpeg',
   '.srt':'application/x-subrip; charset=utf-8','.vtt':'text/vtt; charset=utf-8','.csv':'text/csv; charset=utf-8','.mp4':'video/mp4','.gif':'image/gif','.zip':'application/zip','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp'};
-function sendFile(req,res,path){
+function sendFile(req,res,path,staticAsset=false){
   ensure(existsSync(path)&&statSync(path).isFile(),404,'Нет файла.');
   const size=statSync(path).size;
   let start=0,end=size-1;
@@ -287,6 +308,7 @@ function sendFile(req,res,path){
     ensure(start<=end,416,'Диапазон за пределами файла.');
     headers['content-range']='bytes '+start+'-'+end+'/'+size;
   }
+  if(staticAsset)headers['cache-control']='private, max-age=86400';
   headers['content-length']=end-start+1;
   res.writeHead(req.headers.range?206:200,headers);
   if(req.method==='HEAD')return res.end();
@@ -332,7 +354,13 @@ const server=createServer(async(req,res)=>{
     res.setHeader('cache-control','private, no-store');
     res.setHeader('x-content-type-options','nosniff');
     res.setHeader('referrer-policy','no-referrer');
-    res.setHeader('content-security-policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:"+(route.startsWith('/movies/')||route==='/feed/cinema.html'?' https://i.ytimg.com':'')+"; media-src 'self' blob:; object-src 'none'; base-uri 'none'");
+    // The feed is the entry point for both publisher links and local clips.
+    // Keep old player deep links, including movie, episode and taste filters.
+    const overview=(route==='/feed/'||route==='/feed/index.html') &&
+      !['job','collection','taste','play'].some(key=>url.searchParams.has(key));
+    const artwork=overview||route==='/feed/cinema.html'||route.startsWith('/movies/');
+    const images=artwork?' https://i.ytimg.com https://image.tmdb.org':route==='/find.html'?' https://image.tmdb.org':'';
+    res.setHeader('content-security-policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:"+images+"; media-src 'self' blob:; object-src 'none'; base-uri 'none'");
     const method=req.method, read=method==='GET'||method==='HEAD';
     if(!read)ensure(req.headers['sec-fetch-site']!=='cross-site',403,'Недопустимый источник.');
     if(read && route==='/api/live')return reply({status:'ok'});
@@ -345,7 +373,17 @@ const server=createServer(async(req,res)=>{
         sceneSearch:!!find&&encoder.configured,similarScenes:!!find,searchWorker:encoder.status(),
         orderPreview:!!previewOrder&&orderPreview===true,transport:client.state()},ready?200:503);
     }
+    if(read&&designAssets.has(route))return sendFile(req,res,join(base,designAssets.get(route)),true);
     const owner=session(req,res);
+    if(route==='/api/search/titles'&&method==='POST'){
+      const body=await json(req,1024);
+      ensure(typeof body?.query==='string'&&body.query.length<=100&&Object.keys(body).length===1,
+        400,'Укажите название фильма до 100 символов.');
+      const filters=new URLSearchParams({q:body.query,limit:4,view:'cards'});
+      const {items,total}=await discover(owner,filters);
+      return reply({total,items:items.map(({id,title,ruTitle,year,backdrop,officialCount,genres})=>
+        ({id,title,ruTitle,year,backdrop,officialCount,genres}))});
+    }
     if(route==='/api/search/directory'&&method==='POST')return reply(await directory.find(owner,await json(req,2048)));
     if(route==='/api/search'&&method==='POST')return reply(await search.find(owner,await json(req,2048)));
     if(route==='/api/movies'&&read)return reply(await discover(owner,url.searchParams));
@@ -372,7 +410,7 @@ const server=createServer(async(req,res)=>{
         if(publicTitles[id]&&releases.get(id).length&&!visibility.excludedIds(owner).includes(id))
           return reply({items:[{id:ids[0],title:publicTitles[id],genres:[],onlyPublisher:true}]});
       }
-      return reply({items});
+      return reply(illustrated({items}));
     }
     if(route==='/api/movies/similar' && read){
       const id=url.searchParams.get('id');
@@ -382,7 +420,7 @@ const server=createServer(async(req,res)=>{
       const {items}=await client.movies({similarTo:id,limit:10,...(blockedIds.length?{blockedIds}:{})});
       const current=new Set(visibility.excludedIds(owner));
       ensure(items.every(m=>!current.has(identity.id(m.id))),409,'Список изменился. Откройте фильм заново.');
-      return reply({items});
+      return reply(illustrated({items}));
     }
     if(route==='/api/movies/signals'&&method==='POST'){
       const {id,weight}=await json(req);
@@ -416,7 +454,10 @@ const server=createServer(async(req,res)=>{
       return reply(await favorites(owner,(await json(req,512))?.ids,route.endsWith('/preview')));
     }
     if(route==='/api/feed/cinema'&&read){
-      const loadPage=()=>cinema.page(owner,url.searchParams,method==='GET');
+      const loadPage=async()=>{
+        const page=await cinema.page(owner,url.searchParams,method==='GET');
+        return url.searchParams.get('surface')==='feed'?page:illustrated(page);
+      };
       try{return reply(await loadPage())}
       catch(error){if(error.status!==409)throw error;return reply(await loadPage())}
     }
@@ -565,7 +606,7 @@ const server=createServer(async(req,res)=>{
     }
     if(read && /^\/(?:(?:feed|movies)\/)?(?:[\w-]+\.(?:js|css|html|svg|webp|woff2))?$/.test(route)){
       const root=route.startsWith('/feed/')?'feed':route.startsWith('/movies/')?'movies':'web';
-      return sendFile(req,res,join(base,root,route.split('/').at(-1)||'index.html'));
+      return sendFile(req,res,join(base,root,overview?'cinema.html':route.split('/').at(-1)||'index.html'));
     }
     ensure(false,404,'Страница не найдена.');
   }catch(e){

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import random
 import sys
 from http.client import HTTPConnection
 from pathlib import Path
@@ -11,16 +12,25 @@ from columns import ask
 from inventory_perf import load_batch, make_cases
 
 
-def cases_for(catalog, sources):
+def cases_for(catalog, sources, history=None):
     seed = 320410
     pool = make_cases(catalog, sources, seed)
     inventory = {r["movieId"] for r in json.loads(sources.read_text())}
+    generator = random.Random(seed + 1)
     cases = []
     for _, body in pool["directory"]:
         d = json.loads(body)
         d["limit"] = 9
         d["offset"] = 0
-        if len(d["signals"]) < 2:
+        if history:
+            # Force signed profiles of fixed length and sample only within
+            # the linked inventory. Keep the original hidden IDs and dates.
+            keys = sorted(inventory.difference(d["blockedIds"]), key=int)
+            d["signals"] = [
+                {"id": key, "weight": -1 if j % 4 == 3 else 1}
+                for j, key in enumerate(generator.sample(keys, history))
+            ]
+        elif len(d["signals"]) < 2:
             d["signals"] = [{"id": "356", "weight": 1}, {"id": "2571", "weight": 1}]
         d["mode"] = "personal"
         d["blockedIds"] = sorted(
@@ -30,9 +40,9 @@ def cases_for(catalog, sources):
     return seed, pool, inventory, cases
 
 
-def trace(catalog, sources, port):
+def trace(catalog, sources, port, history=None):
     """Use a single warmed JVM for a separate allocation profile without A/B traffic."""
-    seed, _, _, cases = cases_for(catalog, sources)
+    seed, _, _, cases = cases_for(catalog, sources, history)
     connection = HTTPConnection("127.0.0.1", port, timeout=30)
     try:
         answers = [ask(connection, case)[1] for case in cases]
@@ -44,8 +54,8 @@ def trace(catalog, sources, port):
     return dict(seed=seed, requests=len(cases) + 3456, batches=batches)
 
 
-def run(catalog, sources, ports, clients, cycles, size, same):
-    seed, pool, inventory, cases = cases_for(catalog, sources)
+def run(catalog, sources, ports, clients, cycles, size, same, history=None, policy=False):
+    seed, pool, inventory, cases = cases_for(catalog, sources, history)
     # A single reference or an unrestricted request must retain its full response.
     # At most four surviving candidates cannot trigger the new fusion policy.
     tiny = []
@@ -60,7 +70,29 @@ def run(catalog, sources, ports, clients, cycles, size, same):
         for name, unchanged in [("global", pool["deep"]), ("single", pool["reference"]), ("tiny", tiny)]:
             for case in unchanged:
                 a, b = (ask(c, case)[1] for c in connections)
-                if a != b:
+                if policy:
+                    # A new candidate source may legitimately reorder these surfaces.
+                    # The set available to the request must stay the same size.
+                    q = json.loads(case[1])
+                    if (a["total"], a["catalogSize"]) != (b["total"], b["catalogSize"]):
+                        raise ValueError(("Inventory changed", name))
+                    for page in (a, b):
+                        ids = {m["id"] for m in page["items"]}
+                        expected_size = min(q["limit"], max(0, page["total"] - q.get("offset", 0)))
+                        if (
+                            len(ids) != len(page["items"])
+                            or len(ids) != expected_size
+                            or ("eligibleIds" in q and not ids <= set(q["eligibleIds"]))
+                            or ids.intersection(q.get("blockedIds", []))
+                        ):
+                            raise ValueError(("Eligibility changed", name))
+                        if any(
+                            not q.get("since", 0) <= m["year"] <= q.get("until", 9999)
+                            for m in page["items"]
+                            if "since" in q
+                        ):
+                            raise ValueError(("Date changed", name))
+                elif a != b:
                     raise ValueError(("Unexpected difference", name))
             verified[name] = len(unchanged)
         for conn in connections:
@@ -119,6 +151,8 @@ def run(catalog, sources, ports, clients, cycles, size, same):
             )
     return dict(
         seed=seed,
+        **({"history": history} if history else {}),
+        **({"validation": "page bounds, inventory, exclusions and dates"} if policy else {}),
         checked=verified,
         cases=len(cases),
         reordered=different,
@@ -137,19 +171,27 @@ if __name__ == "__main__":
         type=Path,
         default=Path(__file__).resolve().parents[1] / "library/official-scenes.json",
     )
+    cli.add_argument("--history", type=int, choices=(5, 10, 20), help="Use fixed-length signed profiles")
     cli.add_argument("--clients", nargs="+", type=int, choices=(4, 12, 24, 36), default=[4, 24])
     cli.add_argument(
         "--same", action="store_true", help="Require identical results across both variants"
     )
+    cli.add_argument("--policy", action="store_true", help="Compare policies changing all surfaces")
     cli.add_argument("--cycles", type=int, choices=range(1, 7), default=3)
     cli.add_argument("--size", type=int, choices=(288, 1152, 2304), default=1152)
     params = cli.parse_args()
+    if params.policy and (params.same or params.trace):
+        cli.error("Compare two policies with --policy alone")
     if any(not 8900 < p < 8980 for p in params.ports):
         cli.error("Use isolated loopback services on ports 8901 to 8979")
     if params.trace:
         if len(params.ports) != 1 or params.same:
             cli.error("Use exactly one port for --trace")
-        print(json.dumps(trace(params.catalog, params.directory, params.ports[0]), indent=2))
+        print(
+            json.dumps(
+                trace(params.catalog, params.directory, params.ports[0], params.history), indent=2
+            )
+        )
         sys.exit(0)
     if len(params.ports) != 2 or params.ports[0] == params.ports[1]:
         cli.error("Provide two separate loopback test services")
@@ -163,6 +205,8 @@ if __name__ == "__main__":
                 params.cycles,
                 params.size,
                 params.same,
+                params.history,
+                params.policy,
             ),
             indent=2,
         )

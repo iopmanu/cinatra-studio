@@ -2,7 +2,7 @@
 
 from urllib.parse import parse_qs, urlsplit
 
-from common import arguments, launch
+from common import arguments, artwork, launch
 from playwright.sync_api import expect, sync_playwright
 
 base, out = arguments()
@@ -18,7 +18,7 @@ def local(request):
         request.continue_()
     else:
         offsite.append(urlsplit(request.request.url).netloc)
-        if offsite[-1] != "i.ytimg.com" or request.request.resource_type != "image":
+        if not artwork(request.request):
             errors.append("Unexpected external resource")
         request.abort()
 
@@ -56,8 +56,10 @@ with sync_playwright() as p:
     page.goto(base + "/feed/cinema.html")
     # The previous page can finish navigation before the deferred search
     # script has sent its first query. Check the actual initial response.
+    page.locator("#findScenes").click()
+    expect(page.locator("#all")).to_have_attribute("aria-pressed", "true")
     with page.expect_response(route) as initial:
-        page.locator(".search").click()
+        page.locator("#cinema").click()
     assert initial.value.ok
     ready(page)
     expect(page.locator("#cinema")).to_have_attribute("aria-pressed", "true")

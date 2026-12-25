@@ -2,7 +2,7 @@
 
 from urllib.parse import urlencode, urlsplit
 
-from common import arguments, launch
+from common import arguments, artwork, launch
 from playwright.sync_api import expect, sync_playwright
 
 base, out = arguments()
@@ -18,7 +18,7 @@ path = f"/movies/?official=1&movie={film}&scene={ref}"
 def local(route):
     if route.request.url.startswith(base + "/"):
         return route.continue_()
-    if urlsplit(route.request.url).hostname != "i.ytimg.com" or route.request.resource_type != "image":
+    if not artwork(route.request):
         errors.append("Unexpected external request")
     route.abort()
 
@@ -60,7 +60,7 @@ with sync_playwright() as p:
             page.screenshot(path=out / f"breakdown-{width}.png", animations="disabled")
     page.set_viewport_size({"width": 390, "height": 844})
     if values[0] == 9741:
-        page.check("#recent")
+        page.select_option("#recent", "2020")
         expect(page.locator("#status")).to_contain_text("нет фильмов со ссылками с 2020 года")
         expect(page.locator("#extra a")).to_be_visible()
     page.goto(base + "/find.html?scope=cinema#" + urlencode({"q": phrase}))

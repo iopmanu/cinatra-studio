@@ -1,0 +1,6 @@
+# Requires a catalog built by offline-processing/catalog/release_catalog.py.
+# The existing catalog bind already contains the validated prior.
+services:
+  ranker:
+    environment:
+      CINATRA_RELEASE_PRIOR: /catalog/release-prior.tsv

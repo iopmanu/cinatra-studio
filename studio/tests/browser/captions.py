@@ -2,7 +2,7 @@
 
 from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
-from common import arguments, launch
+from common import arguments, artwork, launch
 
 base, out = arguments()
 if urlsplit(base).port in (None, 3000):
@@ -18,7 +18,7 @@ def check(browser, width):
     def route(r):
         if r.request.url.startswith(base + "/"):
             return r.continue_()
-        if r.request.resource_type != "image" or urlsplit(r.request.url).hostname != "i.ytimg.com":
+        if not artwork(r.request):
             errors.append(r.request.resource_type)
         r.abort()
 
@@ -74,7 +74,9 @@ def check(browser, width):
             page.keyboard.press("Enter")
             expect(toggle).to_be_focused()
         expect(link).to_have_attribute("href", watch(values[0]))
-        expect(page.locator(".poster .credit")).to_have_text(name(values[0]))
+        expect(page.locator("#current .credit")).to_contain_text(name(values[0]))
+        minutes, seconds = divmod(values[0]["seconds"], 60)
+        expect(page.locator("#current .runtime")).to_have_text(f"{minutes}:{seconds:02}")
         count = page.locator(".scene-tabs button").count()
         assert count == len(values)
         for i, row in enumerate(values):

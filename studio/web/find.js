@@ -1,4 +1,6 @@
 import {releaseLink,siteName} from './release.js';
+import {decorate,filmArtwork} from '/movies/covers.js';
+import {categories} from './genres.js';
 const $ = id => document.getElementById(id);
 const dialog = document.querySelector('dialog');
 const video = dialog.querySelector('video');
@@ -67,6 +69,7 @@ function result(item) {
 }
 function similar(item) {
   if (dialog.open) dialog.close();
+  if(scope==='all')setScope('local');
   const like = {jobId:item.jobId, id:item.id};
   history.replaceState(null,'','/find.html?'+new URLSearchParams({like:item.jobId,clip:item.id}));
   run({like}, item.jobTitle);
@@ -74,6 +77,7 @@ function similar(item) {
 }
 const examples = {
   local: prompts.map(p=>p.textContent),
+  all: ['Дюна','Матрица','Гонка в городе','Полёт дракона','Интерстеллар'],
   cinema: ['Матрица','Красная таблетка','Космический сигнал','Интерстеллар','Полёт дракона'],
 };
 let scope = 'local', nextPage, reference;
@@ -81,9 +85,25 @@ function changeScope(key, reuse = true, initial, seed) {
   if (dialog.open) dialog.close();
   const sample = examples[scope].includes(input.value);
   const value = initial || (reuse && !sample && input.value.trim().length >= 2 ? input.value : examples[key][0]);
-  scope = key;
+  setScope(key);
+  if(key==='all')return everything(reuse&&input.value.trim().length>=2?input.value.trim():'');
+  if (seed) {
+    input.value='';
+    previous=examples.cinema[0];
+    return directory('', null, seed);
+  }
+  byText(value);
+}
+function setScope(key) {
+  active?.abort();
+  active=null;
+  scope=key;
+  reference=undefined;
+  $('sceneResults').hidden=key==='all';
+  $('everything').hidden=key!=='all';
+  $('prompts').hidden=false;
   const isCinema = key === 'cinema';
-  for (const name of ['cinema','local']) $(name).setAttribute('aria-pressed',String(name === scope));
+  for (const name of ['all','cinema','local']) $(name).setAttribute('aria-pressed',String(name === scope));
   $('results').hidden = $('note').hidden = isCinema;
   $('directory').hidden = $('rules').hidden = $('publicNote').hidden = !isCinema;
   $('moreScenes').hidden = true;
@@ -91,12 +111,6 @@ function changeScope(key, reuse = true, initial, seed) {
   input.placeholder = isCinema ? 'Название фильма или сцены' : 'Что происходит в кадре?';
   prompts.forEach((btn,i) => { btn.textContent=examples[key][i]; });
   $('prompts').scrollLeft = 0;
-  if (seed) {
-    input.value='';
-    previous=examples.cinema[0];
-    return directory('', null, seed);
-  }
-  byText(value);
 }
 function textElement(tag,style,value) {
   const el=document.createElement(tag);
@@ -220,7 +234,10 @@ function clearAnchor() {
   $('anchor').removeAttribute('href');
   $('referenceTitle').textContent='';
 }
+$('all').onclick=() => changeScope('all');
 $('local').onclick=() => changeScope('local');
+$('viewReleases').onclick=()=>changeScope('cinema',false,previous);
+$('viewFrames').onclick=()=>changeScope('local',false,previous);
 $('cinema').onclick=() => changeScope('cinema');
 $('literal').onchange=() => byText(input.value.trim().length>=2?input.value:previous);
 $('moreScenes').onclick=() => { if(nextPage&&!active) directory(previous,nextPage,reference); };
@@ -233,12 +250,74 @@ function byText(value) {
   $('title').textContent='Поиск сцен';
   $('prompts').hidden=false;
   input.value = previous = query;
+  if (scope === 'all') return everything(query);
   if (scope === 'cinema') {
     history.replaceState(null,'','/find.html?scope=cinema');
     return directory(query);
   }
   history.replaceState(null,'','/find.html');
   run({query,episodes});
+}
+function titleCard(movie) {
+  const link=document.createElement('a');
+  link.href='/movies/?'+new URLSearchParams({movie:movie.id});
+  link.className='title-card';
+  const frame=textElement('span','image','');
+  decorate(frame,movie);
+  filmArtwork(frame,movie);
+  const genre=movie.genres.map(key=>categories[key]).find(Boolean);
+  const meta=[movie.year,genre,movie.officialCount?'Сцен у издателя · '+movie.officialCount:''].filter(Boolean);
+  link.append(frame,textElement('strong','',movie.ruTitle||movie.title),textElement('small','',meta.join(' · ')));
+  return link;
+}
+
+// Each source paints as soon as it is ready. A slow or unavailable encoder
+// must never block a title lookup. A stale query cannot overwrite the next.
+async function everything(query){
+  active?.abort();
+  const controller=active=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),20000);
+  history.replaceState(null,'','/find.html?scope=all');
+  input.placeholder='Название фильма или описание сцены';
+  input.value=previous=query;
+  $('title').textContent='Поиск';
+  $('titles').querySelector('h2').textContent=query?'Фильмы':'Фильмы для вас';
+  $('fullCatalog').href='/movies/'+(query&&query.length<=90?'?'+new URLSearchParams({q:query}):'');
+  for(const chip of prompts)chip.setAttribute('aria-pressed',String(chip.textContent===query));
+  retry=()=>everything(query);
+  async function fill(section,endpoint,body,render,empty){
+    const root=$(section),status=root.querySelector('p'),grid=root.querySelector('.hits');
+    grid.replaceChildren();
+    status.textContent='Ищем…';
+    grid.setAttribute('aria-busy','true');
+    try {
+      const response=await fetch('/api/search'+(endpoint?'/'+endpoint:''),{
+        method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},
+        signal:controller.signal,body:JSON.stringify(body)
+      });
+      if(!response.ok)throw Error('offline');
+      const data=await response.json();
+      if(active!==controller)return;
+      const rows=data.items.slice(0,4);
+      grid.replaceChildren(...rows.map(render));
+      status.textContent=rows.length?'':empty;
+    } catch {
+      if(active===controller)status.textContent='Раздел временно недоступен. Повторите поиск.';
+    } finally {
+      if(active===controller)grid.setAttribute('aria-busy','false');
+    }
+  }
+  $('titles').hidden=query.length>100;
+  $('publishers').hidden=$('playable').hidden=!query;
+  const parts=[];
+  if(!$('titles').hidden)parts.push(fill('titles','titles',{query},titleCard,'Нет фильмов с таким названием.'));
+  if(query)parts.push(
+    fill('publishers','directory',{query,distinct:true,literalOnly:false,limit:4},release,'Сцен у издателей не найдено.'),
+    fill('playable','',{query,episodes:false},result,'Нет доступных клипов.')
+  );
+  await Promise.all(parts);
+  clearTimeout(timeout);
+  if(active===controller)active=null;
 }
 async function run(body, title) {
   const visual = !!body.like;
@@ -301,7 +380,10 @@ else if (params.get('scope') === 'cinema') {
   const q = new URLSearchParams(location.hash.slice(1)).get('q')?.trim() || '';
   changeScope('cinema', false, q.length>=2 && q.length<=90 && /[\p{L}\p{N}]/u.test(q) ? q : '',params.get('reference'));
 }
-else byText(defaultQuery);
+else if(params.get('scope')==='all'){
+  changeScope('all',false);
+  input.focus({preventScroll:true});
+} else byText(defaultQuery);
 let pendingRefresh=false;
 const changes=typeof BroadcastChannel==='function'?new BroadcastChannel('cinatra:feed:change'):null;
 changes?.addEventListener('message', () => {

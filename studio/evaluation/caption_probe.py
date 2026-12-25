@@ -154,16 +154,20 @@ def evaluate(groups, index, port):
     return result
 
 
-def run(port=None):
+def run(port=None, releases=False):
     def read(file):
         return json.loads((ROOT / file).read_text(encoding="utf-8"))
 
     index = read("official/descriptions.json")
     original = {r["movieId"] for r in read("official/evidence.json")}
     groups = {"initial": defaultdict(list), "additional": defaultdict(list)}
+    recent = set(read("official/releases.json")) if releases else set()
+    if recent:
+        groups["recent"] = defaultdict(list)
     for row in read("official-scenes.json"):
         film = row["movieId"]
-        groups["initial" if film in original else "additional"][film].append(row["videoId"])
+        bucket = "recent" if film in recent else "initial" if film in original else "additional"
+        groups[bucket][film].append(row["videoId"])
     return {source: evaluate(subset, index, port) for source, subset in groups.items()}
 
 
@@ -172,4 +176,5 @@ if __name__ == "__main__":
     parser.add_argument(
         "--port", type=int, help="Also compare scores with this local /v2/search service"
     )
+    parser.add_argument("--releases", action="store_true", help="Separate the latest release supplement")
     print(json.dumps(run(**vars(parser.parse_args())), indent=2))

@@ -3,12 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0e1012">
-  <link rel="icon" href="data:,">
+  <meta name="theme-color" content="#080808">
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="preload" as="font" type="font/woff2" href="/onest.woff2" crossorigin>
+  <script defer src="/shell.js"></script>
   <title>Фильмы · CINATRA</title>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="/feed/taste.css">
   <script type="module" src="./app.js"></script>
+  <link rel="stylesheet" href="/shell.css">
+  <link rel="modulepreload" href="/release.js">
+  <link rel="modulepreload" href="/movies/covers.js">
+  <link rel="modulepreload" href="/feed/taste.js">
+  <link rel="modulepreload" href="/genres.js">
 </head>
 <body>
   <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -29,19 +36,14 @@
     <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 1 1 16 0"/></symbol>
     <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 9a9 9 0 1 1 1 8M3 3v6h6"/></symbol>
   </svg>
-  <header>
-    <div class="wrap nav">
-      <a class="brand" href="/movies/" aria-label="CINATRA, каталог фильмов"><i></i>CINATRA</a>
-      <nav aria-label="Разделы">
-        <a href="/movies/" aria-current="page">Фильмы</a>
-        <a href="/feed/">Лента</a>
-        <a href="/feed/cinema.html" title="Сцены из кино">Кино</a>
-        <a href="/">Студия</a>
-      </nav>
+  <header class="global" data-view="movies"></header>
+  <main class="wrap">
+    <div class="catalog-tools">
+      <h1 id="title">Фильмы</h1>
       <div class="search">
         <form role="search" id="searchForm">
-          <svg aria-hidden="true"><use href="#i-search"/></svg>
-          <input type="search" id="query" role="combobox" aria-label="Поиск фильмов по названию" aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false" autocomplete="off" placeholder="Фильм на русском или английском" maxlength="90">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M6 12h12m-8 6h4"/></svg>
+          <input type="search" id="query" role="combobox" aria-label="Поиск фильмов по названию" aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false" autocomplete="off" placeholder="Название фильма или год" maxlength="90">
           <button type="button" id="clearQuery" class="icon" aria-label="Очистить поиск" hidden><svg aria-hidden="true"><use href="#i-close"/></svg></button>
         </form>
         <div role="listbox" id="suggestions" aria-label="Варианты названий" hidden></div>
@@ -59,57 +61,60 @@
         </button>
       </div>
     </div>
-  </header>
-  <main class="wrap">
-    <section id="feature" hidden aria-label="Коллекция с клипами">
-      <div id="showcase"></div>
-      <div id="previews" role="group" aria-label="Другие фильмы с клипами"></div>
-    </section>
     <section id="catalog" aria-labelledby="title">
       <div class="heading">
-        <h1 id="title">Что посмотреть</h1>
         <div class="formats" role="group" aria-label="Где доступны сцены">
-          <button class="action" id="allFilms" aria-pressed="true" aria-controls="results" title="Весь каталог MovieLens">Все фильмы<span id="allTotal"></span></button>
+          <button class="action" id="allFilms" aria-pressed="true" aria-controls="results" title="Весь каталог">Все фильмы<span id="allTotal"></span></button>
           <button class="action" id="onlyClips" aria-pressed="false" aria-controls="results" title="Фильмы с клипами в плеере CINATRA">
             <svg aria-hidden="true"><use href="#i-play"/></svg>В плеере<span id="clipsTotal"></span>
           </button>
           <button hidden class="action" id="official" aria-pressed="false" aria-controls="results" title="Сцены на YouTube и Rotten Tomatoes">
-            <svg aria-hidden="true"><use href="#i-external"/></svg>По ссылке<span id="officialTotal"></span>
+            <svg aria-hidden="true"><use href="#i-external"/></svg>У издателей<span id="officialTotal"></span>
           </button>
         </div>
+        <div class="mode-tools">
         <div id="mode" role="group" aria-label="Учитывать ли оценки">
           <button id="personal" aria-pressed="true"><svg aria-hidden="true"><use href="#i-spark"/></svg>Для меня</button>
           <button id="plain" aria-pressed="false">Без истории</button>
         </div>
+        <button class="action" id="choose-taste" aria-haspopup="dialog" aria-controls="taste-dialog">
+          <svg aria-hidden="true"><use href="#i-heart"/></svg>Мой вкус
+        </button>
+        </div>
       </div>
-      <div id="taste" hidden></div>
+      <div class="catalog-insights">
       <div class="context">
         <p id="explain"></p>
         <a id="findScene" hidden class="action" href="/find.html?scope=cinema">
           <svg aria-hidden="true"><use href="#i-search"/></svg><span>Найти сцену</span>
         </a>
-        <button class="action" id="choose-taste" aria-haspopup="dialog" aria-controls="taste-dialog">
-          <svg aria-hidden="true"><use href="#i-heart"/></svg>Мой вкус
-        </button>
         <button class="action" id="extension" aria-haspopup="dialog" aria-controls="channelDialog" hidden>
           Ещё по вкусу · <b id="extensionTotal"></b><svg aria-hidden="true"><use href="#i-right"/></svg>
         </button>
-        <a class="text" id="orderPreview" href="./order.html" hidden>Сравнить модели <svg aria-hidden="true"><use href="#i-right"/></svg></a>
-        <button class="text" id="compare" aria-haspopup="dialog" hidden>Сравнить списки <svg aria-hidden="true"><use href="#i-right"/></svg></button>
       </div>
       <details id="retrieval" hidden>
         <summary><svg aria-hidden="true"><use href="#i-spark"/></svg>Как подобраны фильмы <svg aria-hidden="true"><use href="#i-down"/></svg></summary>
         <div class="retrieval-body">
+          <div id="taste" hidden></div>
+          <div class="method-links">
+        <a class="text" id="orderPreview" href="./order.html" hidden>Сравнить модели <svg aria-hidden="true"><use href="#i-right"/></svg></a>
+        <button class="text" id="compare" aria-haspopup="dialog" hidden>Сравнить списки <svg aria-hidden="true"><use href="#i-right"/></svg></button>
+          </div>
           <ol id="steps" aria-label="Этапы отбора"></ol>
           <div id="channels" role="group" aria-label="Открыть фильмы по источнику"></div>
           <p id="videoStats"></p>
         </div>
       </details>
+      </div>
       <div class="facets">
         <label id="period" class="options">
           <span>Все годы</span><svg aria-hidden="true"><use href="#i-down"/></svg>
           <select id="years" aria-label="Год выхода" aria-controls="results">
             <option value="">Все годы</option>
+            <option value="2024:">С 2024 года</option>
+            <option value="2026:2026">2026</option>
+            <option value="2025:2025">2025</option>
+            <option value="2024:2024">2024</option>
             <option value="2020:">С 2020 года</option>
             <option value="2023:2023">2023</option>
             <option value="2022:2022">2022</option>
@@ -133,6 +138,7 @@
       </div>
       <div id="loading" role="status"><span></span>Загружаем фильмы…</div>
       <p class="sr" id="live" aria-live="polite"></p>
+      <div id="clipShelf"></div>
       <div id="results"></div>
       <div id="empty" class="empty" hidden>
         <h2 id="noTitles">Ничего не найдено</h2>
@@ -143,9 +149,20 @@
       </div>
       <button id="more" hidden class="action">Показать ещё <svg aria-hidden="true"><use href="#i-down"/></svg></button>
     </section>
+    <div id="playerShelf">
+    <section id="feature" hidden aria-label="Коллекция с клипами">
+      <div id="showcase"></div>
+      <div id="previews" role="group" aria-label="Другие фильмы с клипами"></div>
+    </section>
+    </div>
+    <aside class="credits" aria-label="Источники обложек">
+      <a href="https://www.themoviedb.org/" rel="noreferrer noopener" target="_blank"><img src="/tmdb.svg" alt="TMDB" width="96" height="13" loading="lazy"></a>
+      <p>Обложки фильмов предоставлены TMDB. Превью сцен доступны на YouTube.<br>
+        <span lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</span></p>
+    </aside>
   </main>
   <footer class="wrap">
-    <p>Данные о фильмах и оценках — MovieLens, GroupLens Research. В расширенной версии часть пропущенных жанров дополнена по Wikidata. Декоративные обложки созданы для каталога CINATRA.</p>
+    <p>Данные о фильмах и оценках — MovieLens, GroupLens Research. В расширенной версии часть пропущенных жанров дополнена по Wikidata. Если обложка недоступна, показываем иллюстрацию.</p>
     <a href="/">Перейти в студию <svg aria-hidden="true"><use href="#i-right"/></svg></a>
   </footer>
   <dialog id="channelDialog" aria-labelledby="channelTitle" aria-describedby="channelHint">

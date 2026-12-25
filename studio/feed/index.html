@@ -3,14 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#101113">
+  <meta name="theme-color" content="#080808">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="x-dns-prefetch-control" content="off">
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="preload" as="font" type="font/woff2" href="/onest.woff2" crossorigin>
+  <script defer src="/shell.js"></script>
   <title>CINATRA · Лента сцен</title>
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./taste.css">
   <script src="./app.js" type="module"></script>
+  <link rel="stylesheet" href="/shell.css">
+  <link rel="modulepreload" href="/genres.js">
+  <link rel="modulepreload" href="/movies/covers.js">
+  <link rel="modulepreload" href="/feed/movie-activity.js">
+  <link rel="modulepreload" href="/feed/engagement.js">
+  <link rel="modulepreload" href="/feed/delivery.js">
+  <link rel="modulepreload" href="/feed/media.js">
+  <link rel="modulepreload" href="/feed/taste.js">
+  <link rel="modulepreload" href="/feed/movie-suggestions.js">
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -19,14 +30,10 @@
     <symbol id="spark" viewBox="0 0 24 24"><path d="m10 4 2 6 6 2-6 2-2 6-2-6-6-2 6-2Zm9-2v5m-2.5-2.5h5M19 17v4m-2-2h4"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
   </svg>
-  <header>
-    <div class="bar">
-      <a class="brand" href="/" aria-label="CINATRA, в студию"><i></i><span>CINATRA</span></a>
-      <div class="tabs" role="navigation" aria-label="Режим просмотра">
-        <a href="/movies/"><svg><use href="#film"/></svg>Каталог</a>
-        <a href="/feed/" aria-current="page"><svg><use href="#spark"/></svg>Лента</a>
-        <a class="official-nav" href="/feed/cinema.html" title="Персональная подборка с официальными сценами" aria-label="Кино · Фильмы со сценами">Кино<span><svg aria-hidden="true" style="transform:rotate(-45deg)"><use href="#arrow"/></svg></span></a>
-      </div>
+  <header class="global" data-view="feed"></header>
+  <div class="player-bar">
+    <a class="to-overview" href="/feed/"><svg aria-hidden="true"><use href="#arrow"/></svg>Для вас</a>
+    <strong>В плеере</strong>
       <div class="feed-info">
         <span class="feed-size" hidden></span>
         <div id="pagination" hidden>
@@ -48,8 +55,7 @@
           <span>Обновить<span> ленту</span></span>
         </button>
       </div>
-    </div>
-  </header>
+  </div>
   <main id="feed" aria-label="Лента сцен" tabindex="0" aria-busy="true"></main>
   <section id="empty" role="status">
     <span class="spin"></span>
@@ -60,7 +66,7 @@
       <button id="retry">Повторить</button>
       <a id="fallback" href="/movies/">В каталог</a>
     </div>
-    <a id="empty-taste" href="/feed/" hidden>Вернуться к обычной ленте</a>
+    <a id="empty-taste" href="/feed/?play=1" hidden>Вернуться к обычной ленте</a>
     <button id="empty-funnel" class="open-funnel" aria-haspopup="dialog" hidden>Как выбрали клипы</button>
   </section>
   <nav aria-label="Перелистывание сцен" hidden>
@@ -124,7 +130,7 @@
           <div class="links">
             <a class="studio" href="/"><svg><use href="#studio"/></svg>В студию</a>
             <a class="popular similar" href="/find.html" title="Похожие кадры из других фильмов">Похожие сцены</a>
-            <a class="scope" href="/feed/"><span></span><svg><use href="#arrow"/></svg></a>
+            <a class="scope" href="/feed/?play=1"><span></span><svg><use href="#arrow"/></svg></a>
           </div>
         </section>
         <p class="credit" hidden></p>
@@ -158,7 +164,7 @@
       </button>
     </div>
     <p class="stats-period">За 7 дней · Только в этом браузере</p>
-    <p id="stats-scope" hidden>Здесь учитываются только показы в <a href="/feed/"><u>общей ленте</u></a>. Просмотры на странице фильма в эту сводку не входят.</p>
+    <p id="stats-scope" hidden>Здесь учитываются только показы в <a href="/feed/?play=1"><u>ленте плеера</u></a>. Просмотры на странице фильма в эту сводку не входят.</p>
     <p id="stats-status" role="status"></p>
     <div id="stats-content" hidden>
       <div class="stats-primary">

@@ -2,7 +2,7 @@
 
 from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
-from common import arguments, launch
+from common import arguments, artwork, launch
 
 base, out = arguments()
 if urlsplit(base).port in (None, 3000):
@@ -22,7 +22,7 @@ def exercise(browser, width):
     def block(r):
         if r.request.url.startswith(base + "/"):
             return r.continue_()
-        if r.request.resource_type != "image" or urlsplit(r.request.url).hostname != "i.ytimg.com":
+        if not artwork(r.request):
             errors.append("unexpected outbound request")
         r.abort()
 
@@ -77,11 +77,15 @@ def exercise(browser, width):
     expect(page.locator("#ordered-insight")).to_contain_text("1 из 1")
     page.locator("#activity summary").click()
     expect(page.locator("#activity details")).to_contain_text("не подтверждает просмотр")
-    assert page.evaluate("""()=>['html','#activity','dl','#coverage'].every(s=>{
+    assert page.evaluate("""()=>['html','#activity','#activity dl','#accounting','#coverage'].every(s=>{
       const el=document.querySelector(s);return el.scrollWidth<=el.clientWidth+1})""")
     page.screenshot(path=out / f"activity-{width}.png")
     page.keyboard.press("Escape")
     expect(page.locator("#activity-open")).to_be_focused()
+    page.locator("#exclusions summary").click()
+    expect(page.locator("#accounting")).to_be_visible()
+    assert page.evaluate("""()=>['html','#coverage','#why-count','#accounting'].every(s=>{
+      const el=document.querySelector(s);return el.scrollWidth<=el.clientWidth+1})""")
     # GET and changes of client-side order do not add any opens.
     page.reload()
     expect(page.locator("#current[data-movie]")).to_be_visible()

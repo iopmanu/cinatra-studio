@@ -7,7 +7,7 @@ from common import arguments, launch
 base, out = arguments()
 if urlsplit(base).port in (None, 3000):
     raise SystemExit("Use a separate QA database")
-url = base + "/feed/"
+url = base + "/feed/?play=1"
 endpoint = base + "/api/feed/cinema"
 active = ".card[aria-current=true] "
 shelf = active + ".movie-suggestion"
@@ -189,7 +189,7 @@ def no_suggestions(browser):
     calls = []
     page.on("request", lambda r: calls.append(r.url))
     for suffix in ["?collection=modern", "?taste=genres", "?job=demo"]:
-        start(page, url + suffix)
+        start(page, base + "/feed/" + suffix)
         if page.locator(".card").count() >= 3:
             advance(page, 2)
         page.wait_for_timeout(350)

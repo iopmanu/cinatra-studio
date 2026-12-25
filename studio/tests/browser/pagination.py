@@ -134,7 +134,7 @@ def start(page):
             and not r.url.startswith(base + '/') else None)
     expected = rows(read(page.request))
     with page.expect_response(lambda r: r.url.startswith(endpoint + '?')) as initial:
-        page.goto(base + '/feed/')
+        page.goto(base + '/feed/?play=1')
     assert parse_qs(urlsplit(initial.value.url).query) == {'limit': [str(limit)]}
     assert initial.value.ok and rows(initial.value.json()) == expected[:limit]
     expect(page.locator('#feed')).to_have_attribute('aria-busy', 'false')
@@ -200,7 +200,7 @@ def mobile(page):
     expect(more).to_be_enabled()
     assert cards(page) == expected[:limit]
     current(page, 8)
-    assert page.evaluate("""() => [...document.querySelectorAll('html,.bar,nav,#pagination,#loadMore')]
+    assert page.evaluate("""() => [...document.querySelectorAll('html,.global-row,nav,#pagination,#loadMore')]
         .every(el => el.scrollWidth <= el.clientWidth + 1)""")
     page.screenshot(path=out / 'pagination-retry-mobile.png', animations='disabled')
     with page.expect_response(continuation) as retry:

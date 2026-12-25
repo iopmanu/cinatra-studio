@@ -51,7 +51,7 @@ with sync_playwright() as p:
     vote('210',-1)
     assert data(api+'&taste=genres')['page']['supportedGroups']==0
     vote('210',0)
-    page.goto(base+'/feed/')
+    page.goto(base+'/feed/?play=1')
     current = '.card[aria-current=true] '
     taste = find(current+'.taste-toggle')
     expect(taste).to_have_text('Мой вкус')

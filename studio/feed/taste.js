@@ -189,9 +189,17 @@ export function tastePicker(api, saved, saveLabel = 'Обновить ленту
         $('pick-size').textContent = 'Весь каталог · ' + new Intl.NumberFormat('ru-RU').format(page.catalogSize);
       }
       const items = page.items;
-      offset = start + items.length;
+      // Keep selections from a title search on the first unfiltered screen.
+      // Advance by consumed results only, so "Другие фильмы" never skips a row.
+      films = [];
+      if (!start && !params.get('q')) films.push(...picks.values());
+      offset = start;
+      for (const film of items) {
+        if (films.length >= items.length) break;
+        if (!films.some(other => other.id === film.id)) films.push(film);
+        offset++;
+      }
       end = offset >= page.total;
-      films = items;
       status = items.length ? '' : 'Нет новых фильмов. Попробуйте другое название.';
       if (!start && end) offset = 0;
     } catch {

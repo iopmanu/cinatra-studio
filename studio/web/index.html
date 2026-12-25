@@ -3,8 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#101113">
-  <link rel="icon" href="data:,">
+  <meta name="theme-color" content="#080808">
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="preload" as="font" type="font/woff2" href="/onest.woff2" crossorigin>
+  <script defer src="/shell.js"></script>
   <title>CINATRA · Отбор сцен</title>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./promo.css">
@@ -19,6 +21,7 @@
   <script defer src="./context.js"></script>
   <script defer src="./review.js"></script>
   <script defer src="./app.js"></script>
+  <link rel="stylesheet" href="/shell.css">
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -47,18 +50,9 @@
     <symbol id="meter" viewBox="0 0 24 24"><path d="M5 18v-5m7 5V6m7 12V9" stroke-width="3"/></symbol>
     <symbol id="trash" viewBox="0 0 24 24"><path d="M4 6h16M9 5V3h6v2m3 2-1 14H7L6 7m4 3v7m4-7v7"/></symbol>
   </svg>
-  <header>
-    <div class="container bar">
-      <div class="brand"><i></i>CINATRA</div>
-      <nav aria-label="Режим работы">
-        <button id="editor" aria-pressed="true"><svg><use href="#film"/></svg>Студия</button>
-        <a id="vertical" href="/feed/"><svg><use href="#play"/></svg>Лента</a>
-        <a id="cinema" href="/feed/cinema.html"><svg><use href="#stars"/></svg>Кино</a>
-        <a id="findScenes" href="/find.html" aria-label="Поиск сцен"><svg><use href="#lens"/></svg>Поиск</a>
-        <a id="catalog" href="/movies/"><svg><use href="#film"/></svg>MovieLens</a>
-      </nav>
-      <button id="add" class="button"><svg><use href="#upload"/></svg>Загрузить видео</button>
-    </div>
+  <header class="global" data-view="studio">
+    <button id="editor" aria-current="page" aria-pressed="true">Студия</button>
+    <button id="add">Загрузить видео</button>
   </header>
   <main class="container">
     <div id="loading" role="status"><span class="spin"></span> Открываем проект…</div>

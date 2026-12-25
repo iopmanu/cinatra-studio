@@ -54,7 +54,7 @@ export function createCinema(db,{releases,inventory=()=>releases,canSearch=()=>f
     if(!params.has('limit'))fail(400,'Укажите размер страницы.');
     const period=movieYears(params);
     const byYear=period.since!=null||period.until!=null;
-    if(byYear&&surface!=='cinema')fail(400,'Выберите период в разделе «Кино».');
+    if(byYear&&surface!=='cinema')fail(400,'Выберите период в ленте.');
     const unrated=params.has('unrated');
     if(unrated&&(params.get('unrated')!=='1'||params.getAll('unrated').length!==1||surface!=='cinema'))
       fail(400,'Неизвестный фильтр оценок.');
@@ -82,12 +82,13 @@ export function createCinema(db,{releases,inventory=()=>releases,canSearch=()=>f
         fail(409,'Оценки изменились. Обновите подборку.');
       const blocked=new Set(visibility.hidden(owner).map(f=>f.filmKey));
       const known=new Map(signals.filter(s=>s.origin==='manual').map(s=>[s.id,s.weight]));
-      const clips=items.map(({id,title,ruTitle,genres,year,reason,channels,ratingDataset})=>{
+      const clips=items.map(({id,title,ruTitle,genres,year,reason,channels,ratingDataset,priorMatch})=>{
         if(current.has(id)||blocked.has('movie:'+id))fail(409,'Список фильмов изменился.');
         const scenes=ordered.get(id);
         if(!scenes.length||!choices.includes(id))fail(503,'Не удалось получить официальный источник.');
         return {id,jobId:'movie',title:titles[id]||ruTitle||title,original:title,year,genres,reason,
           ...(ratingDataset?{ratingDataset}:{}),
+          ...(priorMatch==='interests'?{matchedGenres:true}:{}),
           personalized:channels?.includes('history')===true,vote:known.get(id)||0,scenes};
       });
       // Exclude earlier impressions outside this cursor chain only. Cards already

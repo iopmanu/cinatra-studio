@@ -32,3 +32,5 @@ library/official/*
 !library/official/labels-ru.json
 !library/official/contexts.json
 !library/official/publisher-names.json
+!library/official/backdrops.json
+!library/official/releases.json

@@ -2,7 +2,7 @@
 
 from urllib.parse import urlsplit
 
-from common import arguments, launch
+from common import arguments, artwork, launch
 from playwright.sync_api import expect, sync_playwright
 
 base, out = arguments()
@@ -15,10 +15,7 @@ def local(route):
     if route.request.url.startswith(base + "/"):
         route.continue_()
     else:
-        if (
-            urlsplit(route.request.url).hostname != "i.ytimg.com"
-            or route.request.resource_type != "image"
-        ):
+        if not artwork(route.request):
             errors.append("Unexpected external request")
         route.abort()
 
@@ -81,7 +78,7 @@ with sync_playwright() as p:
     assert visible(req, "feed/cinema?limit=9")["scope"]["hidden"] == 0
     control.close()
 
-    viewer.goto(base + "/feed/")
+    viewer.goto(base + "/feed/?play=1")
     card = viewer.locator('#feed .card[data-film^="movie:"]').first
     expect(card).to_be_attached()
     film = card.get_attribute("data-film")

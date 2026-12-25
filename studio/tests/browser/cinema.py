@@ -3,7 +3,7 @@ import re
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
-from common import arguments, launch
+from common import arguments, artwork, launch
 
 base, out = arguments()
 if urlsplit(base).port in (None, 3000):
@@ -31,13 +31,13 @@ def external(route):
     if route.request.url.startswith(base + '/'):
         route.continue_()
     else:
-        if url.hostname != 'i.ytimg.com' or route.request.resource_type != 'image':
+        if not artwork(route.request):
             errors.append('Unexpected external request ' + url.netloc)
         route.abort()
 
 
 def overlaps(page):
-    return page.evaluate("""() => ['html','.bar','.intro','#current','.copy','.controls','#grid'].filter(
+    return page.evaluate("""() => ['html','.global-row','.intro','#current','.copy','.controls','#grid'].filter(
         s=>{const e=document.querySelector(s);return e.scrollWidth>e.clientWidth+1})""")
 
 

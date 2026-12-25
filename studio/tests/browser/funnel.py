@@ -17,7 +17,7 @@ with sync_playwright() as p:
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('request', lambda r: errors.append(r.url) if r.url.startswith('http') and not r.url.startswith(base + '/') else None)
     with page.expect_response(first_page) as request:
-        page.goto(base + '/feed/')
+        page.goto(base + '/feed/?play=1')
     actual = request.value.json()
     assert len(actual['clips']) == min(12, actual['page']['total']) > 0
     panel = page.locator('#funnel')

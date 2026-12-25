@@ -49,7 +49,7 @@ def test_receipts(browser):
     total = len(original['clips'])
     assert total > 24
     with page.expect_response(first_page) as first:
-        seen = [visit(page, lambda: page.goto(base + '/feed/'))]
+        seen = [visit(page, lambda: page.goto(base + '/feed/?play=1'))]
     batch = first.value.json()
     assert batch['page']['total'] == total and len(batch['clips']) == 12
     for _ in range(2):
@@ -96,7 +96,7 @@ def test_reload(browser):
             return send(url, options);
         };
     })()""")
-    visit(page, lambda: page.goto(base + '/feed/'))
+    visit(page, lambda: page.goto(base + '/feed/?play=1'))
     card = visible(page)
     film = card.get_attribute('data-film')
     card.locator('.play-overlay').click()
@@ -110,7 +110,7 @@ def test_reload(browser):
     assert all(c['filmKey'] != film for c in read(page.request)['clips'])
     # Restoring in a second tab invalidates the first tab's cached hidden list.
     other = context.new_page()
-    visit(other, lambda: other.goto(base + '/feed/'))
+    visit(other, lambda: other.goto(base + '/feed/?play=1'))
     other.locator('#history').click()
     other.locator(f'#hidden-list [data-film="{film}"] button').click()
     expect(other.locator('#toast-message')).to_contain_text('Фильм возвращён', timeout=20000)
@@ -135,7 +135,7 @@ def test_undo_again(browser):
         page = browser.new_page(viewport={'width':390,'height':844})
         page.on('pageerror', lambda e: errors.append(str(e)))
         job = read(page.request)['clips'][0]['jobId']
-        url = base + '/feed/' + ('?job='+job if scoped else '')
+        url = base + '/feed/' + ('?job='+job if scoped else '?play=1')
         acknowledgements = {}
         def remember(response):
             if response.url == endpoint + '/shown':
@@ -211,7 +211,7 @@ def test_embed(browser):
     page.context.grant_permissions(['local-network-access'], origin=shell)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.route(shell + '/embed', lambda r: r.fulfill(content_type='text/html',
-               body=f'<iframe src="{base}/feed/" width="980" height="650"></iframe>'))
+               body=f'<iframe src="{base}/feed/?play=1" width="980" height="650"></iframe>'))
     page.goto(shell + '/embed')
     frame = page.frame_locator('iframe')
     card = visible(frame)

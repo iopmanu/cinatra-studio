@@ -178,7 +178,22 @@ with sync_playwright() as p:
     page.unroute(scenes)
     checks.append('aggregate two sources, open the selected publication and change source (fixtures)')
 
-    empty_id = next(m['id'] for m in initial_data['items'] if m['id'] not in linked and not m.get('officialCount'))
+    # The first recommendations can now all have scenes. Look further into
+    # the real catalogue to exercise the empty state without pinning a title.
+    def without_clips():
+        chunk = initial_data['items']
+        offset = 0
+        while chunk and offset < 480:
+            for movie in chunk:
+                if movie['id'] not in linked and not movie.get('officialCount'):
+                    return movie['id']
+            offset += len(chunk)
+            response = page.request.get(catalog + f'view=cards&offset={offset}&limit=24')
+            assert response.ok, response.status
+            chunk = response.json()['items']
+        raise AssertionError('No film without clips among first 480 titles')
+
+    empty_id = without_clips()
     page.goto(base + '/movies/?q=' + empty_id)
     page.click('.card[data-id="' + empty_id + '"] .card-main')
     expect(locate('.movie-details .source').last).to_contain_text('MovieLens')

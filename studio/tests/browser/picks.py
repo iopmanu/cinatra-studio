@@ -33,7 +33,7 @@ def check(browser, width, height):
         assert not overflow, overflow
         page.screenshot(path=out/(name+'-'+str(width)+'.png'))
 
-    page.goto(base+'/feed/')
+    page.goto(base+'/feed/?play=1')
     toggle = find('.card[aria-current=true] .taste-toggle')
     toggle.click()
     fields, search, submit = find('#pick-options button'), find('#pick-search'), find('#pick-save')
@@ -57,8 +57,15 @@ def check(browser, width, height):
     search.fill('')
     expect(fields).to_have_count(6)
     expect(choose('2571')).to_have_attribute('aria-pressed','true')
-    choose('356').click()
-    choose('318').click()
+    # Rank positions vary with the installed release and affinity tables.
+    for key, title in [('356','Форрест Гамп'),('318','Побег из Шоушенка')]:
+        if not choose(key).is_visible():
+            search.fill(title)
+        choose(key).click()
+        if search.input_value():
+            search.fill('')
+            expect(fields).to_have_count(6)
+        expect(choose(key)).to_have_attribute('aria-pressed','true')
     expect(find('#pick-chosen button')).to_have_count(3)
     expect(find('#pick-options button:disabled')).to_have_count(3)
     layout('picked')

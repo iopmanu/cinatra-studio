@@ -3,12 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#101113">
+  <meta name="theme-color" content="#080808">
   <meta name="referrer" content="no-referrer">
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="preload" as="font" type="font/woff2" href="/onest.woff2" crossorigin>
+  <script defer src="/shell.js"></script>
   <title>Поиск сцен · CINATRA</title>
   <link rel="stylesheet" href="/find.css">
   <script type="module" src="/find.js"></script>
+  <link rel="stylesheet" href="/shell.css">
+  <link rel="modulepreload" href="/release.js">
+  <link rel="modulepreload" href="/movies/covers.js">
+  <link rel="modulepreload" href="/genres.js">
 </head>
 <body>
   <svg hidden xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -18,23 +24,15 @@
     <symbol id="stack" viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="14" rx="2"/><path d="M7 3h11a3 3 0 0 1 3 3v11M4 17l4-4 3 3 2-2 3 3"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
   </svg>
-  <header>
-    <div class="wrap bar">
-      <a class="brand" href="/" aria-label="CINATRA · В студию"><i></i><span>CINATRA</span></a>
-      <nav aria-label="Разделы">
-        <a href="/">Студия</a><a href="/feed/">Лента</a><a href="/feed/cinema.html">Кино</a>
-        <a href="/find.html" aria-current="page">Поиск</a><a href="/movies/">MovieLens</a>
-      </nav>
-      <a class="upload" href="/?upload=1">Загрузить видео</a>
-    </div>
-  </header>
+  <header class="global" data-view="find"></header>
   <main class="wrap">
     <section class="lead" aria-labelledby="title">
       <div class="where">
         <h1 id="title">Поиск сцен</h1>
         <div id="scope" role="group" aria-label="Где искать">
-          <button id="local" aria-pressed="true">В студии</button>
-          <button id="cinema" aria-pressed="false">В кино</button>
+          <button id="all" aria-pressed="false">Везде</button>
+          <button id="cinema" aria-pressed="false">У издателей</button>
+          <button id="local" aria-pressed="true">В плеере</button>
         </div>
       </div>
       <form id="search" role="search">
@@ -47,7 +45,29 @@
         <button>Полёт дракона</button><button>Поезд в горах</button><button>Робот в городе</button><button>Земля с орбиты</button><button>Подводный мир</button>
       </div>
     </section>
-    <section aria-labelledby="heading">
+    <section id="everything" aria-label="Поиск по всем разделам" hidden>
+      <div class="search-block" id="titles">
+        <div class="toolbar"><h2>Фильмы</h2><a id="fullCatalog" href="/movies/">Открыть каталог →</a></div>
+        <p role="status"></p>
+        <div class="hits"></div>
+      </div>
+      <div class="search-block" id="publishers">
+        <div class="toolbar"><h2>Сцены у издателей</h2><button id="viewReleases">Все сцены →</button></div>
+        <p role="status"></p>
+        <div class="hits"></div>
+      </div>
+      <div class="search-block" id="playable">
+        <div class="toolbar"><h2>По кадрам в плеере</h2><button id="viewFrames">Все совпадения →</button></div>
+        <p role="status"></p>
+        <div class="hits"></div>
+      </div>
+      <aside class="credits" aria-label="Источники обложек">
+      <a href="https://www.themoviedb.org/" rel="noreferrer noopener" target="_blank"><img src="/tmdb.svg" alt="TMDB" width="96" height="13" loading="lazy"></a>
+      <p>Обложки фильмов предоставлены TMDB. Превью сцен доступны на YouTube.<br>
+        <span lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</span></p>
+    </aside>
+    </section>
+    <section id="sceneResults" aria-labelledby="heading">
       <a id="anchor" hidden>
         <span><small>Исходная сцена</small><strong id="referenceTitle"></strong></span>
         <span><span id="anchorTarget">К фильму</span> <span aria-hidden="true">→</span></span>

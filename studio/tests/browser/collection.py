@@ -51,7 +51,7 @@ with sync_playwright() as p:
     assert not set(map(key,second['clips'])) & set(map(key,whole['clips']))
     page = context.new_page()
     page.set_default_timeout(12000)
-    page.goto(base+'/feed/')
+    page.goto(base+'/feed/?play=1')
     toggle = page.locator('.collection-toggle').first
     expect(toggle).to_have_attribute('href', '/feed/?collection=modern')
     with page.expect_response(lambda r: '/feed/shown' in r.url and r.request.method == 'POST') as shown:

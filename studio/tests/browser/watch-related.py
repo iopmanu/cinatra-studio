@@ -2,7 +2,7 @@ import json
 
 from playwright.sync_api import sync_playwright, expect
 
-from common import arguments, launch
+from common import arguments, launch, restrict_to_studio
 
 base, out = arguments()
 
@@ -14,7 +14,7 @@ with sync_playwright() as p:
     page.set_default_timeout(6000)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.on('request', lambda r: errors.append('external ' + r.url) if not r.url.startswith(base + '/') and r.url.startswith('http') else None)
+    restrict_to_studio(page, base, errors)
 
     def shot(name):
         page.wait_for_timeout(240)

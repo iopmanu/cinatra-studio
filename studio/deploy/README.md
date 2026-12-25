@@ -1,6 +1,19 @@
 # CINATRA Studio на одном сервере
 
-## Поиск в кино
+## Релизы, модель истории и сервис ранжирования
+
+Для полной версии подготовьте [базу из трёх снимков MovieLens](https://github.com/iopmanu/cinatra/blob/cinatra/clip-ranking/offline-processing/catalog/README.md). Сохраните её отдельно. Подготовка [релизов](https://github.com/iopmanu/cinatra/blob/cinatra/clip-ranking/offline-processing/catalog/RELEASES.md) создаёт новую папку со старыми признаками, новыми ключами и файлом `release-prior.tsv`. Дополнение `release.yaml` включает источник в графе. Файлы модели истории и графов собираются отдельно на исходной базе. Путь к модели указывается через `CINATRA_SHELF_PROJECTION`, к файлам соседей — через настройки из [описания выдачи](../evaluation/SHELF.md).
+
+Команды запускаются из `studio/`. Задайте абсолютные пути `CINATRA_RANKER_REPO`, `BASE_CATALOG`, `CINATRA_SHELF_PROJECTION` и новый путь `CINATRA_MOVIELENS`. Перед запуском проверьте итоговую конфигурацию со всеми нужными файлами `-f`.
+
+```bash
+python "$CINATRA_RANKER_REPO/offline-processing/catalog/release_catalog.py" "$BASE_CATALOG" "$CINATRA_MOVIELENS"
+docker compose -f deploy/compose.yaml -f deploy/release.yaml -f deploy/projection.yaml config -q
+```
+
+Если обученные веса пока не готовы, опустите `-f deploy/projection.yaml`. Для прежнего каталога без расширения опустите также `-f deploy/release.yaml`. Пересоберите документы поиска после замены файлов библиотеки. Новый каталог даёт 88 157 карточек и 3 461 фильм со сценами. Без доступа к CDN интерфейс оставляет локальную иллюстрацию. Название, фильтры и ссылки работают в обоих режимах.
+
+## Поиск по сценам
 
 Для [подбора по выбранной сцене](../evaluation/RELATED.md) нужен снимок с векторами. После обновления справочника пересоберите снимок и перезапустите ранжировщик и web с одной ревизией. В режиме поиска по словам ссылка на похожие эпизоды скрыта. Положительное значение поля `relatedScenes` в `/api/health` показывает число доступных исходных сцен.
 

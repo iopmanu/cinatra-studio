@@ -2,7 +2,7 @@ import json
 
 from playwright.sync_api import sync_playwright, expect
 
-from common import arguments, launch
+from common import arguments, launch, restrict_to_studio
 
 base, out = arguments()
 
@@ -14,7 +14,7 @@ with sync_playwright() as p:
         pg = b.new_page(viewport={'width': 390, 'height': 844})
         pg.set_default_timeout(6000)
         pg.on('pageerror', lambda e: errors.append(str(e)))
-        pg.on('request', lambda r: errors.append('external ' + r.url) if not r.url.startswith(base + '/') and r.url.startswith('http') else None)
+        restrict_to_studio(pg, base, errors)
         return pg
     errors = []
     checks = []

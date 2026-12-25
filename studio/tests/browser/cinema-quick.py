@@ -57,6 +57,8 @@ def exercise(browser, width, height, hard):
         page.wait_for_function("""() => Array.from(document.querySelectorAll('[data-display]')).some(e=>
             e.matches('#current .poster') && e.getBoundingClientRect().top>=0)""")
     # Never count an off-screen prefetch, and do not wait for an impression.
+    bounds = page.locator("#current .poster").bounding_box()
+    assert (min(height, bounds["y"] + bounds["height"]) - bounds["y"]) / bounds["height"] >= .58
     assert page.locator("#grid .tile").last.bounding_box()["y"] >= height
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     with page.expect_response(api) as fresh:
@@ -78,7 +80,7 @@ def exercise(browser, width, height, hard):
 with sync_playwright() as p:
     browser = launch(p)
     try:
-        for w, h in ((320, 568), (390, 820), (640, 360), (844, 390), (1340, 820)):
+        for w, h in ((320, 568), (390, 820), (568, 320), (640, 360), (844, 390), (1340, 820)):
             for hard in (False, True):
                 exercise(browser, w, h, hard)
     finally:

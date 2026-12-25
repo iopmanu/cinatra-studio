@@ -29,7 +29,7 @@ def ready(page):
 
 
 def fit(page):
-    assert not page.evaluate("""() => ['html','.bar','nav','.queue','.toolbar','form:not([hidden])'].filter(
+    assert not page.evaluate("""() => ['html','.global-row','nav','.queue','.toolbar','form:not([hidden])'].filter(
         s=>{const e=document.querySelector(s);return e && e.clientWidth && e.scrollWidth>e.clientWidth+1})"""), page.viewport_size
 
 
@@ -115,8 +115,9 @@ with sync_playwright() as p:
     expect(page.locator('#previous')).to_be_enabled()
     expect(page.locator('#clear')).to_be_enabled()
     page.locator('#findScenes').click()
-    ready(page)
-    page.goto(base+'/feed/')
+    expect(page).to_have_url(base + '/find.html?scope=all')
+    expect(page.locator('#description')).to_be_visible()
+    page.goto(base+'/feed/?play=1')
     card = page.locator('.card').first
     expect(card.locator('.similar')).to_be_visible()
     job = card.get_attribute('data-job')

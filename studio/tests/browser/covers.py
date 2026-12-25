@@ -2,7 +2,7 @@
 
 from urllib.parse import urlencode, urlsplit
 from playwright.sync_api import expect, sync_playwright
-from common import arguments, launch
+from common import arguments, artwork, launch
 
 base, out = arguments()
 if urlsplit(base).port in (None, 3000):
@@ -13,7 +13,7 @@ errors = []
 def local(route):
     if route.request.url.startswith(base + "/"):
         return route.continue_()
-    if urlsplit(route.request.url).hostname != "i.ytimg.com" or route.request.resource_type != "image":
+    if not artwork(route.request):
         errors.append("Unexpected external request")
     route.abort()
 
@@ -45,7 +45,7 @@ with sync_playwright() as p:
     ctx = browser.new_context()
     ctx.route("**/*", local)
     ctx.route(
-        "https://i.ytimg.com/**",
+        "https://image.tmdb.org/**",
         lambda route: route.fulfill(
             content_type="image/svg+xml",
             body='<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"><rect width="16" height="9"/></svg>',
@@ -55,7 +55,7 @@ with sync_playwright() as p:
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(base + "/feed/cinema.html")
     expect(page.locator("#current .poster img")).to_be_visible()
-    expect(page.locator("#current .art-note")).to_have_count(0)
+    expect(page.locator("#current .art-note")).to_have_text("Обложка фильма")
     assert page.locator("#current .poster img").evaluate("img=>img.naturalWidth===16")
     expect(page.locator("video, audio, iframe, embed")).to_have_count(0)
     ctx.close()

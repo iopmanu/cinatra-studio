@@ -4,12 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#0e1012">
+  <meta name="theme-color" content="#080808">
   <meta http-equiv="x-dns-prefetch-control" content="off">
-  <title>CINATRA · Сцены из кино</title>
-  <link rel="icon" href="data:,">
+  <title>Лента · CINATRA</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="preload" as="font" type="font/woff2" href="/onest.woff2" crossorigin>
+  <script defer src="/shell.js"></script>
   <link rel="stylesheet" href="./cinema.css">
   <script type="module" src="./cinema.js"></script>
+  <link rel="stylesheet" href="/shell.css">
+  <link rel="modulepreload" href="/genres.js">
+  <link rel="modulepreload" href="/release.js">
+  <link rel="modulepreload" href="/movies/covers.js">
+  <link rel="modulepreload" href="/feed/delivery.js">
+  <link rel="modulepreload" href="/feed/local-shelf.js">
+  <link rel="modulepreload" href="/feed/engagement.js">
+  <link rel="modulepreload" href="/feed/media.js">
+  <link rel="modulepreload" href="/feed/movie-activity.js">
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -22,30 +33,64 @@
     <symbol id="stats" viewBox="0 0 24 24"><path d="M4 4v16h17M9 16v-5m5 5V4m5 12V8"/></symbol>
     <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6"/></symbol>
   </svg>
-  <header>
-    <div class="shell bar">
-      <a href="/" class="brand" aria-label="CINATRA, в студию"><i></i><span>CINATRA</span></a>
-      <nav aria-label="Разделы"><a href="/">Студия</a><a href="/feed/">Лента</a><a href="/feed/cinema.html" aria-current="page">Кино</a><a href="/movies/">MovieLens</a></nav>
-      <a class="search" href="/find.html?scope=cinema" aria-label="Найти сцену или фильм"><svg><use href="#search"/></svg><span>Найти сцену</span></a>
-    </div>
-  </header>
+  <header class="global" data-view="feed"></header>
   <main class="shell">
+    <h1 class="sr">Персональная лента</h1>
     <div class="intro">
-      <div>
-        <h1>Сцены из кино</h1>
-        <p id="summary">Подбираем фильмы…</p>
+      <div class="feed-modes">
+        <a aria-current="page" href="/feed/">Для вас</a>
+        <a href="/feed/?play=1"><svg aria-hidden="true"><use href="#play"/></svg>В плеере</a>
+      </div>
+      <div class="filters" role="group" aria-label="Фильтры фильмов">
+        <button id="premieres" title="Показать фильмы с 2024 года">Новинки</button>
+        <label class="date-filter">
+          <select id="recent" aria-label="Год выхода">
+            <option value="">Все годы</option>
+            <option value="2026">2026</option>
+            <option value="2024">С 2024</option>
+            <option value="2020">С 2020</option>
+          </select>
+          <svg aria-hidden="true"><use href="#chevron"/></svg>
+        </label>
+        <label class="unrated"><input type="checkbox" id="unrated"><span>Без моих оценок</span></label>
       </div>
       <div class="tools">
         <button id="hidden" hidden aria-haspopup="dialog">Скрытые</button>
-        <button id="reload" aria-label="Обновить подборку" title="Обновить подборку"><svg><use href="#refresh"/></svg><span>Обновить</span></button>
+        <button id="activity-open" aria-haspopup="dialog" title="Мои действия" aria-label="Мои действия"><svg aria-hidden="true"><use href="#stats"/></svg><span>Мои действия</span></button>
+        <button id="reload" aria-label="Обновить подборку" title="Обновить подборку"><svg aria-hidden="true"><use href="#refresh"/></svg><span>Обновить</span></button>
       </div>
     </div>
+    <p id="summary" role="status">Подбираем фильмы…</p>
+    <div id="waiting" aria-hidden="true"></div>
+    <section id="current" hidden aria-label="Выбранный фильм" tabindex="-1"></section>
+    <section id="suggestions" hidden>
+      <div class="row heading">
+        <h2>Дальше в ленте</h2>
+        <span id="count"></span>
+        <button id="prev-film" class="turn" title="Предыдущий фильм" aria-label="Предыдущий фильм" aria-controls="current"><svg aria-hidden="true"><use href="#chevron"/></svg></button>
+        <button id="next-film" class="turn" title="Следующий фильм" aria-label="Следующий фильм" aria-controls="current"><svg aria-hidden="true"><use href="#chevron"/></svg></button>
+      </div>
+      <div id="grid"></div>
+      <button id="more" hidden>Ещё фильмы</button>
+    </section>
+    <section id="inside" aria-labelledby="inside-title" hidden>
+      <div class="row heading">
+        <h2 id="inside-title">Смотреть здесь</h2>
+        <a href="/feed/?collection=modern">Все клипы <svg aria-hidden="true"><use href="#chevron"/></svg></a>
+      </div>
+      <div id="inside-films"></div>
+    </section>
+    <dialog id="screen" aria-labelledby="screen-title">
+      <div class="row">
+        <h2 id="screen-title"></h2>
+        <button id="screen-close" aria-label="Закрыть плеер" autofocus>×</button>
+      </div>
+      <div id="screen-content"></div>
+    </dialog>
+    <p id="status" role="status" aria-live="polite"></p>
     <section id="coverage" aria-label="Размер каталога и подборки" hidden>
-      <a href="/movies/" id="all-films"><span>Все фильмы</span><svg aria-hidden="true"><use href="#external"/></svg></a>
-      <a href="/movies/?official=1" id="with-scenes"><span>Фильмы со сценами</span><svg aria-hidden="true"><use href="#external"/></svg></a>
-      <label class="unrated"><input type="checkbox" id="recent">С 2020 года</label>
-      <label class="unrated"><input type="checkbox" id="unrated">Без моих оценок</label>
-      <button id="activity-open" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#stats"/></svg>Мои действия</button>
+      <a href="/movies/" id="all-films"><span>Все фильмы</span><svg aria-hidden="true"><use href="#chevron"/></svg></a>
+      <a href="/movies/?official=1" id="with-scenes"><span>Фильмы со сценами</span><svg aria-hidden="true"><use href="#chevron"/></svg></a>
       <details id="exclusions">
         <summary id="available"></summary>
         <div id="why-count">
@@ -58,19 +103,16 @@
         </div>
       </details>
     </section>
-    <section id="current" hidden aria-label="Выбранный фильм" tabindex="-1"></section>
-    <section id="suggestions" hidden>
-      <div class="row"><h2>Дальше в подборке</h2><span id="count"></span></div>
-      <div id="grid"></div>
-      <button id="more" hidden>Ещё фильмы</button>
-    </section>
-    <p id="status" role="status" aria-live="polite"></p>
-    <a class="all" href="/movies/?official=1">Все фильмы со ссылками в каталоге <svg><use href="#chevron"/></svg></a>
-    <footer>Просмотр открывается на канале правообладателя. Доступность зависит от региона. <a href="/feed/">Смотреть клипы в Студии</a></footer>
+    <footer>Сцены издателей открываются на их сайтах. Доступность зависит от региона. <a href="/feed/?play=1">Смотреть клипы здесь →</a></footer>
     <noscript>Для персональной подборки включите JavaScript.</noscript>
+    <aside class="credits" aria-label="Источники обложек">
+      <a href="https://www.themoviedb.org/" rel="noreferrer noopener" target="_blank"><img src="/tmdb.svg" alt="TMDB" width="96" height="13" loading="lazy"></a>
+      <p>Обложки фильмов предоставлены TMDB. Превью сцен доступны на YouTube.<br>
+        <span lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</span></p>
+    </aside>
   </main>
   <dialog id="activity" aria-labelledby="activity-title">
-    <div class="row"><h2 id="activity-title">Мои действия в «Кино»</h2><form method="dialog"><button aria-label="Закрыть">×</button></form></div>
+    <div class="row"><h2 id="activity-title">Мои действия в ленте</h2><form method="dialog"><button aria-label="Закрыть">×</button></form></div>
     <p class="period">Последние 24 часа · только ваш профиль</p>
     <p id="activity-state" role="status"></p>
     <div id="activity-body" hidden>

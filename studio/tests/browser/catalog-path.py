@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from common import arguments, launch
+from common import arguments, artwork, catalog_size, launch
 from playwright.sync_api import expect, sync_playwright
 
 base, out = arguments()
@@ -19,7 +19,7 @@ def local(route):
             assert route.request.url == base + "/find.html?scope=cinema"
         route.continue_()
     else:
-        if urlsplit(route.request.url).hostname != "i.ytimg.com" or route.request.resource_type != "image":
+        if not artwork(route.request):
             errors.append("Unexpected external request")
         route.abort()
 
@@ -37,7 +37,7 @@ with sync_playwright() as pw:
             page.set_viewport_size({"width": width, "height": 870})
             page.wait_for_timeout(60)
             over = page.evaluate("""() => [...document.querySelectorAll(
-                'html, .nav, .nav nav, .formats, .formats button, .context, #movie, #details[open], #empty'
+                'html, .global-row, .destinations, .formats, .formats button, .context, #movie, #details[open], #empty'
             )].filter(el=>el.clientWidth && el.scrollWidth>el.clientWidth+1)
             .map(el=>[el.id||el.className,el.clientWidth,el.scrollWidth])""")
             if width in (320, 390, 821, 1360, 1440):
@@ -46,15 +46,15 @@ with sync_playwright() as pw:
 
     page.goto(base + "/movies/?official=1")
     expect(page.locator("#official")).to_have_attribute("aria-pressed", "true")
-    expect(page.locator("#allTotal")).to_have_text("87 980")
+    expect(page.locator("#allTotal")).to_have_text(f"{catalog_size():,}".replace(",", " "))
     references = json.loads((Path(__file__).resolve().parents[2] / "library/official-scenes.json").read_text())
     count = len({r["movieId"] for r in references})
     assert count >= 3284
     expect(page.locator("#officialTotal")).to_have_text(f"{count:,}".replace(",", " "))
     expect(page.locator("#onlyClips")).to_contain_text("В плеере")
-    expect(page.locator("#official")).to_contain_text("По ссылке")
+    expect(page.locator("#official")).to_contain_text("У издателей")
     expect(page.locator("#findScene")).to_have_attribute("href", "/find.html?scope=cinema")
-    expect(page.get_by_role("link", name="Кино")).to_have_attribute("href", "/feed/cinema.html")
+    expect(page.locator(".destinations").get_by_role("link", name="Лента")).to_have_attribute("href", "/feed/")
     fit("all")
     query = page.locator("#query")
     query.fill(term)

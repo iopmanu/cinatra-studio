@@ -3,11 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0e1012">
-  <link rel="icon" href="data:,">
+  <meta name="theme-color" content="#080808">
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="preload" as="font" type="font/woff2" href="/onest.woff2" crossorigin>
+  <script defer src="/shell.js"></script>
   <title>Сравнение рекомендаций · CINATRA</title>
   <link rel="stylesheet" href="./order.css">
   <script defer src="./order.js"></script>
+  <link rel="stylesheet" href="/shell.css">
 </head>
 <body>
   <a class="skip" href="#main">Перейти к сравнению</a>
@@ -81,17 +84,7 @@
       <path stroke-width="1" stroke="var(--glow)" fill="none" d="m0 84 203-74m-83 98 120-43"/>
     </symbol>
   </svg>
-  <header>
-    <div class="wrap navigation">
-      <a class="brand" href="/movies/" aria-label="CINATRA, каталог фильмов"><i></i>CINATRA</a>
-      <nav aria-label="Разделы">
-        <a href="/movies/">Фильмы</a>
-        <a href="/feed/">Клипы</a>
-        <a href="/">Студия</a>
-      </nav>
-      <a class="back" href="/movies/"><svg aria-hidden="true"><use href="#back"/></svg>В каталог</a>
-    </div>
-  </header>
+  <header class="global" data-view="movies"></header>
   <main class="wrap" id="main">
     <div class="intro">
       <div>

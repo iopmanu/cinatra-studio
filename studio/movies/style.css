@@ -139,10 +139,10 @@ a.credit:hover { text-decoration: underline }
 #steps b { display: block; font-size: 20px; color: var(--text); font-variant-numeric: tabular-nums }
 #channels { display: flex; flex-wrap: wrap; align-items: center; gap: 7px }
 #channels:not(:empty) { margin-top: 14px }
-#channels button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 9px; border-radius: 8px; border: 1px solid #3a3e44; background: #25292d; color: var(--text); text-align: left }
+#channels button { max-width: 100%; overflow-wrap: anywhere; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 9px; border-radius: 8px; border: 1px solid #3a3e44; background: #25292d; color: var(--text); text-align: left }
 #channels button:hover { border-color: var(--lime); background: #2a3026 }
 #channels button svg { width: 13px; height: 13px; color: var(--sub) }
-#channels b { color: var(--lime); font-variant-numeric: tabular-nums }
+#channels b { flex: none; color: var(--lime); font-variant-numeric: tabular-nums }
 #channels small { width: 100%; font-size: 12px; line-height: 1.5 }
 #videoStats { border-top: 1px solid var(--edge); padding-top: 10px; margin-top: 12px }
 #videoStats b { color: var(--text) }
@@ -662,3 +662,137 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
 }
 .card .original-name {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%;
   margin:9px 0 -3px;color:var(--text);line-height:1.4;font-size:14px;font-weight:600}
+
+/* Start with the selected collection. Keep film cards visual and leave
+   the explanation of the sources in the detail view. */
+:root { --pane:#161616; --text:#f7f7f7 }
+.wrap { max-width:2048px }
+.catalog-tools { display:flex; align-items:center; gap:20px; flex-wrap:wrap; margin:23px 0 20px }
+.catalog-tools h1 { margin-right:auto; font-size:clamp(28px,2.75vw,51px); font-weight:690; letter-spacing:-.055em }
+.catalog-tools .search { width:min(385px,30vw); order:0; z-index:4 }
+#searchForm { background:#101010; border-color:#363636; height:40px }
+.catalog-tools #suggestions { left:0; right:auto; background:#191919 }
+.catalog-tools .personal-tools { margin:0 }
+.catalog-tools #openProfile,.catalog-tools #openSaved { background:#1b1b1b; border:1px solid #252525 }
+.catalog-tools #openProfile:hover,.catalog-tools #openSaved:hover { background:#292929 }
+#catalog .heading { margin:0; justify-content:space-between; align-items:center; gap:12px }
+.mode-tools { display:flex; align-items:center; gap:12px }
+#choose-taste { min-height:37px; font-weight:540; background:none; color:#ededed; border-color:#373737 }
+#choose-taste svg { color:var(--lime); width:16px; height:16px }
+#catalog .formats,#mode { background:none; padding:0; gap:5px; border:0 }
+.formats .action,#mode button { min-height:37px; padding:9px 14px; color:var(--sub); background:transparent;
+  border:0; border-radius:9px; letter-spacing:-.01em }
+#catalog .formats button.action:not([aria-pressed=true]):not(:hover) { background:none; color:#bcbcbc }
+#catalog .formats button.action:is(:hover,[aria-pressed=true]),#mode button:is(:hover,[aria-pressed=true]) {
+  background:#262626; color:#fff; box-shadow:none;
+}
+#catalog .formats .action[aria-pressed=true] span { color:var(--lime); background:#353535 }
+.formats .action span { background:#202020; color:#bcbcbc }
+#catalog .catalog-insights { display:flex; align-items:center; justify-content:space-between; gap:6px 18px; flex-wrap:wrap }
+#catalog .catalog-insights .context { min-width:0; flex:1 1 auto; gap:7px 14px; justify-content:flex-start }
+#catalog .catalog-insights .context:not(:has(> :not([hidden]))) { display:none }
+#retrieval:not([open]) .retrieval-body { display:none }
+#catalog .catalog-insights details[open] { flex:1 1 100%; min-width:0 }
+#catalog .catalog-insights details[open] .retrieval-body { margin-top:8px; background:#141414; border-color:#272727 }
+#taste { margin:0 0 10px; padding-block:4px }
+.method-links { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:16px }
+.method-links:not(:has(> :not([hidden]))) { display:none }
+.method-links a,.method-links .text { font-size:13px }
+#catalog .facets #genres { padding-block:4px }
+#catalog .facets { margin:12px 0 18px; padding-top:12px }
+#catalog #retrieval summary { font-size:13px; min-height:32px; letter-spacing:-.01em }
+#catalog #retrieval summary svg:first-child { color:var(--lime) }
+#taste .quick { background:transparent; border:none; padding:5px; font-weight:440; color:#c8c8c8 }
+#taste .quick:hover { color:var(--lime) }
+#taste .quick svg { width:14px }
+.context { margin-top:8px; gap:14px; font-size:13px }
+.context .action { font-size:13px; background:none; border-color:#373737; min-height:32px; padding:7px 11px }
+.context .text { color:#c7c7c7; font-size:13px }
+.context .text:hover { color:var(--lime) }
+#retrieval summary { font-weight:470; color:#bababa }
+#retrieval summary:hover { color:var(--lime) }
+.facets { margin:16px 0 20px; padding-top:16px; border-top:1px solid #212121 }
+#genres button,#period,.options { border:1px solid #363636; border-radius:24px; background:transparent; color:#c8c8c8; font-weight:480 }
+#genres button:hover,#period:hover,.options:hover { color:#fff; border-color:#555 }
+#genres button[aria-pressed=true] { font-weight:610; color:#101010; background:#fff }
+#results { gap:30px 15px; grid-template-columns:repeat(4,minmax(0,1fr)) }
+.card .poster { aspect-ratio:16/9; border-radius:13px }
+.card .poster::after { background:linear-gradient(#0005,transparent 40%) }
+.mini { position:relative; isolation:isolate }
+.mini .film-artwork { display:block; position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
+.card .poster .badges { inset:10px 52px auto 10px }
+.card .badges b { border:none; color:white; background:#000b; font-weight:510; padding:6px 8px; backdrop-filter:blur(12px) }
+.card .bookmark { inset:9px 9px auto auto; background:#05050596 }
+.card .film-name { display:block; margin-top:12px; font-size:clamp(17px,1.32vw,23px); font-weight:680;
+  letter-spacing:-.032em; line-height:1.18; text-wrap:pretty; overflow-wrap:anywhere }
+.card .meta { margin:5px 0 3px }
+.card .why { color:#b6b6b6; font-size:12px; line-height:1.43; -webkit-line-clamp:2 }
+.card:has(.card-main:is(:hover,:focus-visible)) .film-name { color:var(--lime) }
+.card .ratings { padding-top:10px; gap:7px }
+.card .rating { background:#151515; border-color:#252525; padding:7px 12px; min-height:34px; font-weight:480 }
+.card .rating.positive:is(:hover,[aria-pressed=true]) { color:var(--lime); border-color:#455117; background:#242a12 }
+.card .rating.negative:is(:hover,[aria-pressed=true]) { color:#ffbfae; border-color:#65382d; background:#331e19 }
+#clipShelf #feature { margin:12px 0 24px }
+#playerShelf #feature { margin:32px 0 }
+footer.wrap { margin-top:12px }
+@media(max-width:1200px) {
+  #results { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .catalog-tools { gap:12px }
+  .catalog-tools .search { width:min(350px,30vw) }
+}
+@media(max-width:960px) {
+  .catalog-tools { display:grid; grid-template-columns:minmax(0,1fr) auto }
+  .catalog-tools .search { width:100%; grid-row:2; grid-column:1/-1 }
+  .catalog-tools #suggestions { width:100%; max-width:none }
+  #mode button,.formats .action { padding-inline:10px }
+  .card .rating { padding:6px 7px }
+}
+@media(max-width:830px) {
+  #results { grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px 12px }
+  #catalog .formats { order:0; width:auto }
+  #mode { margin:0; order:1 }
+  .context { gap:6px 12px }
+  .catalog-tools .personal-tools { grid-column:2; grid-row:1 }
+  #catalog .formats .action { font-size:13px }
+}
+@media(max-width:550px) {
+  .catalog-tools { margin:16px 0 12px; gap:11px }
+  .catalog-tools h1 { font-size:25px }
+  .catalog-tools .personal-tools { gap:6px }
+  .catalog-tools #openSaved,.catalog-tools #openProfile { font-size:12px; padding:6px 10px; min-height:36px }
+  #catalog .heading { gap:6px; flex-wrap:wrap }
+  #catalog .formats { width:100%; display:grid; grid-template-columns:1fr .88fr 1.14fr; gap:4px }
+  #catalog .formats .action { display:flex; flex-wrap:wrap; gap:3px; font-size:12px; padding:7px 4px; white-space:nowrap; justify-content:center }
+  #catalog .formats .action span { font-size:11px; padding:1px 4px }
+  #catalog .formats .action svg { display:none }
+  .mode-tools { width:100%; gap:7px }
+  #choose-taste { min-height:33px; padding:6px 10px; gap:5px; font-size:12px }
+  #mode { flex:1; display:flex }
+  #mode button { font-size:12px; min-height:33px; flex:1; white-space:nowrap; padding:7px 6px; gap:4px }
+  #mode button svg { width:13px; height:13px }
+  .context #explain { flex-basis:100%; font-size:12px; margin:0; color:#b9b9b9 }
+  #catalog .catalog-insights { gap:1px 6px }
+  #catalog .facets { padding-top:5px; margin:5px 0 11px }
+  #catalog .catalog-insights #explain { flex-basis:100%; margin-top:2px; font-size:12px }
+  #catalog #retrieval summary { font-size:12px }
+  #retrieval { margin-top:4px }
+  #taste { margin-top:4px }
+  #taste p,#taste .quick,#retrieval summary,.context .text { font-size:12px }
+  .facets { margin:12px 0 16px; padding-top:12px }
+  #results { gap:20px 10px }
+  .card .poster { aspect-ratio:1.24; border-radius:11px }
+  .card .film-name { margin-top:9px; font-size:16px }
+  .card .meta { font-size:12px }
+  .card .badges b { font-size:11px; padding:4px 5px }
+  .card .poster .badges { inset:7px 38px auto 7px; flex-wrap:wrap }
+  .card .bookmark { top:6px; right:6px; width:29px; height:29px; min-height:29px }
+  .card .why { font-size:11px }
+  .card .rating { padding-inline:3px; font-size:12px }
+  .card .ratings { gap:4px }
+}
+@media(max-width:375px) {
+  .catalog-tools h1 { font-size:22px }
+  #catalog .formats .action { font-size:11px; padding:7px 2px }
+  .catalog-tools #openProfile,.catalog-tools #openSaved { padding-inline:7px }
+  .card .film-name { font-size:14px }
+}

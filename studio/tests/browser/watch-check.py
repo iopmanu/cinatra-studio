@@ -2,7 +2,7 @@ import json
 
 from playwright.sync_api import sync_playwright, expect
 
-from common import arguments, launch
+from common import arguments, artwork, launch
 
 base, out = arguments()
 
@@ -14,7 +14,15 @@ with sync_playwright() as p:
     page.set_default_timeout(6000)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.on('request', lambda r: errors.append('external ' + r.url) if not r.url.startswith(base + '/') and r.url.startswith('http') else None)
+    def offline(route):
+        req = route.request
+        if req.url.startswith(base + '/'):
+            return route.continue_()
+        if not artwork(req):
+            errors.append('unexpected external request ' + req.url)
+        return route.abort()
+
+    page.route('**/*', offline)
 
     def shot(name):
         page.wait_for_timeout(320)
@@ -55,6 +63,7 @@ with sync_playwright() as p:
     assert ids() == []
     page.click(matrix + ' .bookmark')
     page.click(matrix + ' .rating.positive')
+    page.locator("#retrieval summary").click()
     expect(page.locator('#compare')).to_be_visible()
     page.select_option('#chooseVideo', value='sintel')
     page.click('#showcase .bookmark')

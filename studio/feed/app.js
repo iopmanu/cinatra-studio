@@ -1,3 +1,4 @@
+import {attribution,localMedia} from './media.js';
 import {categories} from '../genres.js';
 import {trackFeed} from './engagement.js';
 import {createDelivery} from './delivery.js';
@@ -17,7 +18,7 @@ function feedHref(recent, focus) {
   const params = new URLSearchParams();
   if (recent) params.set('collection', 'modern');
   if (focus) params.set('taste', 'genres');
-  return '/feed/' + (params.size ? '?' + params : '');
+  return '/feed/?' + (params.size ? params : 'play=1');
 }
 let hasModern = false;
 let supportedGroups = 0;
@@ -96,39 +97,6 @@ function toast(message, undo = null) {
 function stamp(seconds) {
   return [Math.floor(seconds / 60), Math.floor(seconds % 60)]
     .map(n => String(n).padStart(2, '0')).join(':');
-}
-
-function localMedia(value) {
-  if (typeof value !== 'string' || !value.startsWith('/')) return null;
-  try {
-    const url = new URL(value, location.origin);
-    return url.origin === location.origin ? url.href : null;
-  } catch { return null; }
-}
-
-function attribution(node, clip) {
-  const nasa = clip.jobId === 'demo';
-  const name = clip.credit || (nasa && 'Earth Science and Remote Sensing Unit, NASA Johnson Space Center');
-  if (!name) return;
-  node.hidden = false;
-  function citation(url, label) {
-    const link = document.createElement('a');
-    link.href = url;
-    link.rel = 'noopener noreferrer';
-    link.target = '_blank';
-    link.textContent = label;
-    return link;
-  }
-  // User-activated citations only. Never fetch thumbnails from the rights holder.
-  const license = 'https://creativecommons.org/licenses/by/3.0/';
-  const parts = name.split('CC BY 3.0 ' + license);
-  if (parts.length === 2) node.append(parts[0], citation(license, 'CC BY 3.0'), parts[1]);
-  else node.textContent = name;
-  try {
-    const url = new URL(clip.url || (nasa && 'https://eol.jsc.nasa.gov/'));
-    if (url.protocol !== 'https:' || url.username || url.password) return;
-    node.append(name.endsWith('.') ? ' ' : ' · ', citation(url.href, 'Источник'));
-  } catch { /* The author credit can stand alone. */ }
 }
 
 async function api(path, options = {}, expected = profile) {
@@ -528,10 +496,8 @@ function updateNav() {
     if (card) {
       card.setAttribute('aria-current', 'true');
       const shared = card.querySelector('.studio').hidden;
-      $('.brand').href = shared ? '/' : studioURL(card.dataset.job);
-      $('.brand').setAttribute('aria-label', shared ? 'CINATRA, на главную' : 'CINATRA, в студию');
       $('nav .studio').hidden = shared;
-      $('nav .studio').href = $('.brand').href;
+      $('nav .studio').href = shared ? '/' : studioURL(card.dataset.job);
     }
   }
   suggestions?.activate(card);
@@ -607,7 +573,7 @@ function state(title, message = '', loading = false) {
   empty.querySelector('p').textContent = message;
   empty.querySelector('.spin').hidden = !loading;
   empty.querySelector('div').hidden = loading;
-  $('#fallback').href = filterJob || modern ? '/feed/' : '/movies/';
+  $('#fallback').href = filterJob || modern ? '/feed/?play=1' : '/movies/';
   $('#fallback').textContent = filterJob || modern ? 'Все видео' : 'В каталог';
 }
 
@@ -621,8 +587,6 @@ function clearFeed() {
   visibleCard = null;
   feed.replaceChildren();
   $('nav').hidden = true;
-  $('.brand').href = '/';
-  $('.brand').setAttribute('aria-label', 'CINATRA, на главную');
   for (const size of document.querySelectorAll('.feed-size')) size.hidden = true;
 }
 
@@ -912,7 +876,7 @@ async function restoreFilm(id, anchor, clearRating = false) {
   if (clearRating) opinionCount = Math.max(0, opinionCount - 1);
   if (!filterJob && !hasLocal && id.startsWith('movie:')) {
     suggestions?.restore(id.slice(6), replacement);
-    toast('Фильм снова доступен в «Кино».');
+    toast('Фильм снова доступен в ленте.');
     updateNav();
     return;
   }

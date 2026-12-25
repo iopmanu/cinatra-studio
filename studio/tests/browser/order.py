@@ -16,6 +16,7 @@ with sync_playwright() as p:
     find = page.locator
     api = base + "/api/movies/order?profile="
     page.goto(base + "/movies/")
+    find("#retrieval summary").click()
     expect(find("#orderPreview")).to_be_visible()
     assert ctx.request.get(api + "mine").json()["signals"] == 0
     find("#orderPreview").click()

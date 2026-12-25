@@ -38,7 +38,7 @@ with sync_playwright() as p:
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.set_default_timeout(8000)
     with page.expect_response(lambda r: r.url == base + '/api/feed?limit=12') as first:
-        page.goto(base + '/feed/')
+        page.goto(base + '/feed/?play=1')
     page.wait_for_selector('#feed .card[aria-current="true"]', state='attached')
     with page.expect_request(lambda r: r.url == base + '/api/events' and r.post_data_json['type'] == 'open'):
         page.evaluate("""s => {
@@ -132,7 +132,7 @@ with sync_playwright() as p:
     page.locator('#stats-help summary').click()
     for width in (1440, 1231, 1024, 901, 741, 560, 390, 320):
         page.set_viewport_size({'width': width, 'height': 740})
-        for element in [dialog, page.locator('.bar')]:
+        for element in [dialog, page.locator('.global-row')]:
             assert element.evaluate("n => n.scrollWidth <= n.clientWidth"), width
         assert page.locator('.card .source').evaluate_all('nodes => nodes.every(n => n.scrollWidth <= n.clientWidth)')
     page.locator('#close-stats').click()

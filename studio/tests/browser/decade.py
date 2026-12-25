@@ -3,7 +3,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
-from common import arguments, launch
+from common import arguments, artwork, launch
 
 base, out = arguments()
 if urlsplit(base).port not in range(3301, 3500):
@@ -16,7 +16,7 @@ def local(route):
     if url.startswith(base + "/"):
         route.continue_()
         return
-    if urlsplit(url).hostname != "i.ytimg.com" or route.request.resource_type != "image":
+    if not artwork(route.request):
         errors.append("Unexpected outbound request")
     route.abort()
 

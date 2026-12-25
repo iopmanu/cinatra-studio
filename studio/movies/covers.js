@@ -70,3 +70,25 @@ export function decorate(node, movie) {
   ['--base', '--mid', '--glow', '--ink'].forEach((key, i) => node.style.setProperty(key, colors[i]));
   node.append(art);
 }
+
+// A film backdrop is not a preview of a particular clip. Keep the vector
+// illustration underneath until the approved CDN returns a decodable image.
+export function filmArtwork(node, movie, options={}) {
+  const {size=780, priority=false, ready=()=>{}, missing=()=>{}}=options;
+  const key=movie.backdrop;
+  if(typeof key!=='string'||!/^[A-Za-z0-9]{25,30}$/.test(key)||![300,780,1280].includes(size)) {
+    missing();
+    return;
+  }
+  const image=document.createElement('img');
+  image.className='film-artwork';
+  image.alt='';
+  image.referrerPolicy='no-referrer';
+  image.decoding='async';
+  if(priority)image.fetchPriority='high';
+  else image.loading='lazy';
+  image.onload=()=>{node.classList.add('illustrated');ready()};
+  image.onerror=()=>{image.remove();missing()};
+  image.src='https://image.tmdb.org/t/p/w'+size+'/'+key+'.jpg';
+  node.append(image);
+}
