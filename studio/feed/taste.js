@@ -141,7 +141,7 @@ export function tastePicker(api, saved, saveLabel = 'Обновить ленту
       button.setAttribute('aria-pressed', String(active));
       button.disabled = saving || loading || (!active && picks.size === 3);
       const poster = make('span');
-      decorate(poster, movie.id);
+      decorate(poster, movie);
       const heading = make('b', name(movie));
       const details = make('small', [movie.year, categories[movie.genres[0]]].filter(Boolean).join(' · '));
       button.title = name(movie);

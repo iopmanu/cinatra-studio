@@ -110,3 +110,21 @@ test('allowlisted publisher links cannot become custom URLs, YouTube images or m
     assert.throws(()=>indexReleases([row]));
   }
 });
+
+test('annotate publisher names only for the linked release without changing MovieLens fields',()=>{
+  const published=JSON.parse(readFileSync(new URL('./library/official/publisher-names.json',import.meta.url)));
+  const index=indexReleases(rows,null,null,{},id=>id==='alias'?'122926':id,new Set(),published);
+  const items=Object.entries(published).map(([id,{catalog,year}])=>Object.freeze({id,title:catalog,year}));
+  const annotated=index.annotate({items}).items;
+  assert.equal(annotated.length,items.length);
+  for(const [i,m] of annotated.entries()){
+    assert.equal(m.publisherTitle,published[m.id].publisher);
+    assert.equal(m.title,items[i].title);
+    assert.ok(m.officialCount>0);
+  }
+  const [other, alias, missing]=index.annotate({items:[
+    {id:'122926',year:2003},{id:'alias',year:2017},{id:'9999999',year:2017}
+  ]}).items;
+  assert.equal(alias.publisherTitle,'Spider-Man: Homecoming');
+  assert.ok(!other.publisherTitle && !missing.publisherTitle);
+});

@@ -27,7 +27,7 @@ export function movieSuggestions({api,delivery,blocked,hidden,hide}){
     go.href='/movies/?official=1&movie='+movie.id;
     go.title='Открыть фильм «'+movie.title+'» в каталоге';
     const cover=element('span','movie-motif');
-    decorate(cover,movie.id);
+    decorate(cover,movie);
     const text=element('span','movie-label');
     text.append(element('small','','Кино · '+scenes(movie.scenes.length)+' у издателя'),
       element('b','',movie.title+(movie.year?' ('+movie.year+')':'')));

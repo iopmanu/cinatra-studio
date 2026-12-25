@@ -18,7 +18,7 @@ function validateIndex(index,rows) {
   }
 }
 
-export function indexReleases(rows, index, rank, names={}, key=id=>id, related=new Set()) {
+export function indexReleases(rows, index, rank, names={}, key=id=>id, related=new Set(), published={}) {
   if (!Array.isArray(rows)) throw new Error('Invalid official release directory');
   if (index) validateIndex(index,rows);
   const videos = new Set(), movies = new Map();
@@ -91,10 +91,15 @@ export function indexReleases(rows, index, rank, names={}, key=id=>id, related=n
       // Avoid sending every source to every viewer or mutating cached movie metadata.
       return {...page, officialTotal: movies.size, officialScenes: videos.size,
         items: page.items.map(m => {
-          const entries = movies.get(key(m.id));
+          const id=key(m.id);
+          const entries=movies.get(id);
           if (!entries) return m;
           const first=entries.find(scene=>!scene.site);
+          // An early catalogue title can be a working title. Keep the source
+          // intact for lookup and annotate only verified releases of the same year.
+          const title=published[id];
           return {...m, officialCount:entries.length, officialPlatform:platform(entries),
+            ...(title && title.year===m.year ? {publisherTitle:title.publisher}:{}),
             ...(first?{officialPreview:first.videoId}:{})};
         })};
     }

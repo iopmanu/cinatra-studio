@@ -65,4 +65,183 @@
       <path fill="var(--glow)" d="m0 98 184-62-49 42 105-28-162 67 42-49Z"/>
       <path stroke-width="1" stroke="var(--glow)" fill="none" d="m0 84 203-74m-83 98 120-43"/>
     </symbol>
+    <!-- Small screen prints. The same plates work in cropped wide and square containers. -->
+    <symbol id="art-rain" viewBox="0 0 240 190">
+      <circle cx="130" cy="61" r="43" fill="var(--glow)" opacity=".89"/>
+      <path fill="var(--mid)" d="M0 190V70H78V35H96V79H115V46H134V68H143V90H220V190Z"/>
+      <path fill="var(--base)" d="M0 0H53V65H82V98H103V110H146V84H162V39H185V4H240V190H0Z"/>
+      <path fill="var(--ink)" d="M0 98h104v14h34V98h49V0h53v190H0Z"/>
+      <path fill="var(--ink)" d="M0 0H33V23H48V115H0ZM56 54h12v43H56Z"/>
+      <path fill="var(--glow)" opacity=".75" d="m113 112-86 78h166l-58-78Z"/>
+      <path fill="var(--mid)" d="m114 113-63 77h84l-12-77Z"/>
+      <path fill="var(--base)" d="m112 117-91 52 156-21-109 4 71-13-29 1 40-11-51 4zm28 51 46-10-97 15Z"/>
+      <path fill="none" stroke="var(--glow)" stroke-width="2" stroke-dasharray="4 4" d="M69 72V58M76 89V54M92 90V76M168 66V43M175 91V43M215 31V90M224 67V34M24 79V25M32 56V38"/>
+      <path d="M44 124V54q0-8 8-8H69" stroke="var(--ink)" stroke-width="2.5" fill="none"/>
+      <path d="M58 47h16L65 52h-9Z" fill="var(--ink)"/>
+      <path fill="var(--glow)" opacity=".31" d="M58 50 28 124 104 112 66 50Z"/>
+      <path fill="var(--ink)" d="m95 96-1 14-3 15h3l5-16 1 16h3l-1-28zM98 85q-5 0-5 6l-2 12 14 1-3-16z"/>
+      <circle fill="var(--ink)" cx="98" cy="82" r="4"/>
+      <path fill="var(--glow)" d="M78 81Q97 58 117 81Q105 78 98 81Q88 78 78 81Z"/>
+      <path stroke="var(--glow)" d="m98 79 1 15"/>
+      <path stroke="var(--glow)" stroke-width=".65" opacity=".55" d="M35 8 0 78M41 32 6 102M19 102 0 140M53 22 40 48M61 42 18 129M67 57 33 125M85 49 62 94M92 76l-18 36M133 63l-23 46M169 8l-47 94M174 46l-22 44M212 14l-58 116M232 19l-58 116M239 60l-39 78M228 113l-13 26"/>
+    </symbol>
+    <symbol id="art-interstate" viewBox="0 0 240 190">
+      <circle cx="166" cy="76" r="46" fill="var(--glow)"/>
+      <path fill="var(--mid)" d="m0 76 23-12 41 13 34-6 49 22 19-5 48-17 25-4 1 72H0Z"/>
+      <path fill="var(--base)" d="M0 61 72 84 78 89 132 99 147 95 166 99 207 87 240 79V136H0Z"/>
+      <path fill="var(--ink)" d="M0 103H240V190H0Z"/>
+      <path d="m143 103-125 87h20l107-87Zm7 0 59 87h17l-73-87Z" fill="var(--mid)"/>
+      <path fill="var(--glow)" d="m144 107-2 3 2-1 2-3ZM139 114l-5 6h4l3-6Zm-9 12-12 14h7l9-14Zm-20 25-24 39h12l18-39Z"/>
+      <g stroke="var(--ink)" fill="none">
+        <path stroke-width="3" d="M35 33v97M18 43H53M26 36h20M71 61v49M61 67h20"/>
+        <path stroke-width="1.4" d="M94 77v36M88 80h12M111 86v22M105 88h10M124 92v15M121 94h6"/>
+        <path stroke-width=".7" d="M0 7q21 48 53 36 18 35 28 24 12 20 19 13l15 8 12 6M0 31q15 16 18 12 20 28 43 24 17 17 27 13l17 8 16 6"/>
+      </g>
+      <path d="m103 102 6-7h16l6 6 5 2v8H97v-7zm5-1h18l-3-4h-12Z" fill="var(--ink)" fill-rule="evenodd"/>
+      <path fill="var(--glow)" d="m105 105 6 1v2h-6Zm25 0-6 1v2h6Z"/>
+      <path fill="var(--glow)" opacity=".55" d="m105 111 5 0-36 37H45Zm19 0h6l-16 21H99Z"/>
+      <path fill="none" stroke="var(--glow)" stroke-width=".8" d="M5 126 118 109M43 159l81-42M170 115l70 7M176 121l64 17M0 113l88-5"/>
+    </symbol>
+    <symbol id="art-platform" viewBox="0 0 240 190">
+      <path fill="var(--glow)" d="M0 59H238V120H0Z"/>
+      <path fill="var(--mid)" d="M0 107 42 87 92 89 134 71 151 75 210 69 240 86V135H0Z"/>
+      <path fill="var(--base)" d="M0 112 101 93 140 108 197 94 240 92v36H0Z"/>
+      <path fill="var(--ink)" d="M0 0H240V25L0 79ZM0 118h240v72H0Z"/>
+      <path fill="var(--base)" d="m0 30 226-17-195 39L0 51Z"/>
+      <path fill="var(--ink)" d="M30 29h9v107h-9ZM61 60h7v70h-7ZM84 57h5v80h-5ZM187 11h10v129h-10ZM153 30h7v99h-7Z"/>
+      <path d="M210 40H94M0 80l240-32M0 82l240-32M195 45v39M198 45v39" stroke="var(--ink)" fill="none" stroke-width=".8"/>
+      <circle cx="178" cy="61" r="12" fill="var(--ink)"/>
+      <circle cx="178" cy="61" r="10.3" fill="var(--glow)"/>
+      <path stroke="var(--ink)" d="m171 56 7 5 4-6M178 52v2M178 68v2M169 61h2M185 61h2" fill="none"/>
+      <path fill="var(--ink)" d="m108 91-3 24h4v8h3l1-12 2 12h3l-1-8h3l-4-24ZM126 90l-2 17h3l-2 14h4l3-15 1 15h4l-1-14h3l-3-17ZM94 110h10v9H94Z"/>
+      <circle fill="var(--ink)" cx="112" cy="87" r="4.5"/>
+      <circle fill="var(--ink)" cx="131" cy="86" r="4.5"/>
+      <path fill="none" stroke="var(--ink)" stroke-width="2" d="m117 94 8 6 3-7m-19 2-7 13"/>
+      <path d="M0 121h240M0 127l240 8M0 130l240 28" stroke="var(--glow)" opacity=".8"/>
+    </symbol>
+    <symbol id="art-summit" viewBox="0 0 240 190">
+      <circle cx="78" cy="60" r="38" fill="var(--glow)"/>
+      <path fill="var(--mid)" d="m0 90 38-45 20 27 11-2 30 35 52-35 10 5 26-43 21 36 11 5 21-18v135H0Z"/>
+      <path fill="var(--glow)" d="M0 90 38 45l-6 16-10 6-5 13-9 4ZM162 75l25-43 17 29-12-8-4 10-5-8-8 15Z"/>
+      <path fill="var(--base)" d="M0 77 63 111 89 79l15-8 16-24 24 29 11 7 23 31 34-32 28-6v114H0Z"/>
+      <path fill="var(--glow)" d="m120 47-16 24-15 8-26 32 24-15 7-10 10-2 9-10-3 22 9-13 3-18 8 9-8-17Z"/>
+      <path fill="var(--ink)" d="m0 111 35 14 61 8 51-18 12 7 27-12 30 2 24-27v105H0Z"/>
+      <path fill="var(--mid)" d="m95 190 49-34-43-16 53-20-32 20 58 16-35 34Z"/>
+      <path fill="var(--glow)" d="m96 190 46-33-41-17 31 12 23 4-48 34Z"/>
+      <path stroke="var(--ink)" stroke-width="1.6" fill="none" d="m152 33 6 2 4-5m-23 8 7 3 4-6m-83 4 9 3 8-8m-37 20 6 2 6-5"/>
+      <path fill="var(--ink)" d="m20 135 15-17h-9l9-18h-5l10-21 9 21h-5l10 18h-8l14 17ZM187 136l15-22h-10l9-16h-5l11-22 10 22h-6l11 16h-9l14 22Z"/>
+    </symbol>
+    <symbol id="art-balcony" viewBox="0 0 240 190">
+      <circle cx="120" cy="84" r="57" fill="var(--glow)" opacity=".85"/>
+      <path fill="var(--base)" d="M26 136V69h34v20h27v16h26v-8h19v12h19V84h22V58h62v82Z"/>
+      <path fill="var(--mid)" d="M16 126V88h45v37h14V94h12v28h15v-9h37v18h17v-27h34v20h50v32Z"/>
+      <path fill="var(--ink)" fill-rule="evenodd" d="M0 0h240v190H0Zm51 161V81a69 69 0 0 1 138 0v80Zm-44 0V64a32 32 0 0 1 32-32v129Zm226 0V64a32 32 0 0 0-32-32v129Z"/>
+      <path stroke="var(--ink)" stroke-width="3" d="M0 124h240M0 132h240M45 69h15M179 69h15M30 69h15M194 69h15"/>
+      <path stroke="var(--ink)" stroke-width="22" stroke-dasharray="2.5 5" d="M0 145h240"/>
+      <path fill="var(--ink)" d="M79 106c5-11 9-17 14-17 11 0 10 14 13 20l9 12-11 3-9-10v15H74Zm44 18 17-15c4-17 11-26 18-17l7 21v15h-36l20-19Z"/>
+      <circle fill="var(--ink)" cx="94" cy="84" r="7"/>
+      <path fill="var(--ink)" d="M87 92c-7-21 20-24 16-8l-8-1 4 17ZM144 87c-7-7 4-15 10-11 10 3 3 16 13 24l-25 3 2-12z"/>
+      <path fill="none" stroke="var(--ink)" stroke-width="4" d="M148 108 128 112l-16 9m-13-22 9 14 10 5"/>
+      <path stroke="var(--ink)" stroke-width=".9" fill="none" d="M70 61q6-3 11 1 3-6 9-5m36-9q5-3 8 2 4-4 9-3m-37-12q7-4 12 1 3-7 8-8"/>
+    </symbol>
+    <symbol id="art-court" viewBox="0 0 240 190">
+      <path fill="var(--mid)" d="M0 0h240v83H0Z"/>
+      <circle cx="170" cy="43" r="29" fill="var(--glow)"/>
+      <path fill="var(--base)" d="M0 65h240v125H0Z"/>
+      <path fill="var(--ink)" d="M0 68h240v8H0Zm9 9h231v10H0ZM30 92h210v10H0Zm13 16h197v12H0Zm19 19h178v13H0Zm22 21h156v17H0Z"/>
+      <path fill="var(--glow)" d="M5 142h199l-31-62H56Zm36-22h140l-7-15H53Z" fill-rule="evenodd" opacity=".28"/>
+      <path fill="none" stroke="var(--glow)" stroke-width="1.2" d="M71 191l36-110h39l48 110M83 155h94m-82-33h66M48 191l58-110M213 191l-67-110"/>
+      <g transform="rotate(-12 134 76)">
+        <path fill="var(--glow)" d="M137 57c6-5 13-2 14 5s-7 11-13 8-6-9-1-13zm-8 9 11 5-10 19-21 15-11 24-8-3 8-27 15-15 5-11-15 5-13-6 3-5 11 5 16-9z"/>
+        <path stroke="var(--glow)" stroke-width="5.5" d="m132 74 13 14 19-9M120 89l14 9 22 6" fill="none"/>
+        <circle cx="96" cy="131" r="9" fill="var(--mid)"/>
+        <path fill="var(--glow)" d="m85 131 11-10 15 11-14 5Zm66-31 17-10-7 20-10-2Z"/>
+      </g>
+      <path stroke="var(--glow)" opacity=".76" d="m5 41 85 17M13 59l56 9M11 107l80-11M42 115l37-8M24 124l38-8"/>
+    </symbol>
+    <symbol id="art-forest" viewBox="0 0 240 190">
+      <circle cx="151" cy="70" r="42" fill="var(--glow)" opacity=".8"/>
+      <circle cx="157" cy="65" r="40" fill="var(--base)" opacity=".34"/>
+      <path fill="var(--base)" d="M0 112 71 103 139 124 173 100 240 79v111H0Z"/>
+      <g fill="var(--ink)" opacity=".57">
+        <path d="m28 141 20-36h-9l13-31h-6l12-32 13 32h-7l12 31h-7l20 36Zm126-15 18-32h-6l12-22h-5l11-29 11 29h-4l10 22h-5l19 32Z"/>
+        <path d="M64 120 83 89h-9l15-29h-6l13-35 12 35h-5l14 29h-8l17 31Z"/>
+      </g>
+      <path fill="var(--ink)" d="m0 119 62 1 34 10 42-17 55 6 47-20v91H0Z"/>
+      <path fill="var(--ink)" d="M12 160 26 112 17 65 23 0H8L1 61 10 95 0 113v50Zm186 0 14-53-1-40 6-67h19l-9 56 1 56 12 35v15ZM58 141 66 75 50 0H39l17 79-16 59Zm85-25 6-5V0h-6Z"/>
+      <path stroke="var(--ink)" fill="none" stroke-width="2" d="m12 97 27-37 12-41M63 90l27-62L85 6M210 99l-35-37-6-24-17-15m25 39-32-6m-5 9 8-23 18-21M233 58l-19-31M37 55l34-17 27-6"/>
+      <path fill="var(--glow)" d="M103 130 124 113h8l-10 11 37 12-43-3-36 29H33Z" opacity=".47"/>
+      <path fill="var(--ink)" d="m120 117 3-20q4-13 9 0l5 21Z"/>
+      <circle cx="127" cy="91" r="3.5" fill="var(--ink)"/>
+      <path stroke="var(--glow)" stroke-width=".6" d="m45 107 57 8m-68 3 60 4m78-15 48-7m-64 23 66-1M27 86l71 5" opacity=".55"/>
+    </symbol>
+    <symbol id="art-wave" viewBox="0 0 240 190">
+      <circle cx="151" cy="58" r="36" fill="var(--glow)"/>
+      <path fill="var(--mid)" d="M0 113Q92-20 130 81c-23-4-32 9-34 25 35-7 54 12 80-2l64-25v111H0Z"/>
+      <path fill="var(--glow)" d="M54 64q44-44 73 8l9 20q-17-21-36 0 9-19 21-17-12-15-40-10l11-6Z"/>
+      <path fill="var(--base)" d="M0 94q38-3 66 18 62 43 120-3l54-23v104H0Z"/>
+      <path stroke="var(--glow)" stroke-width="1.4" fill="none" d="M0 105q35-9 83 19 36 20 64 9M0 80q40-4 78 29m-30-2c15-31 34-39 65-33M8 91q39-32 70-35m-8 62Q89 72 95 82m36 40c69 4 64-45 109-52"/>
+      <path fill="var(--ink)" d="M0 136q43-17 80 8c77 33 106-26 160-32v78H0Z"/>
+      <g transform="rotate(-9 155 105)">
+        <path fill="var(--ink)" d="m133 101 49-4-12 9h-28Zm22-35h2v36h-2zm-3 5-13 28 14-1zm9 20V59l16 34z"/>
+        <path fill="var(--glow)" d="m161 66 19 29-15-1z"/>
+      </g>
+      <path stroke="var(--ink)" fill="none" d="M131 46q8-8 14-2 4-8 13-10m-36 19q5-3 10 0 1-6 7-7"/>
+    </symbol>
+    <symbol id="art-marquee" viewBox="0 0 240 190">
+      <path fill="var(--ink)" d="M0 0h240v190H0Z"/>
+      <path fill="var(--base)" d="M3 22h234v117H3Z"/>
+      <path fill="var(--mid)" d="M3 24h234v12H3Zm0 61h234v4H3ZM3 99h234v25H3Z"/>
+      <path fill="var(--glow)" d="M24 36h192v47H24zM3 109h234v2H3ZM3 115h234v2H3Z"/>
+      <path stroke="var(--glow)" stroke-width="2.5" stroke-dasharray="2.5 5" d="M4 30h230M4 90h230M4 103h230M4 121h230"/>
+      <path fill="var(--mid)" d="M31 38h2v43h-2Zm174 0h2v43h-2ZM0 131h240v59H0Z"/>
+      <g fill="var(--ink)">
+        <path d="m88 65 6-12 5 12 11 1-10 8 4 11-10-6-11 6 4-11-9-8Zm54-13 5 12 13 2-9 8 3 11-11-7-10 7 3-11-9-8 11-2ZM51 83V37h16v46zm122 0V37h16v46Z"/>
+        <path d="M0 0h54v131L0 190Zm240 0h-54v131l54 59ZM25 190l35-58h30l-25 58Zm67 0 8-58h40l8 58Zm123 0-35-58h-30l25 58Z"/>
+      </g>
+      <path fill="var(--base)" d="M0 0h80c-2 44-23 78-43 85l18 80-55 25ZM240 0h-80c2 44 23 78 43 85l-18 80 55 25Z"/>
+      <path d="M17 82Q58 36 58 0M11 74Q43 38 44 0M0 88l42-3M0 92l43-3M27 94l4 69M17 95 8 168M223 82Q182 36 182 0M229 74Q197 38 196 0M240 88l-42-3M240 92l-43-3M213 94l-4 69M223 95l9 73" fill="none" stroke="var(--mid)" stroke-width="2"/>
+      <path d="M0 88l43-4m197 4-43-4" stroke="var(--glow)" stroke-width="4"/>
+      <ellipse fill="var(--glow)" cx="121" cy="129" rx="56" ry="6" opacity=".6"/>
+    </symbol>
+    <symbol id="art-focus" viewBox="0 0 240 190">
+      <circle fill="var(--mid)" cx="115" cy="97" r="89"/>
+      <g transform="rotate(-15 114 92)" fill="var(--ink)">
+        <circle cx="115" cy="93" r="75"/>
+        <circle cx="115" cy="93" r="68" fill="var(--glow)"/>
+        <circle cx="115" cy="93" r="64"/>
+        <path fill="var(--mid)" d="M115 33 64 99 80 49ZM166 59l-80 7 47-30ZM174 111l-55-62 45 18Zm-32 35-4-79 34 39zm-61-2 82-27-31 32ZM57 92l64 54-42-10Z"/>
+        <circle cx="115" cy="93" fill="var(--ink)" r="33"/>
+        <circle cx="115" cy="93" fill="var(--base)" r="27"/>
+        <path fill="var(--glow)" d="M92 94q0-28 28-24l-5 6q-14 0-17 17ZM129 84l7 2-1 9-7-3Z"/>
+        <circle fill="none" cx="115" cy="93" r="73" stroke="var(--glow)" stroke-width="2.6" stroke-dasharray="1 4"/>
+      </g>
+      <path fill="none" stroke="var(--glow)" stroke-width="1.6" d="M18 66V44h26m151 0h26v22M18 127v20h26m151 0h26v-20"/>
+      <circle fill="var(--glow)" cx="211" cy="54" r="3"/>
+    </symbol>
+    <symbol id="art-kite" viewBox="0 0 240 190">
+      <circle fill="var(--glow)" cx="131" cy="63" r="48"/>
+      <path fill="var(--mid)" d="M0 92q28-33 56-12 23-24 59 12 34-4 69 27 41-11 56-39v110H0Z"/>
+      <path fill="var(--base)" d="M0 114c44-28 91 29 121 9 63-43 90-41 119-29v96H0Z"/>
+      <path stroke="var(--glow)" fill="none" d="M35 145Q93 135 92 101T158 54" stroke-width="1.3"/>
+      <path stroke="var(--ink)" fill="none" d="M85 130q58-68 84-68M87 130q25-51 56-73" stroke-width="1.1"/>
+      <path fill="var(--ink)" d="M134 53l18-23 27 10-26 35Zm-20 14-10 1 4 9 2-3 7 5 1-10Z"/>
+      <path fill="var(--mid)" d="m151 33-16 20 19-3Zm3 17-1 23 23-31Z"/>
+      <path fill="var(--glow)" d="M46 75 57 50l34-1-30 21-3-11L39 56Zm3-17 8 4 16-6Z"/>
+      <path d="m60 58 28-8L48 73" stroke="var(--base)" stroke-width="1.6" fill="none"/>
+      <path fill="var(--ink)" d="M0 101q54 2 80 23 29 18 62 10 66-26 98-23v79H0Z"/>
+      <path fill="var(--ink)" d="m76 126 11-18 9-5 3 6-9 8 3 12zm22 6-4-16 8-3 4 20z"/>
+      <circle fill="var(--ink)" cx="93" cy="100" r="5"/>
+      <path d="M6 89q41-2 46-9m-49 0q27 2 33-3M174 81q31-7 63-7m-47-7q31-11 44-11" stroke="var(--glow)" opacity=".8" stroke-width="1.4" fill="none"/>
+    </symbol>
+    <symbol id="art-keep" viewBox="0 0 240 190">
+      <circle fill="var(--glow)" cx="151" cy="71" r="44"/>
+      <path fill="var(--mid)" d="M0 103 30 89 63 97 92 78 132 91 156 89 189 76 203 80 240 55v135H0Z"/>
+      <path fill="var(--base)" d="M0 144 33 107 45 110 67 95 92 112 179 96 204 87 240 99v91H0Z"/>
+      <path fill="var(--ink)" d="m0 114 48 23 29-10 17-15 17-5V74l-3 2 10-24 10 24-4-2v19l9-8V58l-3 1 10-27 9 27-3-1v21l8 8V70l-2 1 8-21 8 21-3-1v30l14 9 22 12 39-22v91H0Z"/>
+      <path d="M112 86h10M136 68h8M157 79h7m-31 19h11" stroke="var(--glow)" stroke-dasharray="1.2 4" stroke-width="4"/>
+      <path fill="var(--glow)" d="M139 115v-9q3-8 6 0v9Zm0 0-20 9 34 6-45 18 68 24H20l76-25 39-16-23-7Z"/>
+      <path fill="var(--ink)" d="M11 122q37-37 11-74 18 15 33 5-23 18-11 49 7-9 26-11-21 9-20 30l-7 25Z"/>
+      <path fill="var(--glow)" d="M63 39v10h10l-10 2v10l-2-10H51l10-2ZM184 40v5h6l-6 1v6l-1-6h-6l6-1Z"/>
+    </symbol>
 </svg>

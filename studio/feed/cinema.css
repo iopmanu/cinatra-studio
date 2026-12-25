@@ -43,7 +43,10 @@ nav a[aria-current] {color:var(--fg);border-bottom-color:var(--lime)}
 .poster:hover .play {background:var(--lime);color:#151910}
 .credit {position:absolute;bottom:22px;left:5%;right:5%;font-size:14px;line-height:1.42;text-shadow:0 1px 3px #000;color:white;
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.channel {position:absolute;top:21px;left:5%;background:#090b0ebf;color:white;font-size:13px;padding:6px 12px;border-radius:8px}
+.channel,.art-note {position:absolute;top:21px;background:#090b0ec9;color:white;font-size:13px;padding:6px 12px;border-radius:8px}
+.channel {left:5%;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.art-note {right:5%;color:#f4f4f0}
+.art-note ~ .channel {max-width:calc(90% - 130px)}
 .copy {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:15px;min-width:0;padding:clamp(22px,2.6vw,42px)}
 .kicker {font-weight:680;color:var(--lime);font-size:12px;letter-spacing:.1em;text-transform:uppercase}
 .copy h2 {font-size:clamp(30px,3.1vw,46px);letter-spacing:-.045em;line-height:1.05}
@@ -105,7 +108,8 @@ dialog::backdrop {background:#0009;backdrop-filter:blur(6px)}
   .search span, #reload span {display:none}
   #grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}
   .credit {bottom:13px;font-size:13px}
-  .channel {top:12px;font-size:12px}
+  .channel,.art-note {top:12px;font-size:12px;padding:5px 8px}
+  .art-note ~ .channel {max-width:calc(90% - 105px)}
   .play {width:52px;height:52px}
   .copy {padding:18px;gap:12px}
   .scene-tabs {max-height:140px}
@@ -181,7 +185,8 @@ dialog::backdrop {background:#0009;backdrop-filter:blur(6px)}
   .copy {display:contents}
   .copy h2 {font-size:clamp(22px,3vw,31px);overflow-wrap:anywhere}
   .poster {grid-row:1/5;align-self:stretch;min-height:clamp(150px,40vh,240px);aspect-ratio:auto;border-radius:10px}
-  .channel {top:10px;font-size:12px}
+  .channel,.art-note {top:10px;font-size:12px;padding:5px 8px}
+  .art-note ~ .channel {max-width:calc(90% - 105px)}
   .credit {bottom:10px;font-size:12px}
   .play {width:48px;height:48px}
   .reason {font-size:13px;line-height:1.35}

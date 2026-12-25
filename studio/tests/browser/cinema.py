@@ -54,6 +54,7 @@ with sync_playwright() as p:
         initial = films(page)
         assert len(initial) == len(set(initial)) == 9
         expect(page.locator('#current .art')).to_be_visible()
+        expect(page.locator('#current .art-note')).to_have_text('Иллюстрация')
         expect(page.locator('#current img, video, audio, iframe, embed')).to_have_count(0)
     assert receipt.value.ok
     assert ctx.request.get(base + '/api/feed/engagement').json()['impressions'] == 0
@@ -108,6 +109,9 @@ with sync_playwright() as p:
     for width in (1440, 980, 768, 700, 560, 393, 360, 320):
         page.set_viewport_size({'width': width, 'height': 824})
         assert not overlaps(page), (width, overlaps(page))
+        badge = page.locator('#current .art-note').bounding_box()
+        studio = page.locator('#current .channel').bounding_box()
+        assert studio['x'] + studio['width'] + 1 <= badge['x'], (width, studio, badge)
         if width in (1440, 393):
             page.screenshot(path=out / ('cinema-%d.png' % width), animations='disabled')
     page.click('#hidden')

@@ -35,7 +35,7 @@ const starters = [
   ['2571', 'Матрица'], ['4306', 'Шрек'], ['1721', 'Титаник'], ['109487', 'Интерстеллар'],
   ['296', 'Криминальное чтиво'], ['356', 'Форрест Гамп']
 ];
-const original = movie => movie.title.replace(/^(.+), (The|An|A)$/, '$2 $1');
+const original = movie => movie.publisherTitle || movie.title.replace(/^(.+), (The|An|A)$/, '$2 $1');
 const nameOf = movie => movie.ruTitle || original(movie);
 const meta = movie => [movie.year, ...movie.genres.map(g => categories[g] || g)].filter(Boolean).join(' · ');
 const rating = movie => movie.rating?.toLocaleString('ru-RU', {minimumFractionDigits: 1, maximumFractionDigits: 2});
@@ -282,7 +282,7 @@ function cover(movie, small = false) {
   if (job) {
     node.append(imageFor(job));
   } else {
-    decorate(node, movie.id);
+    decorate(node, movie);
   }
   if (small) return node;
   if (state.official && movie.officialPreview) node.append(still(movie.officialPreview));
@@ -519,10 +519,15 @@ function card(movie) {
   node.dataset.id = movie.id;
   const open = button('card-main', null, () => details(movie));
   const n = clipCount(movie);
+  const source = state.q && movie.ruTitle && nameOf(movie) !== original(movie) ? original(movie) : '';
+  const detailsText = [source, movie.year].filter(Boolean).join(' · ');
   open.setAttribute('aria-label', 'Подробнее о фильме «' + nameOf(movie) + '»' +
+    (state.q && detailsText ? ' · ' + detailsText : '') +
     (n ? ' · ' + plural(n, 'клип', 'клипа', 'клипов') : ''));
-  open.title = nameOf(movie);
-  open.append(cover(movie), element('span', 'meta', meta(movie)), reason(movie));
+  open.title = [nameOf(movie), source, movie.year].filter(Boolean).join(' · ');
+  open.append(cover(movie));
+  if(source) open.append(element('span', 'original-name', source));
+  open.append(element('span', 'meta', meta(movie)), reason(movie));
   node.append(open, bookmark(movie));
   const job = footage(movie);
   if (job?.credit) node.append(attribution(job));
@@ -994,7 +999,7 @@ function renderProfileRows() {
     const type = movie.origin !== 'manual' ? 'clips' : movie.weight > 0 ? 'liked' : 'disliked';
     if (profileVote !== 'all' && type !== profileVote) return false;
     if (!terms.length) return true;
-    const haystack = scrubVote([movie.ruTitle, original(movie), movie.year, movie.id].join(' '));
+    const haystack = scrubVote([movie.ruTitle, original(movie), movie.title, movie.year, movie.id].join(' '));
     return terms.every(term => haystack.includes(term));
   });
   $('profileMatches').textContent = 'Показано ' + shown.length + ' из ' + state.profile.length;

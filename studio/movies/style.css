@@ -660,3 +660,5 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
   .release-row .related-scenes { justify-self:start }
   .release-row:has(img) .related-scenes { margin-left:calc(31% + 12px) }
 }
+.card .original-name {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%;
+  margin:9px 0 -3px;color:var(--text);line-height:1.4;font-size:14px;font-weight:600}

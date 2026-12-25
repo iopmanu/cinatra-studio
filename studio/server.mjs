@@ -100,7 +100,8 @@ const related=relatedKeys({library:join(base,'library'),folder:env.CINATRA_DOCUM
   documents:initial.documents,revision});
 const releases=indexReleases(JSON.parse(readFileSync(join(base,'library/official-scenes.json'),'utf8')),
   JSON.parse(readFileSync(join(base,'library/official/descriptions.json'),'utf8')),client.descriptions,
-  JSON.parse(readFileSync(join(base,'library/official/labels-ru.json'),'utf8')),identity.id,related);
+  JSON.parse(readFileSync(join(base,'library/official/labels-ru.json'),'utf8')),identity.id,related,
+  JSON.parse(readFileSync(join(base,'library/official/publisher-names.json'),'utf8')));
 const discovery=createDiscovery({client,visibility,history,manual,load,engagement:views.history,shown:views.shown});
 const queryDir=env.CINATRA_QUERY_MODEL;
 const hasEncoder=queryDir&&['tokenizer.json','onnx/model_quint8_avx2.onnx','2_Dense/model.safetensors']

@@ -98,15 +98,18 @@ async function showActivity(){
 const metadata=movie=>[movie.year,...movie.genres.map(g=>tags[g]).filter(Boolean).slice(0,2)].filter(Boolean).join(' · ');
 function thumb(movie,videoId,featured) {
   const wrap=node(featured?'a':'span',featured?'still poster':'still');
-  decorate(wrap,movie.id);
+  decorate(wrap,movie);
+  const caption = featured ? node('span','art-note','Иллюстрация') : null;
+  if(caption) wrap.append(caption);
   const image=thumbnail(videoId,true);
   if(!image)return wrap;
   const img=node('img');
-  img.src=image;
   img.alt='';
   img.referrerPolicy='no-referrer';
   if (!featured) img.loading='lazy';
   img.onerror=()=>img.remove();
+  img.onload=()=>caption?.remove();
+  img.src=image;
   wrap.append(img);
   return wrap;
 }
