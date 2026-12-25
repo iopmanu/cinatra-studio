@@ -150,3 +150,14 @@ video { display:block; width:100%; aspect-ratio:16/9; max-height:53svh; backgrou
   #scope { gap:12px }
   #scope button { font-size:14px }
 }
+
+#anchor { display:flex; justify-content:space-between; gap:14px; margin-top:24px; padding:16px 22px; border:1px solid #4d6137; border-radius:14px; background:#1b2117 }
+#anchor>span:first-child { display:grid; gap:3px; min-width:0 }
+#anchor small { font-size:13px; font-weight:500; color:#b4c4a5 }
+#anchor strong { font-size:clamp(16px,1.5vw,22px); font-weight:600; overflow-wrap:anywhere }
+#anchor>span:last-child { color:var(--lime); font-size:14px; white-space:nowrap }
+#anchor:hover { border-color:var(--lime) }
+#directory.related .release svg { grid-row:1 / 4 }
+@media(max-width:560px){
+  #anchor { align-items:start; flex-direction:column; gap:6px; margin-top:16px; padding:12px 15px }
+}

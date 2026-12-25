@@ -189,3 +189,15 @@ dialog::backdrop {background:#0009;backdrop-filter:blur(6px)}
   .primary {width:auto;padding-inline:12px}
   .controls .less {flex:0 1 auto}
 }
+
+.controls.with-related {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.controls.with-related > * {width:100%;min-height:46px;height:100%;padding:10px 6px;line-height:1.3;text-align:center;font-size:14px}
+.controls.with-related .related-scenes {display:flex;gap:6px;align-items:center;justify-content:center;border:1px solid #4d6535;border-radius:11px;color:var(--lime);font-weight:600}
+.controls.with-related .related-scenes:hover {background:#25301b}
+.controls.with-related .related-scenes span {font-size:17px}
+@media(min-width:1050px) and (max-width:1310px),(max-width:430px) {
+  .controls.with-related .primary,.controls.with-related .related-scenes {grid-column:1/-1}
+}
+@media(max-width:365px) {
+  .controls.with-related button {font-size:13px;gap:4px}
+}

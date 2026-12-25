@@ -24,3 +24,8 @@ export function thumbnail(key, large = false) {
   if (!youtube(key)) return null;
   return 'https://i.ytimg.com/vi/' + key + (large ? '/hqdefault.jpg' : '/mqdefault.jpg');
 }
+
+export function relatedLink(id) {
+  if (!validKey(id)) throw Error('Invalid scene reference');
+  return '/find.html?' + new URLSearchParams({scope:'cinema',reference:id});
+}

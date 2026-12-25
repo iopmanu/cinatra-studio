@@ -76,8 +76,8 @@ const examples = {
   local: prompts.map(p=>p.textContent),
   cinema: ['Матрица','Красная таблетка','Космический сигнал','Интерстеллар','Полёт дракона'],
 };
-let scope = 'local', nextPage;
-function changeScope(key, reuse = true, initial) {
+let scope = 'local', nextPage, reference;
+function changeScope(key, reuse = true, initial, seed) {
   if (dialog.open) dialog.close();
   const sample = examples[scope].includes(input.value);
   const value = initial || (reuse && !sample && input.value.trim().length >= 2 ? input.value : examples[key][0]);
@@ -91,6 +91,11 @@ function changeScope(key, reuse = true, initial) {
   input.placeholder = isCinema ? 'Название фильма или сцены' : 'Что происходит в кадре?';
   prompts.forEach((btn,i) => { btn.textContent=examples[key][i]; });
   $('prompts').scrollLeft = 0;
+  if (seed) {
+    input.value='';
+    previous=examples.cinema[0];
+    return directory('', null, seed);
+  }
   byText(value);
 }
 function textElement(tag,style,value) {
@@ -99,26 +104,34 @@ function textElement(tag,style,value) {
   el.textContent=value;
   return el;
 }
+function filmLink({movieId,scene}) {
+  return '/movies/?'+new URLSearchParams({official:1,movie:movieId,scene:scene.videoId});
+}
 function release({movieId,title,scene,literal}) {
   const a = document.createElement('a');
   a.className='release';
-  a.href='/movies/?'+new URLSearchParams({official:1,movie:movieId,scene:scene.videoId});
+  a.href=filmLink({movieId,scene});
   const basis=literal?'По словам':'По смыслу';
   a.append(textElement('span','film',title),textElement('span',literal?'basis exact':'basis',basis),
     textElement('strong','',scene.name||scene.caption||scene.title),
     textElement('small','',[scene.seconds&&stamp(scene.seconds),scene.studio].filter(Boolean).join(' · ')),
     document.querySelector('#search button svg').cloneNode(true));
+  if (reference) a.querySelector('.basis').remove();
   return a;
 }
-async function directory(query, page) {
+async function directory(query, page, seed) {
   const more = $('moreScenes'), grid = $('directory');
-  const body = {query,distinct:!episodes,literalOnly:$('literal').checked,limit:8,...page};
+  reference=seed;
+  const options=seed?{reference:seed}:{query,distinct:!episodes,literalOnly:$('literal').checked};
+  const body={...options,limit:8,...page};
   if (active) active.abort();
   const controller = active = new AbortController();
   const timer = setTimeout(() => controller.abort(),20000);
-  retry = () => byText(query);
+  retry = seed?()=>directory('',null,seed):()=>byText(query);
   $('return').hidden = true;
-  $('modes').hidden = false;
+  $('modes').hidden = $('rules').hidden = $('prompts').hidden = !!seed;
+  $('title').textContent=seed?'Похожие сцены':'Поиск сцен';
+  $('directory').classList.toggle('related',!!seed);
   for (const button of prompts) button.setAttribute('aria-pressed',String(query === button.textContent));
   $('sources').setAttribute('aria-pressed',String(episodes));
   $('library').setAttribute('aria-pressed',String(!episodes));
@@ -127,8 +140,9 @@ async function directory(query, page) {
     grid.replaceChildren();
     more.hidden=true;
     nextPage=null;
-    $('heading').textContent='Сцены из кино';
-    $('status').textContent='Ищем по названиям и описаниям…';
+    clearAnchor();
+    $('heading').textContent=seed?'В других фильмах':'Сцены из кино';
+    $('status').textContent=seed?'Сравниваем описания сцен…':'Ищем по названиям и описаниям…';
   }
   more.disabled=true;
   $('empty').hidden=true;
@@ -146,13 +160,20 @@ async function directory(query, page) {
     if (page && rows.length) rows[0].focus();
     const fmt = n=>n.toLocaleString('ru-RU');
     const suffix=(!data.dense&&!body.literalOnly?' · Сейчас доступен только поиск по словам':'');
-    $('heading').textContent=(episodes?'Сцены':'Фильмы')+' · '+fmt(data.total);
-    $('status').textContent='В базе '+fmt(data.scope.movies)+' фильмов и '+fmt(data.scope.scenes)+' сцен'+suffix;
+    if (seed) {
+      const {title,scene}=data.anchor;
+      $('referenceTitle').textContent=title+' · '+(scene.name||scene.caption||scene.title);
+      $('anchor').href=filmLink(data.anchor);
+      $('anchor').hidden=false;
+    }
+    $('heading').textContent=(seed?'В других фильмах':episodes?'Сцены':'Фильмы')+' · '+fmt(data.total);
+    $('status').textContent=seed?'До 24 сцен, по одной из фильма. Сравниваем описания, учитываем жанры и оценки зрителей.':
+      'В базе '+fmt(data.scope.movies)+' фильмов и '+fmt(data.scope.scenes)+' сцен'+suffix;
     more.hidden=!data.more;
     nextPage=data.more?{offset:data.offset+rows.length,token:data.token}:null;
     if (!rows.length) {
       $('empty').hidden=false;
-      $('reason').textContent=body.literalOnly
+      $('reason').textContent=seed?'Близких сцен пока нет. Попробуйте поиск по описанию.':body.literalOnly
         ? 'По этим словам сцен нет. Снимите галочку или попробуйте другое название.'
         : 'Сцен не найдено. Попробуйте название фильма или опишите действие иначе.';
     }
@@ -161,6 +182,8 @@ async function directory(query, page) {
     nextPage=null;
     more.hidden=true;
     grid.replaceChildren();
+    clearAnchor();
+    $('heading').textContent=seed?'В других фильмах':'Сцены из кино';
     $('status').textContent='';
     $('empty').hidden=false;
     $('reason').textContent=controller.signal.aborted || error instanceof TypeError || error instanceof SyntaxError
@@ -174,14 +197,23 @@ async function directory(query, page) {
     }
   }
 }
+function clearAnchor() {
+  $('anchor').hidden=true;
+  $('anchor').removeAttribute('href');
+  $('referenceTitle').textContent='';
+}
 $('local').onclick=() => changeScope('local');
 $('cinema').onclick=() => changeScope('cinema');
 $('literal').onchange=() => byText(input.value.trim().length>=2?input.value:previous);
-$('moreScenes').onclick=() => { if(nextPage&&!active) directory(previous,nextPage); };
+$('moreScenes').onclick=() => { if(nextPage&&!active) directory(previous,nextPage,reference); };
 
 function byText(value) {
   const query = value.trim();
   if (query.length < 2) { input.focus(); return; }
+  clearAnchor();
+  reference=undefined;
+  $('title').textContent='Поиск сцен';
+  $('prompts').hidden=false;
   input.value = previous = query;
   if (scope === 'cinema') {
     history.replaceState(null,'','/find.html?scope=cinema');
@@ -249,7 +281,7 @@ else if (params.get('scope') === 'cinema') {
   // Accept an explicit handoff from title search. byText removes the
   // fragment before searching, so the phrase never goes into GET logs.
   const q = new URLSearchParams(location.hash.slice(1)).get('q')?.trim() || '';
-  changeScope('cinema', false, q.length>=2 && q.length<=90 && /[\p{L}\p{N}]/u.test(q) ? q : '');
+  changeScope('cinema', false, q.length>=2 && q.length<=90 && /[\p{L}\p{N}]/u.test(q) ? q : '',params.get('reference'));
 }
 else byText(defaultQuery);
 let pendingRefresh=false;

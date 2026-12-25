@@ -1,7 +1,7 @@
 """Build an immutable public text index or answer private text queries on stdin.
 
 Only the explicit --download mode uses the network. The index contains public
-metadata and an English-caption vector per labelled scene, never user data.
+metadata, text-search vectors and scene context vectors, never user data.
 """
 
 import argparse
@@ -30,6 +30,7 @@ INPUTS = (
     "official/titles-ru.json",
     "official/labels-ru.json",
     "official/descriptions.json",
+    "official/contexts.json",
 )
 WIDTH = 512 + 384
 METHOD = "clip-e5-symmetric-v1"
@@ -72,19 +73,55 @@ class Encoders:
         return np.concatenate((photo, sentence))
 
 
-def project(raw, center):
+def representation(raw, center):
     # Equal energy for the two spaces. One cosine in the serving graph gives
     # their average up to the final signed 8-bit quantisation.
     diff = raw - center
-    return semantic.pack(
-        np.concatenate((semantic.normalize(diff[:512]), semantic.normalize(diff[512:]))), WIDTH
-    )
+    return np.concatenate((semantic.normalize(diff[:512]), semantic.normalize(diff[512:])))
+
+
+def project(raw, center):
+    return semantic.pack(representation(raw, center), WIDTH)
+
+
+def mean(cache, values):
+    # Count each occurrence; identical captions are embedded only once.
+    center = np.mean([cache[t] for t in values], axis=0, dtype=np.float64).astype(np.float32)
+    center[:512] *= 1.25
+    return center
+
+
+def add_contexts(rows, contexts, model, cache, center):
+    # Center each view separately. Otherwise short queries attract short
+    # documents regardless of what happens in the scene. Keep the free-text
+    # query index unchanged; it still needs names for precise lookups.
+    centers = []
+    for col in (0, 1):
+        values = [v[col] for v in contexts.values() if v[col]]
+        for text in dict.fromkeys(values):
+            if text not in cache:
+                cache[text] = model.raw(text)
+        centers.append(mean(cache, values) if values else None)
+    for row in rows:
+        brief, story = contexts[row["id"]]
+        if not (brief or story):
+            continue
+        caption = row["fields"]["caption"]
+        combined = np.zeros(WIDTH, np.float32)
+        for value, origin, weight in (
+            (brief, centers[0], 0.31),
+            (story, centers[1], 0.56),
+            (caption, center, 0.13),
+        ):
+            if value:
+                combined += weight * representation(cache[value], origin)
+        row["related"] = semantic.pack(combined, WIDTH)
 
 
 def source(library):
     payload = [(library / name).read_bytes() for name in INPUTS]
     revision = hashlib.sha256(b"".join(hashlib.sha256(b).digest() for b in payload)).hexdigest()
-    rows, titles, labels, descriptions = map(json.loads, payload)
+    rows, titles, labels, descriptions, contexts = map(json.loads, payload)
     unique = set()
     entries = []
     for item in rows:
@@ -102,7 +139,21 @@ def source(library):
         entries.append({"id": key, "group": group, "fields": fields})
     if not entries or len(entries) > 16384:
         raise ValueError("Invalid table size")
-    return revision, entries
+    if (
+        not isinstance(contexts, dict)
+        or set(contexts) != unique
+        or any(
+            not isinstance(pair, list)
+            or len(pair) != 2
+            or any(
+                not isinstance(value, str) or len(value) > 512 or (value and not value.strip())
+                for value in pair
+            )
+            for pair in contexts.values()
+        )
+    ):
+        raise ValueError("Invalid public contexts")
+    return revision, entries, contexts
 
 
 def encoders():
@@ -124,7 +175,7 @@ def seal(folder):
 def build(library, folder, model):
     if folder.exists():
         raise FileExistsError(folder)
-    revision, rows = source(library)
+    revision, rows, contexts = source(library)
     center = None
     if model:
         # Estimate both means from English catalogue labels only. Human
@@ -133,12 +184,12 @@ def build(library, folder, model):
         if not values:
             raise ValueError("No descriptions")
         cache = {t: model.raw(t) for t in dict.fromkeys(values)}
-        center = np.mean([cache[t] for t in values], axis=0, dtype=np.float64).astype(np.float32)
-        center[:512] *= 1.25
+        center = mean(cache, values)
         for row in rows:
             caption = row["fields"]["caption"]
             if caption:
                 row["vector"] = project(cache[caption], center)
+        add_contexts(rows, contexts, model, cache, center)
     summary = {"revision": revision, "width": WIDTH if model else 0}
     manifest = {**summary, "version": 1, "rows": rows}
     query = {**summary, "method": METHOD if model else None, "center": center.tolist() if model else []}
@@ -152,7 +203,12 @@ def build(library, folder, model):
             )
         (target / "sha256").write_text(seal(target), encoding="ascii")
         target.rename(folder)
-    return {**summary, "size": len(rows), "vectors": sum("vector" in r for r in rows)}
+    return {
+        **summary,
+        "size": len(rows),
+        "vectors": sum("vector" in r for r in rows),
+        "references": sum("related" in r for r in rows),
+    }
 
 
 def serve(folder):

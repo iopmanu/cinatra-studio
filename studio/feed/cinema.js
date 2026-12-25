@@ -1,5 +1,5 @@
 import {categories as tags} from '../genres.js';
-import {releaseLink,siteName,validRelease,thumbnail} from '../release.js';
+import {relatedLink,releaseLink,siteName,validRelease,thumbnail} from '../release.js';
 import {decorate} from '/movies/covers.js';
 import {createDelivery} from './delivery.js';
 import {movieActivity,movieExposure} from './movie-activity.js';
@@ -208,7 +208,16 @@ function spotlight(movie) {
   like.title=liked?'Снять оценку':'Учитывать при следующем подборе фильмов и сцен';
   const minus=button('less','Меньше такого',()=>hide(movie),'minus');
   minus.title='Скрыть весь фильм на 7 дней';
-  controls.append(external,like,minus);
+  controls.append(external);
+  if (selected.related) {
+    const similar=node('a','related-scenes','Похожие сцены');
+    similar.href=relatedLink(selected.videoId);
+    similar.setAttribute('aria-label','Похожие сцены в других фильмах · '+subtitle(selected));
+    similar.append(node('span','', '→'));
+    controls.append(similar);
+    controls.classList.add('with-related');
+  }
+  controls.append(like,minus);
   copy.append(controls);
   target.replaceChildren(poster,copy);
   target.hidden=false;

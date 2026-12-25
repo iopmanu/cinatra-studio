@@ -18,7 +18,7 @@ function validateIndex(index,rows) {
   }
 }
 
-export function indexReleases(rows, index, rank, names={}, key=id=>id) {
+export function indexReleases(rows, index, rank, names={}, key=id=>id, related=new Set()) {
   if (!Array.isArray(rows)) throw new Error('Invalid official release directory');
   if (index) validateIndex(index,rows);
   const videos = new Set(), movies = new Map();
@@ -33,7 +33,7 @@ export function indexReleases(rows, index, rank, names={}, key=id=>id) {
     const [seconds,caption]=index?.entries[videoId]??[];
     const name=names[videoId];
     movies.get(movieId).push({videoId,studio,title,...(site?{site,slug}:{}),...(seconds?{seconds}:{}),...(caption?{caption}:{}),
-      ...(name?{name}:{})});
+      ...(name?{name}:{}),...(related.has(videoId)?{related:true}:{})});
   }
   if(Object.entries(names).some(([id,name])=>!videos.has(id)||typeof name!=='string'
       ||!name.trim()||name!==name.trim()||name.length>160||/[<>\u0000-\u001f]/.test(name)))

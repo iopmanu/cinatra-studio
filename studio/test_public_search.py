@@ -33,6 +33,7 @@ class DictionaryTest(unittest.TestCase):
             {"1": "Небо", "2": "Море"},
             {"id1": "Облака"},
             {"entries": {"id1": [120, "Clouds"], "id2": [90, "Surf"], "id3": [70, ""]}},
+            {"id1": ["Clouds", "Surf"], "id2": ["Surf", "Clouds"], "id3": ["", ""]},
         ]
         for name, value in zip(public.INPUTS, values, strict=True):
             (self.library / name).write_text(json.dumps(value))
@@ -79,6 +80,10 @@ class DictionaryTest(unittest.TestCase):
         rows = json.loads((self.dest / "entries.json").read_bytes())["rows"]
         self.assertEqual(rows[0]["fields"]["label"], "Облака")
         self.assertNotIn("vector", rows[-1])
+        self.assertEqual(info["references"], 2)
+        self.assertNotIn("related", rows[-1])
+        self.assertNotEqual(rows[0]["related"], rows[0]["vector"])
+        self.assertEqual(len(base64.b64decode(rows[0]["related"])), public.WIDTH)
         raw = np.frombuffer(base64.b64decode(rows[0]["vector"]), dtype=np.int8)
         self.assertEqual(len(raw), 896)
         self.assertAlmostEqual(np.linalg.norm(raw[:512]) / np.linalg.norm(raw[512:]), 1, places=2)
@@ -86,6 +91,24 @@ class DictionaryTest(unittest.TestCase):
         with patch.object(public, "encoders") as boot, self.assertRaises(ValueError):
             public.serve(self.dest)
         boot.assert_not_called()
+
+    def test_contexts_are_bound_to_the_complete_catalog(self):
+        path = self.library / public.INPUTS[-1]
+        original = json.loads(path.read_bytes())
+        rev = public.source(self.library)[0]
+        for values in (
+            {},
+            dict(original, id1=["x"]),
+            dict(original, id4=["", ""]),
+            dict(original, id1=["x", None]),
+            dict(original, id1=["x" * 513, ""]),
+            dict(original, id1=["", " "]),
+        ):
+            path.write_text(json.dumps(values))
+            with self.assertRaisesRegex(ValueError, "contexts"):
+                public.source(self.library)
+        path.write_text(json.dumps(dict(original, id1=["Else", ""])))
+        self.assertNotEqual(rev, public.source(self.library)[0])
 
     @unittest.skipUnless(os.getenv("RUN_DOCUMENT_TEST") == "1", "Needs pinned CLIP and E5 files")
     def test_local_pinned_projection(self):

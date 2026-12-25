@@ -648,3 +648,15 @@ dialog .sub { margin: 10px 0 20px; line-height: 1.55 }
 }
 .official-release.matched { margin: 4px 0; padding: 12px; border-radius: 10px; background: #26311e; box-shadow: inset 0 0 0 1px #6e874c; scroll-margin-block: 80px }
 .official-release.matched .match-label { display: block; color: var(--lime); font-size: 12px; margin-bottom: 4px }
+
+.release-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:0 14px; border-bottom:1px solid var(--edge) }
+.release-row .official-release { border-bottom:none }
+.release-row .related-scenes { display:inline-flex; min-height:44px; align-items:center; justify-content:center; font-size:13px; font-weight:600; text-decoration:none; color:var(--lime); white-space:nowrap }
+.release-row .related-scenes:hover { text-decoration:underline }
+.official-list { container-type:inline-size }
+@container (max-width: 515px) {
+  .release-row { grid-template-columns:minmax(0,1fr) }
+  .release-row .official-release { padding-bottom:4px }
+  .release-row .related-scenes { justify-self:start }
+  .release-row:has(img) .related-scenes { margin-left:calc(31% + 12px) }
+}

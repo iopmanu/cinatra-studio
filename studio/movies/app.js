@@ -1,5 +1,5 @@
 import {decorate} from './covers.js';
-import {validKey,releaseLink,siteName,platform,thumbnail} from '../release.js';
+import {validKey,relatedLink,releaseLink,siteName,platform,thumbnail} from '../release.js';
 import {tastePicker} from '/feed/taste.js';
 import {categories} from '../genres.js';
 'use strict';
@@ -644,7 +644,13 @@ function officialGallery(links, matchId) {
       label.append(element('strong','',name||caption||title),element('small','',meta));
       if (state.official && thumbnail(videoId)) a.append(still(videoId));
       a.append(label);
-      return a;
+      if (!entry.related) return a;
+      const row=element('div','release-row');
+      const similar=element('a','related-scenes','Похожие сцены →');
+      similar.href=relatedLink(videoId);
+      similar.setAttribute('aria-label','Похожие сцены в других фильмах · '+(name||caption||title));
+      row.append(a,similar);
+      return row;
     }));
   }
   draw();

@@ -62,8 +62,14 @@ def exercise(browser, width):
     releases = find("#details .official-release")
     expect(releases).to_have_count(13)
     expect(find("#details .official-release.matched")).to_contain_text("песчаного червя")
-    assert all(h.startswith("https://www.youtube.com/watch?v=") for h in
-               find(".official-list a").evaluate_all("links => links.map(a => a.href)"))
+    # The links to other films are internal. The 13 actual releases must
+    # still point only to the publisher, one per exact scene.
+    urls = releases.evaluate_all("links => links.map(a => a.href)")
+    assert len(set(urls)) == 13 and all(h.startswith("https://www.youtube.com/watch?v=") for h in urls)
+    related = find(".official-list a.related-scenes").evaluate_all("links => links.map(a => a.href)")
+    assert all(h in {base + "/find.html?scope=cinema&reference=" + u.split("?v=")[1] for u in urls}
+               for h in related)
+    assert find(".official-list a").count() == len(urls) + len(related)
     assert not find(".missing-clips, video, iframe").count()
     page.screenshot(path=out / f"release-{width}.png")
     assert not ctx.request.get(base + "/api/movies?limit=1").json()["profile"]

@@ -17,7 +17,7 @@ import {createMovieKeys} from './movie-keys.mjs';
 import {createRanker} from './ranker.mjs';
 import {createOrderPreview} from './learned.mjs';
 import {createEngagement} from './engagement.mjs';
-import {createDirectorySearch,directoryRevision} from './public-search.mjs';
+import {createDirectorySearch,directoryRevision,relatedKeys} from './public-search.mjs';
 import {indexReleases} from './official.mjs';
 import {readManifest} from './manifest.mjs';
 import {createCinema} from './cinema.mjs';
@@ -85,7 +85,7 @@ function examples(){
 if(env.STUDIO_SCENE_SHARD==='1'){
   client.mountLibrary([...examples().values()].filter(j=>!j.studioOnly),load);
 }
-await client.health();
+const initial=await client.health();
 const visibility=createVisibility(db,examples,{
   delayMs:Number(env.PUBLICATION_DELAY_MS||60000),publicTitles,identity,
   ratings:{
@@ -95,16 +95,18 @@ const visibility=createVisibility(db,examples,{
 });
 const {getJob,listJobs,viewerJob}=visibility;
 const views=createEngagement(db,{viewerJob,load});
+const revision=directoryRevision(join(base,'library'));
+const related=relatedKeys({library:join(base,'library'),folder:env.CINATRA_DOCUMENT_SHARD,
+  documents:initial.documents,revision});
 const releases=indexReleases(JSON.parse(readFileSync(join(base,'library/official-scenes.json'),'utf8')),
   JSON.parse(readFileSync(join(base,'library/official/descriptions.json'),'utf8')),client.descriptions,
-  JSON.parse(readFileSync(join(base,'library/official/labels-ru.json'),'utf8')),identity.id);
+  JSON.parse(readFileSync(join(base,'library/official/labels-ru.json'),'utf8')),identity.id,related);
 const discovery=createDiscovery({client,visibility,history,manual,load,engagement:views.history,shown:views.shown});
 const queryDir=env.CINATRA_QUERY_MODEL;
 const hasEncoder=queryDir&&['tokenizer.json','onnx/model_quint8_avx2.onnx','2_Dense/model.safetensors']
   .every(name=>existsSync(join(queryDir,name)));
 const encoder=createEncoder({folder:hasEncoder?queryDir:null,python:env.PYTHON||'python3'});
 const search=createSearch({client,encoder,visibility,load,shown:views.shown});
-const revision=directoryRevision(join(base,'library'));
 const textEncoder=createEncoder({folder:hasEncoder&&env.CINATRA_TEXT_MODEL?env.CINATRA_DOCUMENT_SHARD:null,
   directoryRevision:revision,python:env.PYTHON||'python3'});
 const directory=createDirectorySearch({client,releases,titles:publicTitles,visibility,encoder:textEncoder,revision});
@@ -333,7 +335,8 @@ const server=createServer(async(req,res)=>{
     if(read && route==='/api/health'){
       const {ready,orderPreview,search:find,documents}=await client.health();
       return reply({status:ready?'ok':'degraded',ranker:ready,speech:speechEnabled,demo:!!demoMeta(),
-        directorySearch:directory.enabled(documents),directoryWorker:textEncoder.status(),
+        directorySearch:directory.enabled(documents),relatedScenes:directory.enabled(documents)&&related.size===documents.references?related.size:0,
+        directoryWorker:textEncoder.status(),
         sceneSearch:!!find&&encoder.configured,similarScenes:!!find,searchWorker:encoder.status(),
         orderPreview:!!previewOrder&&orderPreview===true,transport:client.state()},ready?200:503);
     }

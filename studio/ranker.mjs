@@ -164,8 +164,8 @@ export function createRanker(url,request=fetch,keys=createMovieKeys()){
   }
   async function documents(payload){
     return invoke('/v2/documents',payload,r=>{
-      const {revision,vector,offset,limit}=payload;
-      requireReply(r.revision===revision&&r.dense===!!vector&&Number.isSafeInteger(r.total)
+      const {revision,vector,reference,offset,limit}=payload;
+      requireReply(r.revision===revision&&r.dense===!!(vector||reference)&&Number.isSafeInteger(r.total)
         &&r.total>=0&&r.total<=16384&&r.items.length===Math.max(0,Math.min(limit,r.total-offset))
         &&r.more===(offset+r.items.length<r.total));
       const seen=new Set();
@@ -173,6 +173,7 @@ export function createRanker(url,request=fetch,keys=createMovieKeys()){
       for(const row of r.items){
         requireReply(validKey(row?.id)
           &&!seen.has(row.id)&&typeof row.literal==='boolean'&&(r.dense||row.literal)
+          &&(!reference||(row.id!==reference&&!row.literal))
           &&Number.isFinite(row.score)&&row.score>0&&row.score<=prev);
         seen.add(row.id);
         prev=row.score;
