@@ -1,5 +1,6 @@
 // A reference to an official release is never an upload, publication or local clip.
 import {createHash} from 'node:crypto';
+import {validRelease,platform} from './web/release.js';
 
 function validateIndex(index,rows) {
   const size=Object.keys(index.prototypes??{}).length;
@@ -21,16 +22,17 @@ export function indexReleases(rows, index, rank, names={}) {
   if (!Array.isArray(rows)) throw new Error('Invalid official release directory');
   if (index) validateIndex(index,rows);
   const videos = new Set(), movies = new Map();
-  for (const {movieId, videoId, studio, title} of rows) {
+  for (const row of rows) {
+    const {movieId, videoId, studio, title, site, slug} = row;
     if (typeof movieId !== 'string' || !/^[1-9]\d{0,9}$/.test(movieId)
-        || typeof videoId !== 'string' || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)
+        || !validRelease(row)
         || videos.has(videoId) || ![title, studio].every(s => typeof s === 'string' && s.trim() && s.length <= 320))
       throw new Error('Bad or duplicate official release');
     videos.add(videoId);
     if (!movies.has(movieId)) movies.set(movieId, []);
     const [seconds,caption]=index?.entries[videoId]??[];
     const name=names[videoId];
-    movies.get(movieId).push({videoId,studio,title,...(seconds?{seconds}:{}),...(caption?{caption}:{}),
+    movies.get(movieId).push({videoId,studio,title,...(site?{site,slug}:{}),...(seconds?{seconds}:{}),...(caption?{caption}:{}),
       ...(name?{name}:{})});
   }
   if(Object.entries(names).some(([id,name])=>!videos.has(id)||typeof name!=='string'
@@ -90,7 +92,10 @@ export function indexReleases(rows, index, rank, names={}) {
       return {...page, officialTotal: movies.size, officialScenes: videos.size,
         items: page.items.map(m => {
           const entries = movies.get(m.id);
-          return entries ? {...m, officialCount: entries.length, officialPreview: entries[0].videoId} : m;
+          if (!entries) return m;
+          const first=entries.find(scene=>!scene.site);
+          return {...m, officialCount:entries.length, officialPlatform:platform(entries),
+            ...(first?{officialPreview:first.videoId}:{})};
         })};
     }
   };

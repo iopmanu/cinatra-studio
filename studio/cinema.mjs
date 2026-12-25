@@ -2,6 +2,7 @@
 // a local playback, a completed view, an opinion or a publication grant.
 import {randomBytes} from 'node:crypto';
 import {createFeedPages} from './pages.mjs';
+import {movieYears} from './catalog.mjs';
 import {createCinemaActivity} from './cinema-activity.mjs';
 
 const day=86_400_000, receiptTTL=3_600_000;
@@ -37,6 +38,9 @@ export function createCinema(db,{releases,titles,visibility,discovery,client,man
     if(params.getAll('surface').length>1||!['feed','cinema'].includes(surface))
       fail(400,'Неизвестный раздел.');
     if(!params.has('limit'))fail(400,'Укажите размер страницы.');
+    const period=movieYears(params);
+    const byYear=period.since!=null||period.until!=null;
+    if(byYear&&surface!=='cinema')fail(400,'Выберите период в разделе «Кино».');
     const unrated=params.has('unrated');
     if(unrated&&(params.get('unrated')!=='1'||params.getAll('unrated').length!==1||surface!=='cinema'))
       fail(400,'Неизвестный фильтр оценок.');
@@ -55,7 +59,7 @@ export function createCinema(db,{releases,titles,visibility,discovery,client,man
         :marked?allowed.filter(id=>prior.has('movie:'+id)||!marked.has(id)):allowed;
       const choices=eligible.filter(id=>!prior.has('movie:'+id)&&!recent.has(id));
       const previous=eligible.filter(id=>prior.has('movie:'+id)).length;
-      const {items,signals,total,catalogSize,retrieval}=await discovery.directory(owner,choices,limit);
+      const {items,signals,total,catalogSize,retrieval}=await discovery.directory(owner,choices,limit,period);
       const ordered=await releases.order(items.map(m=>m.id),signals.filter(s=>s.origin==='manual'));
       const current=ids(owner);
       const latest=unrated?rated():null;
@@ -75,10 +79,11 @@ export function createCinema(db,{releases,titles,visibility,discovery,client,man
       const scope={catalog:catalogSize??retrieval?.catalogSize??null,films:releases.filmCount,scenes:releases.sceneCount,
         hidden:releases.filmCount-allowed.length,seen:eligible.length-previous-choices.length,
         ...(unrated?{rated:allowed.length-eligible.length}:{}),
+        ...(byYear?{period:{...period,excluded:Math.max(0,choices.length-total)}}:{}),
         ...(local?{local:allowed.length-eligible.length}:{})};
       return {clips,scope,profileSize:signals.length,librarySize:eligible.length,hiddenFilms:visibility.hidden(owner),
         page:{total:total+previous,hasMore:total>clips.length}};
-    },'cinema:'+surface+(unrated?':unrated':''));
+    },'cinema:'+surface+(unrated?':unrated':'')+(byYear?':'+(period.since??'')+':'+(period.until??''):''));
     const items=result.clips.map(({jobId,...item})=>item);
     if(issue&&items.length){
       db.exec('BEGIN IMMEDIATE');

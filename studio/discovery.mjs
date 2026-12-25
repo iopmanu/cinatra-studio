@@ -311,9 +311,9 @@ export function createDiscovery({client,visibility,history,manual,load,engagemen
     return {items,entered:items.filter(m=>m.previousPosition===null).length};
   }
 
-  async function directory(owner,ids,limit){
+  async function directory(owner,ids,limit,period={}){
     const view=await snapshot(owner,{mixed:true,profileOnly:true});
-    const result=await view.page({directory:ids,limit,offset:0});
+    const result=await view.page({directory:ids,limit,offset:0,since:period.since,until:period.until});
     view.checkGrants();
     view.checkHidden();
     return {...result,signals:view.signals};

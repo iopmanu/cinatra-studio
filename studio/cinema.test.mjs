@@ -22,7 +22,8 @@ function fixture(t,n=7,manual=()=>[],client){
   let now=1700000000000;
   const clock=()=>now;
   const visibility=createVisibility(db,()=>new Map([[job.id,job]]),{clock,publicTitles:titles});
-  const discovery={async directory(owner,eligible,limit){
+  const discovery={async directory(owner,eligible,limit,{since,until}={}){
+    eligible=eligible.filter(id=>(since==null||2016+Number(id)>=since)&&(until==null||2016+Number(id)<=until));
     return {items:eligible.slice(0,limit).map(id=>({id,title:'Unknown',genres:[],channels:['history']})),
       total:eligible.length,signals:[{origin:'manual',id:'1',weight:1},{origin:'watch',id:'2',weight:.7}]};
   }};
@@ -369,4 +370,28 @@ test('an empty release shelf needs no ranker call',async t=>{
   const client={source:async id=>({id,genres:[]}),movies:()=>assert.fail('empty shelf')};
   const {service}=fixture(t,1,()=>[],client);
   assert.deepEqual(await service.alternatives(viewer,'1'),{items:[]});
+});
+
+test('release dates restrict the ranked shelf before pagination and scope the cursor',async t=>{
+  const {service,visibility}=fixture(t,7,()=>[{id:'5',weight:1}]);
+  const read=(suffix,cursor)=>service.page(viewer,new URLSearchParams('limit=2&'+suffix+(cursor?'&cursor='+cursor:'')));
+  const window='since=2020&until=2022';
+  const first=await read(window);
+  assert.deepEqual(ids(first),['4','5']);
+  assert.deepEqual(first.scope.period,{since:2020,until:2022,excluded:4});
+  assert.equal(first.page.total,3);
+  const token=first.page.nextCursor;
+  assert.ok(token);
+  for(const suffix of ['','since=2020','until=2022',window+'&unrated=1','since=2019&until=2022'])
+    await assert.rejects(read(suffix,token),invalid(410));
+  const last=await read(window,token);
+  assert.deepEqual(ids(last),['6']);
+  assert.equal(last.page.total,3);
+  assert.equal(last.page.nextCursor,null);
+  visibility.hideTitle(viewer,'4','b'.repeat(32));
+  assert.deepEqual(ids(await read(window+'&unrated=1')),['6']);
+  assert.deepEqual(ids(await read('until=2018')),['1','2']);
+  assert.deepEqual(ids(await read('since=2024')),[]);
+  for(const suffix of ['since=2020&surface=feed','since=200','since=2000&since=2000','until=','until=1998&since=2011'])
+    await assert.rejects(read(suffix),invalid(400));
 });

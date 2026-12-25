@@ -42,7 +42,8 @@
     </div>
     <section id="coverage" aria-label="Размер каталога и подборки" hidden>
       <a href="/movies/" id="all-films"><span>Все фильмы</span><svg aria-hidden="true"><use href="#external"/></svg></a>
-      <a href="/movies/?official=1" id="with-scenes"><span>Сцены на YouTube</span><svg aria-hidden="true"><use href="#external"/></svg></a>
+      <a href="/movies/?official=1" id="with-scenes"><span>Фильмы со сценами</span><svg aria-hidden="true"><use href="#external"/></svg></a>
+      <label class="unrated"><input type="checkbox" id="recent">С 2020 года</label>
       <label class="unrated"><input type="checkbox" id="unrated">Без моих оценок</label>
       <button id="activity-open" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#stats"/></svg>Мои действия</button>
       <details id="exclusions">
@@ -70,7 +71,7 @@
         <div><dt>Показано карточек</dt><dd id="cards-seen"></dd></div>
         <div><dt>С выбором сцен</dt><dd id="has-choice"></dd></div>
         <div><dt>Выбрана сцена</dt><dd id="cards-selected"></dd></div>
-        <div><dt>Нажата ссылка на YouTube</dt><dd id="cards-opened"></dd></div>
+        <div><dt>Переход к сцене</dt><dd id="cards-opened"></dd></div>
       </dl>
       <div class="rate"><span>Доля карточек с переходом</span><strong id="click-rate"></strong></div>
       <h3>Когда порядок изменился</h3>
@@ -78,7 +79,7 @@
       <p id="from-feed" hidden></p>
     </div>
     <details><summary>Как считаем</summary>
-      <p>Показ засчитывается после секунды на экране или явного выбора сцены либо ссылки. Каждое действие учитывается один раз на карточку. При сравнении порядка учитывается только первый переход с карточки. Открытие YouTube не подтверждает просмотр.</p>
+      <p>Показ засчитывается после секунды на экране или явного выбора сцены либо ссылки. Каждое действие учитывается один раз на карточку. При сравнении порядка учитывается только первый переход с карточки. Переход на сайт издателя не подтверждает просмотр.</p>
       <p>В статистике раздела нет действий со страниц каталога. При восстановлении фильма его прежние показы удаляются. Сброс истории в ленте очищает и эту статистику.</p>
     </details>
   </dialog>

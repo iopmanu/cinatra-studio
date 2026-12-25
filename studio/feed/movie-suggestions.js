@@ -29,7 +29,7 @@ export function movieSuggestions({api,delivery,blocked,hidden,hide}){
     const cover=element('span','movie-motif');
     decorate(cover,movie.id);
     const text=element('span','movie-label');
-    text.append(element('small','','Кино · '+scenes(movie.scenes.length)+' на YouTube'),
+    text.append(element('small','','Кино · '+scenes(movie.scenes.length)+' у издателя'),
       element('b','',movie.title+(movie.year?' ('+movie.year+')':'')));
     const arrow=document.createElementNS('http://www.w3.org/2000/svg','svg');
     const use=document.createElementNS(arrow.namespaceURI,'use');

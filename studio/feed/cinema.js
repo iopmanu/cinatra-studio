@@ -1,4 +1,5 @@
 import {categories as tags} from '../genres.js';
+import {releaseLink,siteName,validRelease,thumbnail} from '../release.js';
 import {decorate} from '/movies/covers.js';
 import {createDelivery} from './delivery.js';
 import {movieActivity,movieExposure} from './movie-activity.js';
@@ -31,6 +32,8 @@ function button(className,text,click,glyph) {
 let profile, cursor, active, selectionSize, scope, timer, stale=false, loading=false, saving=false;
 const number = n => new Intl.NumberFormat('ru-RU',{useGrouping:'always'}).format(n);
 let scene=0, films=[], hidden=[], signals=0;
+let from2020=new URL(location.href).searchParams.get('since')==='2020';
+$('recent').checked=from2020;
 let unrated=new URL(location.href).searchParams.get('unrated')==='1';
 $('unrated').checked=unrated;
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('cinatra:feed:change') : null;
@@ -96,9 +99,10 @@ const metadata=movie=>[movie.year,...movie.genres.map(g=>tags[g]).filter(Boolean
 function thumb(movie,videoId,featured) {
   const wrap=node(featured?'a':'span',featured?'still poster':'still');
   decorate(wrap,movie.id);
+  const image=thumbnail(videoId,true);
+  if(!image)return wrap;
   const img=node('img');
-  // Fixed origin, vetted ID, no embedded player or media request.
-  img.src='https://i.ytimg.com/vi/'+videoId+'/hqdefault.jpg';
+  img.src=image;
   img.alt='';
   img.referrerPolicy='no-referrer';
   if (!featured) img.loading='lazy';
@@ -107,7 +111,7 @@ function thumb(movie,videoId,featured) {
   return wrap;
 }
 function watchLink(link,video) {
-  link.href='https://www.youtube.com/watch?v='+video.videoId;
+  link.href=releaseLink(video);
   link.target='_blank';
   link.rel='noopener noreferrer';
   link.title=video.title+' · '+video.studio;
@@ -132,7 +136,7 @@ function spotlight(movie) {
   poster.dataset.display=movie.display;
   watchLink(poster,selected);
   activity.follow(poster,movie,selected);
-  poster.setAttribute('aria-label',movie.title+' · открыть сцену '+(scene+1)+' на YouTube');
+  poster.setAttribute('aria-label',movie.title+' · открыть сцену '+(scene+1)+' на '+siteName(selected));
   const play=node('span','play'); play.append(icon('play'));
   poster.append(play,node('span','channel',selected.studio),node('span','credit',subtitle(selected)));
   if(selected.seconds)poster.append(node('span','runtime',duration(selected.seconds)));
@@ -195,7 +199,7 @@ function spotlight(movie) {
     copy.append(block);
   }
   const controls=node('div','controls');
-  const external=node('a','primary','Открыть на YouTube');
+  const external=node('a','primary','Открыть на '+siteName(selected));
   external.append(icon('external'));watchLink(external,selected);
   activity.follow(external,movie,selected);
   const liked=movie.vote===1;
@@ -239,40 +243,47 @@ function render() {
   $('coverage').hidden=!scope;
   if (scope) {
     $('all-films').firstElementChild.textContent=scope.catalog?'Все фильмы · '+number(scope.catalog):'Все фильмы';
-    const caption='Сцены на YouTube · '+number(scope.films);
+    const caption='Фильмы со сценами · '+number(scope.films);
     $('with-scenes').firstElementChild.textContent=caption;
     $('with-scenes').setAttribute('aria-label',caption+'. Найти фильм с официальными сценами');
     $('available').textContent='В подборке · '+number(selectionSize);
     const hidden=scope.hidden, seen=scope.seen;
     const unavailable=Math.max(0,scope.films-hidden-seen-(scope.rated||0)-selectionSize);
-    $('why-count').textContent=sceneCount(scope.scenes)+' на официальных каналах YouTube. '+
+    $('why-count').textContent=sceneCount(scope.scenes)+' на YouTube и Rotten Tomatoes. '+
       'За последние сутки уже показано — '+number(seen)+'. Скрыто на 7 дней — '+number(hidden)+'.'+
       (unrated?' Фильтр исключил ещё '+number(scope.rated||0)+' с вашими оценками.':'')+
-      (unavailable?' Нет в текущем каталоге — '+number(unavailable)+'.':'')+
+      (scope.period?' За пределами периода или каталога — '+number(scope.period.excluded)+'.':
+        unavailable?' Нет в текущем каталоге — '+number(unavailable)+'.':'')+
       ' Фильмы без таких ссылок можно найти и оценить во всём каталоге.';
   }
   $('more').hidden=!cursor;
   $('suggestions').hidden=!rest.length&&!cursor;
-  $('status').textContent=active?'':unrated&&scope?.rated
+  $('status').textContent=active?'':from2020
+    ?'Среди фильмов с 2020 года пока нет новых карточек. Снимите фильтр, чтобы увидеть другие годы.'
+    :unrated&&scope?.rated
     ?'Других фильмов пока нет. Снимите фильтр «Без моих оценок», чтобы вернуть отмеченные фильмы.'
     :'Свежие фильмы закончились. Через 24 часа просмотренные карточки вернутся в подборку.';
   drawHidden();
   observe();
 }
-async function load(append=false,filter=unrated) {
+async function load(append=false,filter=unrated,period=from2020) {
   if (loading||saving) return;
   loading=true;
-  $('unrated').disabled=$('reload').disabled=$('more').disabled=true;
+  $('recent').disabled=$('unrated').disabled=$('reload').disabled=$('more').disabled=true;
   try {
     await delivery.flush();
-    const url='/api/feed/cinema?limit=9'+(filter?'&unrated=1':'')+(append&&cursor?'&cursor='+encodeURIComponent(cursor):'');
+    const url='/api/feed/cinema?limit=9'+(filter?'&unrated=1':'')+(period?'&since=2020':'')+(append&&cursor?'&cursor='+encodeURIComponent(cursor):'');
     const result=await (await api(url)).json();
     if (!Array.isArray(result.items)||!result.page||!result.items.every(m=>
-      /^[1-9]\d*$/.test(m.id)&&m.scenes?.length&&m.scenes.every(v=>/^[\w-]{11}$/.test(v.videoId)))) throw Error('Bad page');
+      /^[1-9]\d*$/.test(m.id)&&m.scenes?.length&&m.scenes.every(validRelease))) throw Error('Bad page');
     if(filter!==Number.isInteger(result.scope?.rated))throw Error('Bad filter');
-    if (filter!==unrated) {
+    if (period!==(result.scope?.period?.since===2020))throw Error('Bad period');
+    if (filter!==unrated||period!==from2020) {
       unrated=filter;
+      from2020=period;
       const address=new URL(location.href);
+      if (from2020) address.searchParams.set('since','2020');
+      else address.searchParams.delete('since');
       if (unrated) address.searchParams.set('unrated','1');
       else address.searchParams.delete('unrated');
       history.replaceState(null,'',address);
@@ -296,17 +307,18 @@ async function load(append=false,filter=unrated) {
   } finally {
     loading=false;
     $('unrated').checked=unrated;
-    $('unrated').disabled=$('reload').disabled=$('more').disabled=false;
+    $('recent').checked=from2020;
+    $('recent').disabled=$('unrated').disabled=$('reload').disabled=$('more').disabled=false;
     sync();
   }
 }
 async function change(action) {
   if (saving||loading) return;
   saving=true;
-  $('unrated').disabled=true;
+  $('recent').disabled=$('unrated').disabled=true;
   try { await action();channel?.postMessage(profile); }
   catch { toast('Не удалось сохранить изменение. Попробуйте ещё раз.'); }
-  finally { saving=false;$('unrated').disabled=false;sync(); }
+  finally { saving=false;$('recent').disabled=$('unrated').disabled=false;sync(); }
 }
 function vote(movie,weight) {
   return change(async()=>{
@@ -359,6 +371,7 @@ $('shelf').onclose=()=>{ observe();sync() };
 $('more').onclick=()=>load(true);
 $('reload').onclick=()=>load();
 $('unrated').onchange=()=>load(false,$('unrated').checked);
+$('recent').onchange=()=>load(false,unrated,$('recent').checked);
 window.addEventListener('pageshow',e=>{if(e.persisted)load()});
 channel?.addEventListener('message',e=>{if(profile&&e.data===profile){stale=true;sync()}});
 document.addEventListener('visibilitychange',()=>{observe();sync()});

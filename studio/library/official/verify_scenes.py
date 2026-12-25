@@ -3,6 +3,8 @@ import argparse
 from collections import Counter
 from functools import lru_cache
 import hashlib
+import html
+import unicodedata
 import csv
 import json
 from pathlib import Path
@@ -89,6 +91,66 @@ def check_source(x, y, record, pairs):
                 and y["tmdbType"] == "Clip", f"Movie reference mismatch for {vid}")
 
 
+RT = "https://www.rottentomatoes.com"
+CLIP = re.compile(r"^(.+?): (?:(?:Exclusive )?Movie Clip|Official Clip|Exclusive Clip|Clip) [–-] (.+)$", re.I)
+
+
+def identity(title):
+    # Keep articles. "Soul" and "The Soul" were released a year apart.
+    text = html.unescape(title).lower()
+    text = re.sub(r"^(.+), (a|the|an)$",r"\2 \1",text)
+    text = unicodedata.normalize("NFKD",text).encode("ascii","ignore").decode("ascii")
+    return re.sub("[^a-z0-9]+","",text.replace("&","and").replace("+","plus"))
+
+
+def film_list(folder):
+    result = {}
+    for name in ("movies.csv","extras.csv"):
+        with (folder/name).open(encoding="utf-8-sig", newline="") as f:
+            for row in csv.DictReader(f):
+                match = re.fullmatch(r"(.+?)\s*\((\d{4})\)\s*",row["title"])
+                if match:
+                    result[row["movieId"]] = (match[1],int(match[2]))
+    return result
+
+
+def check_page(item, evidence, source):
+    path = "/m/"+item["slug"]+"/videos/"+item["videoId"]
+    canonical = re.search(r'<link\s+rel="canonical"\s+href="([^"]+)"',source)
+    heading = re.search(r'<meta\s+property="og:title"\s+content="([^"]+)"',source)
+    require(canonical and canonical[1] == RT+path and heading and
+            html.unescape(heading[1]).strip().endswith(item["title"]), "Unexpected landing page")
+    entities = [json.loads(t) for t in re.findall(
+        r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>',source,re.S)]
+    films = [x for x in entities if isinstance(x,dict) and x.get("@type")=="Movie"]
+    require(len(films)==1 and films[0]["name"]==evidence["film"]
+            and str(films[0]["createdDate"])[:4]==str(evidence["year"]), "Unexpected movie metadata")
+    raw = re.search(r'<script id="videos" type="application/json">(.*?)</script>',source,re.S)
+    require(raw, "Missing clip list")
+    entries = [x for x in json.loads(raw[1]) if x["videoPageUrl"]==path]
+    require(len(entries)==1 and entries[0]["videoType"]=="CLIP" and entries[0]["isRedBand"] is False
+            and html.unescape(entries[0]["title"]).strip()==item["title"]
+            and round(float(entries[0]["durationInSeconds"]))==evidence["durationSeconds"],"Unconfirmed clip")
+
+
+def check_publisher(item, evidence, films, ids):
+    mid, vid = item["movieId"], item["videoId"]
+    require(set(item)=={"site","movieId","videoId","slug","title","studio"} and item["site"]=="rt"
+            and item["studio"]=="Rotten Tomatoes" and re.fullmatch("[a-z0-9_-]{1,120}",item["slug"])
+            and re.fullmatch("[a-zA-Z0-9_-]{12}",vid), "Invalid publisher record")
+    require((mid,vid)==(evidence["movieId"],evidence["videoId"])
+            and evidence["url"]==f"{RT}/m/{item['slug']}/videos/{vid}"
+            and evidence["videoType"]=="CLIP" and evidence["isRedBand"] is False
+            and re.fullmatch(r"\d{4}-\d{2}-\d{2}",evidence["checked"])
+            and 20<=evidence["durationSeconds"]<=300, f"Missing evidence for {vid}")
+    title,year = films[mid]
+    match = CLIP.fullmatch(item["title"])
+    require(match and not NON_SCENE.search(item["title"]) and 0<len(match[2].strip())<=140
+            and identity(title) and identity(title)==identity(match[1])==identity(evidence["film"])
+            and abs(evidence["year"]-year)<=1 and evidence["imdbId"]=="tt"+ids[mid]["imdbId"]
+            and re.fullmatch("tt[0-9]{5,10}",evidence["imdbId"]), f"Invalid film or type for {vid}")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("links", type=Path, help="MovieLens links.csv for the combined catalog")
@@ -104,7 +166,7 @@ def main():
             p.error("Use an HTTPS origin without paths or credentials")
     items = json.loads((ROOT.parent / "official-scenes.json").read_text())
     evidence = []
-    for part in ("evidence.json", "condensed.json"):
+    for part in ("evidence.json", "condensed.json", "publisher.json"):
         evidence.extend(json.loads((ROOT / part).read_text(encoding="utf-8")))
     names = json.loads((ROOT / "titles-ru.json").read_text())
     require(set(names) == {x["movieId"] for x in items}, "Title index does not cover movie IDs")
@@ -112,11 +174,21 @@ def main():
                 and not re.search(r"[<>\x00-\x1f]", t) for t in names.values()), "Invalid display title")
     with args.links.open(encoding="utf-8-sig", newline="") as fp:
         ids = {r["movieId"]: r for r in csv.DictReader(fp)}
+    films = film_list(args.links.parent) if any(x.get("site")=="rt" for x in items) else {}
     seen = set()
     counts = Counter()
     for x, y in zip(items, evidence, strict=True):
         mid, vid = x["movieId"], x["videoId"]
         if args.movie and mid not in args.movie:
+            continue
+        if x.get("site")=="rt":
+            check_publisher(x,y,films,ids)
+            require(vid not in seen,f"Duplicate scene {vid}")
+            if args.origin:
+                check_page(x,y,get_metadata(y["url"]))
+                time.sleep(2)
+            seen.add(vid)
+            counts[mid]+=1
             continue
         require(re.fullmatch(r"[\w-]{11}", vid, re.ASCII) and vid not in seen, f"Bad ID {vid}")
         seen.add(vid)

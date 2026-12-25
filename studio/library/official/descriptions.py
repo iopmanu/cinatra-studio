@@ -294,7 +294,7 @@ def compile_index(catalog, model, output):
     genres = cues()
     prototypes = directions(encode, genres)
     evidence = []
-    for name in ("evidence.json", "condensed.json"):
+    for name in ("evidence.json", "condensed.json", "publisher.json"):
         evidence.extend(json.loads((ROOT / name).read_text(encoding="utf-8")))
     rows = json.loads((ROOT.parent / "official-scenes.json").read_text(encoding="utf-8"))
     films = titles(catalog)
@@ -305,7 +305,11 @@ def compile_index(catalog, model, output):
         mid = release["movieId"]
         if record["videoId"] != key or record["movieId"] != mid or key in entries:
             raise ValueError("Release metadata out of sync")
-        name = caption(release["title"], release["studio"], films[mid])
+        if release.get("site") == "rt":
+            # The release validator checks the exact title and label separator.
+            name = re.split(r" Clip [–-] ", release["title"], maxsplit=1, flags=re.I)[1].strip()
+        else:
+            name = caption(release["title"], release["studio"], films[mid])
         entries[key] = [record["durationSeconds"], name]
         by_film[mid].append(key)
     # Do not change the order if any row is unlabeled or repeats a label.

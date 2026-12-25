@@ -1,4 +1,5 @@
 import {decorate} from './covers.js';
+import {validKey,releaseLink,siteName,platform,thumbnail} from '../release.js';
 import {tastePicker} from '/feed/taste.js';
 import {categories} from '../genres.js';
 'use strict';
@@ -43,7 +44,7 @@ const releaseYear = key => /^[1-9]\d{3}$/.test(initial.get(key)) ? initial.get(k
 const since = releaseYear('since'), until = releaseYear('until');
 let linkedMovie = initial.get('movie');
 const sceneParam = initial.get('scene');
-const linkedScene = /^[A-Za-z0-9_-]{11}$/.test(sceneParam || '') ? sceneParam : null;
+const linkedScene = validKey(sceneParam) ? sceneParam : null;
 const state = {
   q: (initial.get('q') || '').slice(0, 90), genre: initial.get('genre') || '',
   period: (since || until) && !(since && until && since > until) ? since + ':' + until : '',
@@ -304,8 +305,8 @@ function cover(movie, small = false) {
     badges.append(clips);
   }
   if (movie.officialCount && (!job || state.official)) {
-    const link = element('b', 'online-count', 'YouTube · ' + movie.officialCount);
-    link.title = plural(movie.officialCount,'сцена','сцены','сцен') + ' на официальных каналах';
+    const link = element('b', 'online-count', (movie.officialPlatform || 'Сцены') + ' · ' + movie.officialCount);
+    link.title = plural(movie.officialCount,'сцена','сцены','сцен') + ' на сайте издателя';
     badges.append(link);
   }
   node.append(label, badges);
@@ -600,12 +601,13 @@ function still(id) {
   img.alt = '';
   img.referrerPolicy = 'no-referrer';
   img.onerror = () => img.remove();
-  img.src = 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
+  img.src = thumbnail(id);
   return img;
 }
 function officialGallery(links, matchId) {
   const block = element('section','official-list');
-  const heading = element('h3','','Сцены на YouTube · ' + links.length);
+  const host = platform(links);
+  const heading = element('h3','', (host ? 'Сцены на ' + host : 'Сцены') + ' · ' + links.length);
   const header = element('div','official-heading');
   const info = element('p','official-why');
   const list = element('div','official-entries');
@@ -624,9 +626,10 @@ function officialGallery(links, matchId) {
     const rows=neutral?[...links].sort((a,b)=>a.plainRank-b.plainRank):links;
     toggle.textContent=neutral?'По моим оценкам':'Исходный порядок';
     info.textContent=neutral?'Порядок из справочника.':'Учитываем названия сцен и жанры отмеченных фильмов.';
-    list.replaceChildren(...rows.map(({studio,title,videoId,name,caption,seconds,plainRank},i)=>{
+    list.replaceChildren(...rows.map((entry,i)=>{
+      const {studio,title,videoId,name,caption,seconds,plainRank} = entry;
       const a = element('a','official-release');
-      a.href = 'https://www.youtube.com/watch?v=' + videoId;
+      a.href = releaseLink(entry);
       if (matchId === videoId) {
         a.classList.add('matched');
         a.setAttribute('aria-current','true');
@@ -636,10 +639,10 @@ function officialGallery(links, matchId) {
       a.title = title;
       const label = element('span','');
       const meta=[seconds&&sceneTime(seconds),!neutral&&plainRank>i+1&&('Было № '+plainRank),
-        studio,'Открыть на YouTube'].filter(Boolean).join(' · ');
+        studio!==siteName(entry)&&studio,'Открыть на '+siteName(entry)].filter(Boolean).join(' · ');
       if(matchId===videoId)label.append(element('b','match-label','Из поиска'));
       label.append(element('strong','',name||caption||title),element('small','',meta));
-      if (state.official) a.append(still(videoId));
+      if (state.official && thumbnail(videoId)) a.append(still(videoId));
       a.append(label);
       return a;
     }));
@@ -848,7 +851,7 @@ async function loadScenes(view, poster, status) {
         link.focus({preventScroll:true});
       });
       if (!clips.length) {
-        $('detailsKind').textContent = 'Официальные сцены · YouTube';
+        $('detailsKind').textContent = 'Официальные сцены';
         const upload = element('a','text','Загрузить свой отрывок в студию');
         upload.href = '/?upload=1&movie=' + encodeURIComponent(movie.id);
         status.replaceWith(upload);
@@ -1141,7 +1144,7 @@ const channelHints = {
   genre: 'Жанры этих фильмов близки к тем, которые вы выбирали.',
   popular: 'Фильмы, которые часто оценивали зрители MovieLens.',
   discovery: 'Менее известные фильмы с хорошими оценками и близкими вам жанрами.',
-  get playable() { return state.official ? 'У этих фильмов есть сцены на официальных каналах YouTube.' : 'К этим фильмам есть доступные клипы.' },
+  get playable() { return state.official ? 'У этих фильмов есть сцены на YouTube или Rotten Tomatoes.' : 'К этим фильмам есть доступные клипы.' },
   titles: 'Ищем похожие названия и проверяем, что оба фильма оценивали одни и те же зрители.',
   extension: 'Эти фильмы понравились зрителям с похожим вкусом и дополняют основные подборки без повторов. Учитываем размер аудитории, год выхода и оценки вернувшихся зрителей.',
   history: 'Модель сравнила вашу историю с оценками других зрителей и признаками фильмов. В этой выборке есть данные для такой оценки.',
@@ -1325,7 +1328,7 @@ function renderSummary(data) {
   } else if (!data.total) {
     text.textContent = 'Нет фильмов по выбранным условиям.';
   } else if (state.official) {
-    text.textContent = plural(data.total,'фильм','фильма','фильмов') + ' в подборке. Выберите фильм, чтобы открыть сцену на официальном канале YouTube.';
+    text.textContent = plural(data.total,'фильм','фильма','фильмов') + ' в подборке. Выберите фильм, чтобы открыть сцену на сайте издателя.';
   } else if (state.onlyClips) {
     text.textContent = 'Откройте карточку фильма, чтобы посмотреть доступные сцены.';
   } else if (!personal) {

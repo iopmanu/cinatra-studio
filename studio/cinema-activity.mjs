@@ -1,3 +1,4 @@
+import {validKey} from './web/release.js';
 // Per-impression choices. This table extends the existing, expiring receipt.
 // The film order is public. No external history, media or playback is collected.
 export function createCinemaActivity(db,{clock,day,receiptTTL,show}){
@@ -52,7 +53,7 @@ export function createCinemaActivity(db,{clock,day,receiptTTL,show}){
     if(type==='details'){
       if(videoId!==undefined||original)invalid();
     }else{
-      if(row.surface!=='cinema'||typeof videoId!=='string'||!/^[-\w]{11}$/.test(videoId))invalid();
+      if(row.surface!=='cinema'||!validKey(videoId))invalid();
       rank=JSON.parse(row.videos).indexOf(videoId)+1;
       if(!rank||type==='select'&&!row.multiple)invalid();
     }

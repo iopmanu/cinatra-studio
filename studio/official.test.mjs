@@ -82,3 +82,31 @@ test('misaligned input, extra rows, omissions and duplicates are caught',async()
   index.entries[list[0].videoId][2]=[0,0];
   assert.throws(()=>indexReleases(list,index));
 });
+
+test('allowlisted publisher links cannot become custom URLs, YouTube images or mixed identifiers',async ()=>{
+  const {releaseLink,siteName,thumbnail,validRelease,platform}=await import('./web/release.js');
+  const rt={movieId:'225173',site:'rt',slug:'soul',videoId:'MMIMRS_fCAr_',title:'Soul: Movie Clip - Joe Teaches Class',studio:'Rotten Tomatoes'};
+  const doc=indexReleases([rt]);
+  const [scene]=doc.get(rt.movieId);
+  assert.equal(releaseLink(scene),'https://www.rottentomatoes.com/m/soul/videos/MMIMRS_fCAr_');
+  assert.equal(siteName(scene),'Rotten Tomatoes');
+  const [movie]=doc.annotate({items:[{id:rt.movieId}]}).items;
+  assert.equal(movie.officialCount,1);
+  assert.equal(movie.officialPlatform,'Rotten Tomatoes');
+  assert.equal(movie.officialPreview,undefined);
+  assert.equal(thumbnail(rt.videoId),null);
+  assert.equal(thumbnail('//bad'),null);
+  assert.match(thumbnail(rows[0].videoId),/^https:\/\/i\.ytimg\.com\/vi\//);
+  assert.equal(platform([scene,rows[0]]),'');
+  assert.equal(releaseLink(rows[0]),'https://www.youtube.com/watch?v='+rows[0].videoId);
+  const bad=[
+    {...rt,slug:'../unsafe'}, {...rt,site:'other'}, {...rt,videoId:rows[0].videoId},
+    {...rt,videoId:'MMIMRS_fCAr/'},{...rt,slug:'soul?redirect=x'},{...rt,slug:42},
+    {...rt,site:undefined},{...rows[0],slug:'soul'},{...rows[0],videoId:rt.videoId}
+  ];
+  for(const row of bad){
+    assert.equal(validRelease(row),false);
+    assert.throws(()=>releaseLink(row));
+    assert.throws(()=>indexReleases([row]));
+  }
+});

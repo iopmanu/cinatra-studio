@@ -1,3 +1,4 @@
+import {validKey} from './web/release.js';
 import {publicSnapshot,projectSelection} from './scene-index.mjs';
 import {createRankTransport} from './rank-transport.mjs';
 import {MAX_MOVIE_SIGNALS} from './catalog.mjs';
@@ -150,7 +151,7 @@ export function createRanker(url,request=fetch){
       const seen=new Set();
       let prev=Infinity;
       for(const row of r.items){
-        requireReply(typeof row?.id==='string'&&/^[a-zA-Z0-9_-]{11}$/.test(row.id)
+        requireReply(validKey(row?.id)
           &&!seen.has(row.id)&&typeof row.literal==='boolean'&&(r.dense||row.literal)
           &&Number.isFinite(row.score)&&row.score>0&&row.score<=prev);
         seen.add(row.id);
