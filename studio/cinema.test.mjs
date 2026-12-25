@@ -8,7 +8,7 @@ import {createVisibility} from './visibility.mjs';
 const day=86400000, viewer='one', other='two';
 const ids=result=>result.items.map(m=>m.id);
 const invalid=status=>err=>err.status===status;
-function fixture(t,n=7){
+function fixture(t,n=7,manual=()=>[]){
   const db=new DatabaseSync(':memory:');
   t.after(()=>db.close());
   db.exec(`CREATE TABLE jobs(id TEXT PRIMARY KEY,owner TEXT,at INTEGER,meta TEXT);
@@ -26,7 +26,7 @@ function fixture(t,n=7){
     return {items:eligible.slice(0,limit).map(id=>({id,title:'Unknown',genres:[],channels:['history']})),
       total:eligible.length,signals:[{origin:'manual',id:'1',weight:1},{origin:'watch',id:'2',weight:.7}]};
   }};
-  const open=()=>createCinema(db,{clock,releases,titles,visibility,discovery});
+  const open=()=>createCinema(db,{clock,releases,titles,visibility,discovery,manual});
   const service=open();
   const read=(owner=viewer,cursor,limit=3,issue=true)=>service.page(owner,
     new URLSearchParams({limit,...(cursor?{cursor}:{})}),issue);
@@ -261,4 +261,60 @@ test('older receipts remain usable for impressions without invented choices afte
   assert.deepEqual(ids(await read()),['2','3','4']);
   service.reset(viewer);
   assert.equal(db.prepare('SELECT count(*) n FROM cinema_activity').get().n,0);
+});
+
+test('unrated shelf excludes explicit ratings before scoring and isolates cursors and counts',async t=>{
+  const marks=[{id:'1',weight:1},{id:'6',weight:1},{id:'100',weight:1}];
+  const {read,service,visibility}=fixture(t,7,owner=>owner===viewer?marks:[]);
+  const page=(owner=viewer,cursor=null)=>service.page(owner,
+    new URLSearchParams({unrated:'1',limit:2,...(cursor?{cursor}:{})}));
+  const ordinary=await read();
+  const r=await page();
+  assert.deepEqual(ids(r),['2','3']);
+  assert.equal(r.page.total,5);
+  assert.equal(r.scope.rated,2);
+  assert.equal(ordinary.scope.rated,undefined);
+  assert.deepEqual(ids(await page(other)),['1','2']);
+  await assert.rejects(()=>page(viewer,ordinary.page.nextCursor),invalid(410));
+  await assert.rejects(()=>read(viewer,r.page.nextCursor),invalid(410));
+  // Already delivered cards are counted once. An open card can still be liked.
+  marks.push({id:'2',weight:1});
+  service.show(viewer,r.items[0].display);
+  const next=await page(viewer,r.page.nextCursor);
+  assert.deepEqual(ids(next),['4','5']);
+  assert.equal(next.page.total,5);
+  assert.equal(next.scope.rated,2);
+  assert.equal(next.scope.seen,0);
+  const last=await page(viewer,next.page.nextCursor);
+  assert.deepEqual(ids(last),['7']);
+  assert.equal(last.page.nextCursor,null);
+  visibility.hideTitle(viewer,'6','c'.repeat(32));
+  const fresh=await page();
+  assert.equal(fresh.scope.rated,2);
+  assert.equal(fresh.scope.hidden,1);
+  assert.equal(fresh.scope.seen,0);
+  assert.equal(fresh.page.total,4);
+  assert.deepEqual(ids(fresh),['3','4']);
+  // Removing the rating keeps the ordinary impression TTL.
+  marks.pop();
+  const shown=await page();
+  assert.equal(shown.scope.seen,1);
+  assert.equal(shown.scope.rated,1);
+  assert.equal(shown.page.total,4);
+  for(const suffix of ['unrated=2','unrated=1&unrated=1','unrated=1&surface=feed','unrated=']){
+    await assert.rejects(service.page(viewer,new URLSearchParams('limit=1&'+suffix)),invalid(400));
+  }
+});
+
+test('an in-flight unrated request never issues a card for a concurrently rated film',async t=>{
+  const votes=[];
+  const {service,discovery,db}=fixture(t,4,()=>votes);
+  const old=discovery.directory;
+  discovery.directory=async(...args)=>{
+    const result=await old(...args);
+    votes.push({id:'1',weight:1});
+    return result;
+  };
+  await assert.rejects(service.page(viewer,new URLSearchParams('limit=1&unrated=1')),invalid(409));
+  assert.equal(db.prepare('SELECT count(*) AS n FROM cinema_receipts').get().n,0);
 });

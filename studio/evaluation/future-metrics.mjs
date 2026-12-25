@@ -8,12 +8,14 @@ export function assess({positive,lower,votes},page){
   const liked=new Set(positive),other=new Set(lower),history=new Set(votes.map(v=>v.id));
   assert.equal(new Set([...positive,...lower,...history]).size,positive.length+lower.length+votes.length);
   assert(page.length>=10);
+  const rejected=new Set(votes.filter(v=>v.weight<0).map(v=>v.id));
   const top=page.slice(0,10),distinct=new Set(top);
   const hits=top.map((id,i)=>Number(liked.has(id)&&top.indexOf(id)===i));
   const missed=top.map((id,i)=>Number(other.has(id)&&top.indexOf(id)===i));
   const result={
     distinct10:distinct.size,
     inHistory10:top.filter(id=>history.has(id)).length,
+    rejected10:top.filter(id=>rejected.has(id)).length,
     positive10:sum(hits),
     lower10:sum(missed),
     knownSlots10:sum(hits)+sum(missed)

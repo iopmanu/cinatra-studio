@@ -17,23 +17,28 @@ async function request(path,body){
   return res.json();
 }
 const banned='2571', shown=new Set();
+const unrated=process.argv[3]==='--unrated';
+const endpoint='feed/cinema?limit=9'+(unrated?'&unrated=1':'');
+const favorites=['254726','79132'];
+const marked=new Set(unrated?favorites.filter(id=>ids.has(id)):[]);
 const begin=await request('feed/cinema?limit=9');
 assert.equal(begin.scope.films,ids.size);
 assert.equal(begin.page.total,ids.size,'Use a full catalog and fresh test session');
 await request('feed/cinema/hide',{id:banned,requestId:randomBytes(16).toString('hex')});
-await request('feed/favorites',{ids:['254726','79132']});
+await request('feed/favorites',{ids:favorites});
 async function walk(mark){
   const visited=new Set(),denied=new Set(shown);
   let cursor,pages=0,clips=0;
   do {
-    const res=await request('feed/cinema?limit=9'+(cursor?'&cursor='+encodeURIComponent(cursor):''));
+    const res=await request(endpoint+(cursor?'&cursor='+encodeURIComponent(cursor):''));
     assert.equal(res.scope.hidden,1);
-    assert.equal(res.page.total,ids.size-1-denied.size);
+    assert.equal(res.page.total,ids.size-1-denied.size-marked.size);
+    assert.equal(res.scope.rated,unrated?marked.size:undefined);
     assert.equal(res.scope.seen,denied.size);
     assert(res.items.length>0);
     for (const [index,movie] of res.items.entries()){
       const {id,display,scenes}=movie;
-      assert(ids.has(id)&&id!==banned&&!visited.has(id)&&!denied.has(id));
+      assert(ids.has(id)&&id!==banned&&!visited.has(id)&&!denied.has(id)&&!marked.has(id));
       assert(scenes.length>0);
       clips+=scenes.length;
       visited.add(id);
@@ -45,14 +50,15 @@ async function walk(mark){
     cursor=res.page.nextCursor;
     pages++;
   } while(cursor);
-  assert.deepEqual(visited,new Set([...ids].filter(id=>id!==banned&&!denied.has(id))));
+  assert.deepEqual(visited,new Set([...ids].filter(id=>id!==banned&&!denied.has(id)&&!marked.has(id))));
   return {pages,films:visited.size,scenes:clips};
 }
 const first=await walk(true);
 const refresh=await walk(false);
 await request('feed/restore',{filmKey:'movie:'+banned});
-const after=await request('feed/cinema?limit=9');
+const after=await request(endpoint);
 assert.equal(after.scope.hidden,0);
 assert.equal(after.scope.seen,shown.size);
-assert.equal(after.page.total,ids.size-shown.size);
-console.log(JSON.stringify({all:ids.size,links:directory.length,first,acknowledged:shown.size,refresh,restored:after.page.total}));
+assert.equal(after.page.total,ids.size-shown.size-marked.size);
+assert.equal(after.scope.rated,unrated?marked.size:undefined);
+console.log(JSON.stringify({all:ids.size,links:directory.length,unrated,skipped:marked.size,first,acknowledged:shown.size,refresh,restored:after.page.total}));

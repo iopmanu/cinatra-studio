@@ -5,7 +5,7 @@ import {movieActivity,movieExposure} from './movie-activity.js';
 
 const $ = id => document.getElementById(id);
 const plural = new Intl.PluralRules('ru');
-const sceneCount = n => n + ' ' + ({one:'сцена',few:'сцены',many:'сцен'})[plural.select(n)];
+const sceneCount = n => number(n) + ' ' + ({one:'сцена',few:'сцены',many:'сцен'})[plural.select(n)];
 const node = (tag, cls, text) => {
   const el = document.createElement(tag);
   if (cls) el.className = cls;
@@ -31,6 +31,8 @@ function button(className,text,click,glyph) {
 let profile, cursor, active, selectionSize, scope, timer, stale=false, loading=false, saving=false;
 const number = n => new Intl.NumberFormat('ru-RU',{useGrouping:'always'}).format(n);
 let scene=0, films=[], hidden=[], signals=0;
+let unrated=new URL(location.href).searchParams.get('unrated')==='1';
+$('unrated').checked=unrated;
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('cinatra:feed:change') : null;
 async function api(path,options={},expected=profile) {
   const headers={...options.headers,'X-Feed-Profile':expected||'current'};
@@ -240,28 +242,39 @@ function render() {
     $('with-scenes').firstElementChild.textContent='Сцены на YouTube · '+number(scope.films);
     $('available').textContent='В подборке · '+number(selectionSize);
     const hidden=scope.hidden, seen=scope.seen;
-    const unavailable=Math.max(0,scope.films-hidden-seen-selectionSize);
+    const unavailable=Math.max(0,scope.films-hidden-seen-(scope.rated||0)-selectionSize);
     $('why-count').textContent=sceneCount(scope.scenes)+' на официальных каналах YouTube. '+
-      'Пропускаем уже показанные фильмы на 24 часа ('+number(seen)+') и скрытые на 7 дней ('+number(hidden)+').'+
+      'За последние сутки уже показано — '+number(seen)+'. Скрыто на 7 дней — '+number(hidden)+'.'+
+      (unrated?' Фильтр исключил ещё '+number(scope.rated||0)+' с вашими оценками.':'')+
       (unavailable?' Нет в текущем каталоге — '+number(unavailable)+'.':'')+
       ' Фильмы без таких ссылок можно найти и оценить во всём каталоге.';
   }
   $('more').hidden=!cursor;
   $('suggestions').hidden=!rest.length&&!cursor;
-  $('status').textContent=active?'':'Свежие фильмы закончились. Через 24 часа просмотренные карточки вернутся в подборку.';
+  $('status').textContent=active?'':unrated&&scope?.rated
+    ?'Других фильмов пока нет. Снимите фильтр «Без моих оценок», чтобы вернуть отмеченные фильмы.'
+    :'Свежие фильмы закончились. Через 24 часа просмотренные карточки вернутся в подборку.';
   drawHidden();
   observe();
 }
-async function load(append=false) {
+async function load(append=false,filter=unrated) {
   if (loading||saving) return;
   loading=true;
-  $('reload').disabled=$('more').disabled=true;
+  $('unrated').disabled=$('reload').disabled=$('more').disabled=true;
   try {
     await delivery.flush();
-    const url='/api/feed/cinema?limit=9'+(append&&cursor?'&cursor='+encodeURIComponent(cursor):'');
+    const url='/api/feed/cinema?limit=9'+(filter?'&unrated=1':'')+(append&&cursor?'&cursor='+encodeURIComponent(cursor):'');
     const result=await (await api(url)).json();
     if (!Array.isArray(result.items)||!result.page||!result.items.every(m=>
       /^[1-9]\d*$/.test(m.id)&&m.scenes?.length&&m.scenes.every(v=>/^[\w-]{11}$/.test(v.videoId)))) throw Error('Bad page');
+    if(filter!==Number.isInteger(result.scope?.rated))throw Error('Bad filter');
+    if (filter!==unrated) {
+      unrated=filter;
+      const address=new URL(location.href);
+      if (unrated) address.searchParams.set('unrated','1');
+      else address.searchParams.delete('unrated');
+      history.replaceState(null,'',address);
+    }
     hidden=result.hiddenFilms;
     const blocked=new Set(hidden.map(m=>m.filmKey));
     const prior=append?films.filter(m=>!blocked.has('movie:'+m.id)):[];
@@ -280,16 +293,18 @@ async function load(append=false) {
     $('status').textContent=error.message==='410'?'Страница устарела. Обновите подборку.':'Попробуйте обновить подборку или открыть каталог.';
   } finally {
     loading=false;
-    $('reload').disabled=$('more').disabled=false;
+    $('unrated').checked=unrated;
+    $('unrated').disabled=$('reload').disabled=$('more').disabled=false;
     sync();
   }
 }
 async function change(action) {
   if (saving||loading) return;
   saving=true;
+  $('unrated').disabled=true;
   try { await action();channel?.postMessage(profile); }
   catch { toast('Не удалось сохранить изменение. Попробуйте ещё раз.'); }
-  finally { saving=false;sync(); }
+  finally { saving=false;$('unrated').disabled=false;sync(); }
 }
 function vote(movie,weight) {
   return change(async()=>{
@@ -298,7 +313,7 @@ function vote(movie,weight) {
     movie.vote=weight;
     signals=Math.max(0,signals+Number(Boolean(weight))-Number(Boolean(old)));
     render();
-    toast(weight?'Учтём при следующем обновлении':'Оценка снята',()=>vote(movie,old));
+    toast(weight?(unrated?'При обновлении скроем этот фильм':'Учтём при следующем обновлении'):'Оценка снята',()=>vote(movie,old));
   });
 }
 function hide(movie) {
@@ -341,6 +356,7 @@ $('hidden').onclick=()=>{ $('shelf').showModal();observe() };
 $('shelf').onclose=()=>{ observe();sync() };
 $('more').onclick=()=>load(true);
 $('reload').onclick=()=>load();
+$('unrated').onchange=()=>load(false,$('unrated').checked);
 window.addEventListener('pageshow',e=>{if(e.persisted)load()});
 channel?.addEventListener('message',e=>{if(profile&&e.data===profile){stale=true;sync()}});
 document.addEventListener('visibilitychange',()=>{observe();sync()});

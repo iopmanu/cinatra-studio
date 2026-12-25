@@ -101,7 +101,7 @@ const hasEncoder=queryDir&&['tokenizer.json','onnx/model_quint8_avx2.onnx','2_De
   .every(name=>existsSync(join(queryDir,name)));
 const encoder=createEncoder({folder:hasEncoder?queryDir:null,python:env.PYTHON||'python3'});
 const search=createSearch({client,encoder,visibility,load,shown:views.shown});
-const cinema=createCinema(db,{releases,titles:publicTitles,visibility,discovery});
+const cinema=createCinema(db,{releases,titles:publicTitles,visibility,discovery,manual});
 function purge(id) {
   analyses.delete(id);
   visibility.drop(id);

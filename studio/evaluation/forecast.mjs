@@ -6,7 +6,14 @@ import {createRanker} from '../ranker.mjs';
 import {bind} from './probe_library.mjs';
 import {assess,distribution,summarize} from './future-metrics.mjs';
 
-const [mode,library,demo,...hosts]=process.argv.slice(2);
+// --omit=keep,rejected,rated takes one explicit policy per host. The
+// reference remains the first service. The cold start receives no history.
+const [mode,library,demo,...args]=process.argv.slice(2);
+const option=args[0]?.startsWith('--omit=')?args.shift():null;
+const hosts=args;
+const policies=option?option.slice(7).split(','):hosts.map(()=>'keep');
+assert.equal(policies.length,hosts.length);
+assert(policies.every(s=>['keep','rejected','rated'].includes(s)));
 assert(['local','official'].includes(mode)&&hosts.length>0&&hosts.length<=5);
 for(const url of hosts)assert.match(url,/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/);
 const rows=readFileSync(0,'utf8').trim().split('\n').map(line=>JSON.parse(line));
@@ -27,16 +34,22 @@ if(clips){
 const allowed=new Set(eligible);
 for(const r of rows)assert([...r.positive,...r.lower].every(id=>allowed.has(id)));
 const page={limit:12,excludedIds:[],blockedGroups:[],focus:null};
-async function order(service,votes){
+async function order(service,votes,omit='keep'){
+  const blockedIds=votes.filter(v=>omit==='rated'||(omit==='rejected'&&v.weight<0))
+    .map(v=>v.id).filter(id=>allowed.has(id));
+  const blocked=new Set(blockedIds);
+  const subset=blocked.size?eligible.filter(id=>!blocked.has(id)):eligible;
   if(!clips){
-    const {items:signals}=await service.discover({mode:'profile',votes,events:[],eligible:[]});
-    const result=await service.movies({eligibleIds:eligible,signals,limit:12});
-    assert.equal(result.total,eligible.length);
+    const {items:signals}=await service.discover({mode:'profile',votes,events:[],eligible:[],blockedIds});
+    const result=await service.movies({eligibleIds:subset,signals,limit:12,blockedIds});
+    assert.equal(result.total,subset.length);
     return result.items.map(m=>m.id);
   }
-  const {movieOrder}=await service.discover({mode:'personal',votes,events:[],eligible});
+  const {movieOrder}=await service.discover({mode:'personal',votes,events:[],eligible:subset,blockedIds});
   const preferences=votes.map(v=>({...v,genres:clips.metadata.get(v.id)?.genres??[]}));
-  const reply=await service.scenes('feed',clips.input,[],preferences,{movieOrder,page});
+  const window={...page,blockedGroups:blockedIds.map(id=>'movie:'+id)};
+  const candidates=blocked.size?clips.input.filter(c=>!blocked.has(c.movieId)):clips.input;
+  const reply=await service.scenes('feed',candidates,[],preferences,{movieOrder,page:window});
   return reply.items.map(r=>{
     const data=clips.clips.get(r.id);
     return data.movieId||'file:'+(data.groupId||data.sourceId);
@@ -48,7 +61,7 @@ let next=0;
 async function run(){
   while(next<rows.length){
     const i=next++,{votes}=rows[i];
-    const result=await Promise.all(clients.map(c=>order(c,votes)));
+    const result=await Promise.all(clients.map((c,j)=>order(c,votes,policies[j])));
     pages[0][i]=neutral[0];
     result.forEach((page,j)=>{pages[j+1][i]=page});
     if((i+1)%2000===0)console.error('evaluated',i+1);
@@ -61,7 +74,7 @@ function totals(keep){
   return data.length?{n:data.length,metrics:summarize(data,1)}:null;
 }
 console.log(JSON.stringify({mode,eligible:eligible.length,scenes:clips?.input.length||0,
-  models:initial.map(r=>r.movies.affinityRows),base:1,order:['neutral',...clients.map((_,i)=>'service'+i)],
+  ...(option?{policies}:{}),models:initial.map(r=>r.movies.affinityRows),base:1,order:['neutral',...clients.map((_,i)=>'service'+i)],
   commonNeutral:neutral.every(p=>JSON.stringify(p)===JSON.stringify(neutral[0])),
   all:totals(()=>true),short:totals(r=>r.votes.length<=8),positiveOnly:totals(r=>r.votes.every(v=>v.weight>0)),
   distribution:pages.map(distribution)}));

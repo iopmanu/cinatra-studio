@@ -7,7 +7,7 @@ import {createCinemaActivity} from './cinema-activity.mjs';
 const day=86_400_000, receiptTTL=3_600_000;
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
 
-export function createCinema(db,{releases,titles,visibility,discovery,clock=Date.now}){
+export function createCinema(db,{releases,titles,visibility,discovery,manual=()=>[],clock=Date.now}){
   const paginate=createFeedPages({clock});
   db.exec(`CREATE TABLE IF NOT EXISTS cinema_receipts(
     token TEXT PRIMARY KEY,owner TEXT,movie TEXT,issued INTEGER,shown INTEGER);
@@ -37,6 +37,9 @@ export function createCinema(db,{releases,titles,visibility,discovery,clock=Date
     if(params.getAll('surface').length>1||!['feed','cinema'].includes(surface))
       fail(400,'Неизвестный раздел.');
     if(!params.has('limit'))fail(400,'Укажите размер страницы.');
+    const unrated=params.has('unrated');
+    if(unrated&&(params.get('unrated')!=='1'||params.getAll('unrated').length!==1||surface!=='cinema'))
+      fail(400,'Неизвестный фильтр оценок.');
     const result=await paginate(owner,null,params,async({limit,excludedIds})=>{
       const prior=new Set(excludedIds);
       const recent=ids(owner);
@@ -44,12 +47,20 @@ export function createCinema(db,{releases,titles,visibility,discovery,clock=Date
       // An inline suggestion should add a film that cannot already appear
       // in local playback. Apply this constraint before ranking and paging.
       const local=surface==='feed'?new Set(visibility.library(owner,true).map(job=>job.sourceId)):null;
-      const eligible=local?allowed.filter(id=>!local.has(id)):allowed;
+      // The active page keeps its already delivered cards, even if a viewer
+      // just liked one of them. A fresh traversal reapplies the full filter.
+      const rated=()=>new Set(manual(owner).map(v=>v.id));
+      const marked=unrated?rated():null;
+      const eligible=local?allowed.filter(id=>!local.has(id))
+        :marked?allowed.filter(id=>prior.has('movie:'+id)||!marked.has(id)):allowed;
       const choices=eligible.filter(id=>!prior.has('movie:'+id)&&!recent.has(id));
       const previous=eligible.filter(id=>prior.has('movie:'+id)).length;
       const {items,signals,total,catalogSize,retrieval}=await discovery.directory(owner,choices,limit);
       const ordered=await releases.order(items.map(m=>m.id),signals.filter(s=>s.origin==='manual'));
       const current=ids(owner);
+      const latest=unrated?rated():null;
+      if(latest&&(latest.size!==marked.size||[...latest].some(id=>!marked.has(id))))
+        fail(409,'Оценки изменились. Обновите подборку.');
       const blocked=new Set(visibility.hidden(owner).map(f=>f.filmKey));
       const known=new Map(signals.filter(s=>s.origin==='manual').map(s=>[s.id,s.weight]));
       const clips=items.map(({id,title,ruTitle,genres,year,reason,channels})=>{
@@ -63,10 +74,11 @@ export function createCinema(db,{releases,titles,visibility,discovery,clock=Date
       // in this traversal count towards its total, even after their acknowledgement.
       const scope={catalog:catalogSize??retrieval?.catalogSize??null,films:releases.filmCount,scenes:releases.sceneCount,
         hidden:releases.filmCount-allowed.length,seen:eligible.length-previous-choices.length,
+        ...(unrated?{rated:allowed.length-eligible.length}:{}),
         ...(local?{local:allowed.length-eligible.length}:{})};
       return {clips,scope,profileSize:signals.length,librarySize:eligible.length,hiddenFilms:visibility.hidden(owner),
         page:{total:total+previous,hasMore:total>clips.length}};
-    },'cinema:'+surface);
+    },'cinema:'+surface+(unrated?':unrated':''));
     const items=result.clips.map(({jobId,...item})=>item);
     if(issue&&items.length){
       db.exec('BEGIN IMMEDIATE');

@@ -26,3 +26,10 @@ test('one film gets credit once at its actual first position',()=>{
 test('title coverage and concentration count every served position',()=>{
   assert.deepEqual(distribution([Array(10).fill('a'),Array(10).fill('b')]),{reached:2,top3Share:1,effectiveTitles:2});
 });
+test('the exposure guard distinguishes rejected items from previously liked titles',()=>{
+  const row={positive:['a'],lower:['b'],votes:[{id:'c',weight:1},{id:'d',weight:-1}]};
+  const exposure=assess(row,['c','d','c','d','b','a','e','f','g','h','d']);
+  assert.equal(exposure.inHistory10,4);
+  assert.equal(exposure.rejected10,2);
+  assert.equal(exposure.lower10,1);
+});

@@ -163,3 +163,8 @@ dialog::backdrop {background:#0009;backdrop-filter:blur(6px)}
 #ordered-insight,#from-feed {font-size:14px;color:#d6dbe0}
 #activity details {margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
 #activity summary {cursor:pointer;font-size:14px}
+.unrated {display:inline-flex;gap:8px;align-items:center;min-height:36px;cursor:pointer;font-weight:550}
+.unrated input {margin:0;width:17px;height:17px;accent-color:var(--lime);cursor:pointer}
+.unrated input:focus-visible {outline:2px solid var(--lime);outline-offset:3px}
+.unrated:has(input:checked) {color:var(--lime)}
+.unrated:has(input:disabled) {cursor:progress}
