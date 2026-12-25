@@ -11,7 +11,7 @@ from columns import ask
 from inventory_perf import load_batch, make_cases
 
 
-def run(catalog, sources, ports, clients, cycles, size, same):
+def cases_for(catalog, sources):
     seed = 320410
     pool = make_cases(catalog, sources, seed)
     inventory = {r["movieId"] for r in json.loads(sources.read_text())}
@@ -27,6 +27,25 @@ def run(catalog, sources, ports, clients, cycles, size, same):
             set(d["blockedIds"]) | {v["id"] for v in d["signals"] if v["weight"] < 0}
         )
         cases.append(("/v2/movies", json.dumps(d, separators=(",", ":"))))
+    return seed, pool, inventory, cases
+
+
+def trace(catalog, sources, port):
+    """Use a single warmed JVM for a separate allocation profile without A/B traffic."""
+    seed, _, _, cases = cases_for(catalog, sources)
+    connection = HTTPConnection("127.0.0.1", port, timeout=30)
+    try:
+        answers = [ask(connection, case)[1] for case in cases]
+    finally:
+        connection.close()
+    batches = [load_batch(port, cases, answers, n, 1152) for n in (4, 12, 24)]
+    if any(batch["accepted"] != 1152 for batch in batches):
+        raise ValueError("The allocation profile requires three complete batches")
+    return dict(seed=seed, requests=len(cases) + 3456, batches=batches)
+
+
+def run(catalog, sources, ports, clients, cycles, size, same):
+    seed, pool, inventory, cases = cases_for(catalog, sources)
     # A single reference or an unrestricted request must retain its full response.
     # At most four surviving candidates cannot trigger the new fusion policy.
     tiny = []
@@ -111,7 +130,8 @@ def run(catalog, sources, ports, clients, cycles, size, same):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("catalog", type=Path)
-    cli.add_argument("ports", type=int, nargs=2)
+    cli.add_argument("ports", type=int, nargs="+")
+    cli.add_argument("--trace", action="store_true", help="One warmed JVM, 3552 requests, for JFR")
     cli.add_argument(
         "--directory",
         type=Path,
@@ -124,8 +144,15 @@ if __name__ == "__main__":
     cli.add_argument("--cycles", type=int, choices=range(1, 7), default=3)
     cli.add_argument("--size", type=int, choices=(288, 1152, 2304), default=1152)
     params = cli.parse_args()
-    if any(not 8900 < p < 8980 for p in params.ports) or params.ports[0] == params.ports[1]:
-        cli.error("Provide two separate loopback test services on ports 8901 to 8979")
+    if any(not 8900 < p < 8980 for p in params.ports):
+        cli.error("Use isolated loopback services on ports 8901 to 8979")
+    if params.trace:
+        if len(params.ports) != 1 or params.same:
+            cli.error("Use exactly one port for --trace")
+        print(json.dumps(trace(params.catalog, params.directory, params.ports[0]), indent=2))
+        sys.exit(0)
+    if len(params.ports) != 2 or params.ports[0] == params.ports[1]:
+        cli.error("Provide two separate loopback test services")
     print(
         json.dumps(
             run(
