@@ -39,6 +39,9 @@ const original = movie => movie.publisherTitle || movie.title.replace(/^(.+), (T
 const nameOf = movie => movie.ruTitle || original(movie);
 const meta = movie => [movie.year, ...movie.genres.map(g => categories[g] || g)].filter(Boolean).join(' · ');
 const rating = movie => movie.rating?.toLocaleString('ru-RU', {minimumFractionDigits: 1, maximumFractionDigits: 2});
+const dataset = movie => movie.ratingDataset === 'ml-32m' ? 'MovieLens 32M' : 'MovieLens';
+const votes = movie => count(movie.ratingsCount) + ' ' +
+  ({one:'оценка',few:'оценки',many:'оценок'})[ru.select(movie.ratingsCount)];
 const initial = new URLSearchParams(location.search);
 const releaseYear = key => /^[1-9]\d{3}$/.test(initial.get(key)) ? initial.get(key) : '';
 const since = releaseYear('since'), until = releaseYear('until');
@@ -294,7 +297,7 @@ function cover(movie, small = false) {
   if (movie.rating != null) {
     const score = element('b', '', rating(movie));
     score.prepend(icon('star'));
-    score.title = 'MovieLens · ' + rating(movie) + ' из 5';
+    score.title = dataset(movie) + ' · ' + rating(movie) + ' из 5 · ' + votes(movie);
     badges.append(score);
   }
   if (job) {
@@ -491,7 +494,7 @@ function reason(movie) {
     const audience = plural(movie.reasonCount, 'зрителя', 'зрителей', 'зрителей');
     text = '«' + nameOf(anchor) + '» и этот фильм получили 4–5 звёзд от ' + audience + '.';
   } else if (movie.channels?.length === 1 && movie.channels[0] === 'popular' && movie.ratingsCount) {
-    text = plural(movie.ratingsCount, 'оценка', 'оценки', 'оценок') + ' на MovieLens';
+    text = votes(movie) + ' на ' + dataset(movie);
   } else if (movie.baseRank) {
     for (const p of state.profile) text = text?.replaceAll('«' + p.title + '»', '«' + nameOf(p) + '»');
   }
@@ -919,8 +922,10 @@ function renderMovie(view) {
     return;
   }
   if (movie.ruTitle) box.append(element('p', 'source', original(movie)));
-  const score = movie.rating != null ? rating(movie) + ' из 5 · ' + plural(movie.ratingsCount, 'оценка', 'оценки', 'оценок') : 'Нет оценок';
-  box.append(element('p', 'meta', meta(movie)), element('p', 'source', 'MovieLens · ' + score + ' · ID ' + movie.id));
+  const score = movie.rating != null ? rating(movie) + ' из 5 · ' + votes(movie) : 'Нет оценок';
+  const stats = [dataset(movie), score, 'ID ' + movie.id];
+  if (movie.ratingMovieId && movie.ratingMovieId !== movie.id) stats.push('Оценки по ID ' + movie.ratingMovieId);
+  box.append(element('p', 'meta', meta(movie)), element('p', 'source', stats.join(' · ')));
   if (movie.reason && !movie.origin && !movie.channels?.some(c => ['search','catalog'].includes(c)) &&
     !(movie.channels?.length === 1 && movie.channels[0] === 'popular')) box.append(reason(movie));
   const lift = !state.q && movement(movie);

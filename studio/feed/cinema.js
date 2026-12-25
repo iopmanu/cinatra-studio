@@ -151,7 +151,8 @@ function spotlight(movie) {
   details.title='Карточка фильма в каталоге';
   activity.follow(details,movie);
   name.append(details);
-  copy.append(kicker,name,node('p','metadata',metadata(movie)),node('p','reason',movie.reason));
+  const info=[metadata(movie),movie.ratingDataset==='ml-32m'?'Оценки MovieLens 32M':''].filter(Boolean);
+  copy.append(kicker,name,node('p','metadata',info.join(' · ')),node('p','reason',movie.reason));
   if (order.length>1) {
     const block=node('div','scene-set');
     const header=node('div','row');
